@@ -102,4 +102,15 @@ Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 �
 
 릴리스 전에는 실제 브라우저에서 가입·로그인·보호 경로 복귀·계정 변경·로그아웃, 게시글 CRUD·검색·필터·페이지 이동을 확인합니다. 모바일·데스크톱, 라이트·다크, 키보드 포커스와 가로 넘침도 확인합니다. Jest의 Auth.js 모킹과 데모 API 통과가 실제 백엔드 및 배포 환경의 인증 검증을 대신하지 않습니다.
 
+### 한글 입력 중 게시글 재조회
+
+1. 테스트용 mock에서 같은 글의 두 번째 편집 조회(`GET /api/posts/:id/edit`)가 처음과 다른 제목과 본문을 반환하도록 준비합니다. Firefox와 Safari에서 글 수정 화면을 엽니다.
+2. 한글 입력기를 켜고 본문 중간에서 한 음절을 조합합니다. 입력이 확정되거나 편집기가 포커스를 잃지 않도록, 다른 창을 클릭하지 않고 재연결을 일으킵니다. 자동화에서는 입력 전에 타이머를 예약해 편집 창에 `offline`, `online` 이벤트를 차례로 보낼 수 있습니다.
+3. 건드리지 않은 제목이 새 값으로 바뀌면 재조회가 끝난 것입니다. 조합 중인 본문과 커서 위치가 그대로인지 확인합니다. 받침을 더해 음절을 완성한 뒤 저장하고, mock이 받은 `PUT /api/posts/:id`의 `contents`에 완성된 음절이 원래 위치에 한 번만 들어 있는지 확인합니다.
+4. 서식 편집(WYSIWYG)과 Markdown 모드에서 각각 반복합니다.
+
+### Docker 첫 실행
+
+새 체크아웃에서 [실행 환경과 설치](#실행-환경과-설치)에 따라 `.env`를 준비하고 `docker compose up --build`를 실행합니다. `docker compose ps`에서 `mock-api`가 `healthy`이고 `next-js`가 실행 중인지 확인합니다. 기본 포트에서는 `http://localhost:9090/api/posts`의 게시글 제목이 `http://localhost:3000/post` 목록에도 표시돼야 합니다.
+
 프로젝트 규칙의 원본은 [`.agents/rules/`](.agents/rules)이며 에이전트 진입점은 [`AGENTS.md`](AGENTS.md)입니다. `CLAUDE.md`·`GEMINI.md`는 이 파일을 가리킵니다.
