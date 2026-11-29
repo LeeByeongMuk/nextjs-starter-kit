@@ -30,20 +30,23 @@
     "minimatch@>=7 <11.0.1": "11.0.9"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.9",
     "@tanstack/react-query": "^5.107.1",
-    "@toast-ui/editor": "3.2.2",
-    "@toast-ui/react-editor": "3.2.3",
-    "dompurify": "3.4.18",
+    "@toast-ui/editor": "3.2.3",
+    "@toast-ui/react-editor": "3.2.4",
+    "dompurify": "3.5.0",
     "next": "^16.4.6",
     "next-auth": "5.0.0-beta.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.92.0"
+    "react-hook-form": "^7.92.0",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@mswjs/http-middleware": "^0.10.3",
+    "@msw/serve": "^0.11.0",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/eslint-plugin-query": "^5.107.1",
@@ -72,7 +75,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "jest-fixed-jsdom": "^0.0.11",
     "lint-staged": "^17.6.0",
-    "msw": "^2.15.0",
+    "msw": "^3.0.7",
     "postcss": "^8.5.32",
     "prettier": "^3.10.0",
     "tailwindcss": "^4.3.5",
@@ -87,7 +90,6 @@
   "allowScripts": {
     "@parcel/watcher": false,
     "esbuild": true,
-    "fsevents": false,
-    "msw": false
+    "fsevents": false
   }
 }
