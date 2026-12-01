@@ -5,7 +5,7 @@ permissions:
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
     branches: [develop, main]
   workflow_dispatch:
 
@@ -66,7 +66,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
         if: steps.changes.outputs.full == 'true'
-      - run: npm audit --omit=dev
+      - run: npm audit
         if: steps.changes.outputs.full == 'true'
       - run: npm run tsc
         if: steps.changes.outputs.full == 'true'
