@@ -14,6 +14,16 @@ import {
   UpdateAccountResSchema,
 } from './types';
 
+// 다른 탭에서 계정을 바꾸면 이전 화면의 폼과 현재 요청의 API 토큰이 서로 다른 회원을 가리킬 수 있다.
+async function isCurrentAccount(userId: string) {
+  const { data } = await fetchApi('/api/users', {
+    method: 'GET',
+    auth: 'required',
+    schema: AccountIdResSchema,
+  });
+  return data.id === userId;
+}
+
 /** 로그인한 회원의 프로필을 수정하고 갱신된 공개 필드를 전달한다. */
 export const fetchUpdateAccount = async (
   req: UpdateAccountReq
@@ -22,11 +32,15 @@ export const fetchUpdateAccount = async (
   if (!parsed.success) {
     throw new Error('회원 정보 입력을 확인해 주세요.');
   }
+  const { user_id, ...profile } = parsed.data;
+  if (!(await isCurrentAccount(user_id))) {
+    throw new Error('수정 중인 계정으로 로그인되어 있지 않습니다.');
+  }
 
   return fetchApi('/api/users', {
     method: 'PUT',
     auth: 'required',
-    body: JSON.stringify(parsed.data),
+    body: JSON.stringify(profile),
     schema: UpdateAccountResSchema,
   });
 };
@@ -41,13 +55,7 @@ export const fetchDeleteAccount = async (
   }
   const { deleted_reason, user_id } = parsed.data;
 
-  // 다른 탭에서 계정을 바꾼 뒤 이전 화면의 확인이 도착하면 API 토큰은 이미 다른 계정의 것이다.
-  const { data: account } = await fetchApi('/api/users', {
-    method: 'GET',
-    auth: 'required',
-    schema: AccountIdResSchema,
-  });
-  if (account.id !== user_id) {
+  if (!(await isCurrentAccount(user_id))) {
     throw new Error('탈퇴를 확인한 계정으로 로그인되어 있지 않습니다.');
   }
 

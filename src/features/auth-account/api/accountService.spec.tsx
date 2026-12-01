@@ -48,7 +48,7 @@ describe('계정 서버 액션', () => {
   });
 
   test('프로필 수정은 허용된 필드만 전송하고 문자열 식별자와 공개 필드만 전달한다', async () => {
-    const input = { ...profile, role: 'admin' };
+    const input = { ...profile, user_id: '1', role: 'admin' };
 
     await expect(fetchUpdateAccount(input)).resolves.toEqual({
       ok: true,
@@ -58,6 +58,13 @@ describe('계정 서버 액션', () => {
     expect(request).toHaveBeenCalledWith(profile);
   });
 
+  test('수정 중인 계정과 로그인한 계정이 다르면 프로필을 전송하지 않는다', async () => {
+    await expect(
+      fetchUpdateAccount({ ...profile, user_id: '2' })
+    ).rejects.toThrow('수정 중인 계정으로 로그인되어 있지 않습니다.');
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test('닉네임이 비어 있는 응답은 빈 문자열로 전달한다', async () => {
     server.use(
       http.put(getHandlerURI('/api/users'), () =>
@@ -65,14 +72,17 @@ describe('계정 서버 액션', () => {
       )
     );
 
-    await expect(fetchUpdateAccount(profile)).resolves.toEqual({
+    await expect(
+      fetchUpdateAccount({ ...profile, user_id: '1' })
+    ).resolves.toEqual({
       data: { id: '1', ...profile, nickname: '' },
     });
   });
 
   test.each([
     ['입력 없음', undefined],
-    ['문자열이 아닌 이름', { ...profile, name: 1 }],
+    ['문자열이 아닌 이름', { ...profile, user_id: '1', name: 1 }],
+    ['수정 중인 계정 누락', profile],
   ])(
     '형식이 맞지 않는 프로필(%s)은 API 요청 전에 거절한다',
     async (_, input) => {

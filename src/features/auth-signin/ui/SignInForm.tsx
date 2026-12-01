@@ -11,7 +11,7 @@ interface SignInFormProps {
 /** 인증 정보를 검증한 뒤 제출한다. */
 export default function SignInForm({ handleSignIn, isBusy }: SignInFormProps) {
   return (
-    <form noValidate aria-busy={isBusy} onSubmit={handleSignIn}>
+    <form method="post" noValidate aria-busy={isBusy} onSubmit={handleSignIn}>
       <fieldset disabled={isBusy} className="min-w-0 space-y-6">
         <EmailInput />
         <PasswordInput />

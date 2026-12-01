@@ -45,6 +45,13 @@ describe('회원가입 테스트', () => {
     render(<Toaster />);
   });
 
+  test('브라우저 기본 제출은 비밀번호를 POST 본문에 담는다', () => {
+    expect(screen.getByLabelText('비밀번호').closest('form')).toHaveProperty(
+      'method',
+      'post'
+    );
+  });
+
   describe('이메일 형식을 확인 한다', () => {
     test('빈 값이 입력되면 에러메세지가 표시된다', async () => {
       // when - 이메일 값이 입력되지 않음

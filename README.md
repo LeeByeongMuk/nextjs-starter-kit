@@ -30,7 +30,7 @@ npm run mock
 npm run dev
 ```
 
-Docker는 선택 사항입니다. Docker를 사용한다면 로컬 mock/dev 프로세스를 종료하고 아래 명령으로 두 서비스를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다.
+Docker는 선택 사항입니다. Docker를 사용한다면 로컬 mock/dev 프로세스를 종료하고 아래 명령으로 두 서비스를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. 예제 환경 파일에서 `APP_PORT`를 바꾸면 로컬 `AUTH_URL`에도 같은 포트를 사용합니다. 기존 환경 파일에 인증 주소를 직접 지정했다면 브라우저에서 접속하는 주소와 맞춰 주세요.
 
 ```bash
 docker compose up --build
@@ -59,7 +59,7 @@ Express 개발 서버와 Jest는 같은 MSW 핸들러를 사용합니다. 브라
 
 mock의 계정·토큰·게시글은 모두 **데모 데이터**입니다. 핸들러는 미리 정한 응답을 반환하므로 실제 비밀번호 인증·작성자 권한·검색·페이지네이션·데이터 영속성을 검증하지 않습니다. 가입·작성·수정·삭제 결과도 서버에 저장되지 않습니다. 실제 서비스에서는 API 서버가 인증·인가·입력 검증을 수행해야 합니다.
 
-실제 API에 연결하려면 서버에서 접근 가능한 `APP_API_URL`을 설정합니다. 브라우저의 TanStack Query는 기능별 서버 액션을 호출합니다. 각 액션은 API 경로와 메서드를 고정하고 허용된 입력과 화면에 필요한 응답 필드만 전달합니다. 응답은 Zod 스키마로 검증하므로 선언한 형식과 다른 응답은 오류로 처리합니다. 요청의 성공 여부는 HTTP 상태로 판정하며, 분류나 작성자 이름처럼 화면에 대체 표시가 있는 값과 화면이 쓰지 않는 값은 비어 있어도 받습니다. 회원 탈퇴는 `GET /api/users`로 화면에서 확인한 계정이 맞는지 확인한 뒤 요청합니다. 서버 전용 `fetchApi`와 API 토큰 전달 방식은 [데이터 페칭 규칙](.agents/rules/architecture/data-fetching.md)을 따릅니다.
+실제 API에 연결하려면 서버에서 접근 가능한 `APP_API_URL`을 설정합니다. 브라우저의 TanStack Query는 기능별 서버 액션을 호출합니다. 각 액션은 API 경로와 메서드를 고정하고 허용된 입력과 화면에 필요한 응답 필드만 전달합니다. 응답은 Zod 스키마로 검증하므로 선언한 형식과 다른 응답은 오류로 처리합니다. 요청의 성공 여부는 HTTP 상태로 판정하며, 분류나 작성자 이름처럼 화면에 대체 표시가 있는 값과 화면이 쓰지 않는 값은 비어 있어도 받습니다. 프로필 수정과 회원 탈퇴는 `GET /api/users`로 현재 계정이 폼을 열었던 계정과 일치하는지 확인한 뒤 요청합니다. 서버 전용 `fetchApi`와 API 토큰 전달 방식은 [데이터 페칭 규칙](.agents/rules/architecture/data-fetching.md)을 따릅니다.
 
 로그인에 성공하면 같은 출처의 복귀 주소로 이동합니다. Auth.js 세션과 API 토큰 쿠키는 로그인 시점부터 최대 30일간 유효합니다. API 토큰 쿠키 이름이 바뀌었으므로 기존 로그인 세션은 한 번 다시 로그인해야 합니다. 계정 변경을 저장하면 Auth.js가 API에서 프로필을 다시 읽어 세션에 반영합니다. 쿠키와 로그아웃 처리는 [인증 규칙](.agents/rules/architecture/auth.md)을 따릅니다.
 
@@ -82,7 +82,7 @@ mock의 계정·토큰·게시글은 모두 **데모 데이터**입니다. 핸�
 
 ## CI 계약
 
-GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 단일 `check` 작업으로 `npm ci`를 한 번 실행한 뒤 타입·ESLint·Prettier·테스트(커버리지 60%)·production build를 검증합니다. 문서만 변경한 PR은 앱 검사를 생략합니다.
+GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 단일 `check` 작업으로 `npm ci`를 한 번 실행한 뒤 전체 의존성 보안 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·production build를 검증합니다. 문서만 변경한 PR은 앱 검사를 생략합니다.
 
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 

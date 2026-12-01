@@ -9,12 +9,11 @@ import {
 } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { UpdateAccountReq } from '../api/types';
 import { type AccountFormInput, AccountFormSchema } from './form';
 import useDeleteAccount from './useDeleteAccount';
 import useUpdateAccount from './useUpdateAccount';
 
-interface SessionProfile extends UpdateAccountReq {
+interface SessionProfile extends AccountFormInput {
   userId: string;
 }
 
@@ -37,7 +36,7 @@ export function useAccountManager() {
   } = methods;
   const lastProfile = useRef<SessionProfile | undefined>(undefined);
   const syncProfile = useEffectEvent(
-    (profile: UpdateAccountReq, sameUser: boolean) => {
+    (profile: AccountFormInput, sameUser: boolean) => {
       reset(profile, {
         keepDirtyValues: sameUser && Object.keys(dirtyFields).length > 0,
         keepTouched: sameUser,
@@ -138,7 +137,10 @@ export function useAccountManager() {
       return;
 
     mutationPending.current = true;
-    updateMutate.mutate(data, { onSettled: releaseMutation });
+    updateMutate.mutate(
+      { ...data, user_id: userId },
+      { onSettled: releaseMutation }
+    );
   };
 
   const handleDeleteAccount = () => {

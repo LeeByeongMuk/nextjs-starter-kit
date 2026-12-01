@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 /** 회원 정보 수정 요청 스키마 — 입력 규칙은 폼이 확인하고 서버 액션은 형식만 확인한다 */
 export const UpdateAccountReqSchema = z.object({
+  user_id: z.string(),
   email: z.string(),
   name: z.string(),
   nickname: z.string(),

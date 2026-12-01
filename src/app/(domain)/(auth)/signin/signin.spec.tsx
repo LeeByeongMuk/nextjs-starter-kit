@@ -70,6 +70,14 @@ describe('이메일 로그인', () => {
     render(<Toaster />);
   });
 
+  test('브라우저 기본 제출은 비밀번호를 POST 본문에 담는다', () => {
+    render(<SignIn />);
+    expect(screen.getByLabelText('비밀번호').closest('form')).toHaveProperty(
+      'method',
+      'post'
+    );
+  });
+
   test.each([
     [origin, null, `${origin}/`],
     [authOrigin, null, `${origin}/`],
