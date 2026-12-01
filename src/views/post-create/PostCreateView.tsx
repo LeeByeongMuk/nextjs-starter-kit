@@ -1,5 +1,6 @@
 'use client';
 
+import { AuthenticatedContent } from '@entities/auth';
 import {
   CreatePostForm,
   type CreatePostFormOutput,
@@ -11,6 +12,14 @@ import { FormProvider } from 'react-hook-form';
 
 /** 게시글 편집 폼과 진행 상태를 조합한다. */
 export default function PostCreateView() {
+  return (
+    <AuthenticatedContent>
+      <PostCreate />
+    </AuthenticatedContent>
+  );
+}
+
+function PostCreate() {
   const methods = useCreatePostForm();
   const { mutateAsync, isPending } = useCreatePost();
 

@@ -11,8 +11,9 @@ interface Props {
 
 /** 현재 검색 조건의 게시글 페이지 이동 */
 export default function Pagination({ meta, onPageChange, getPageHref }: Props) {
+  const currentPage = Math.min(meta.current_page, Math.max(1, meta.last_page));
   const getPageGroup = () => {
-    const pageGroupNum = Math.ceil(meta.current_page / PAGE_GROUP_NUMBER);
+    const pageGroupNum = Math.ceil(currentPage / PAGE_GROUP_NUMBER);
     const firstPageNum = (pageGroupNum - 1) * PAGE_GROUP_NUMBER + 1;
     const lastPageNum = Math.min(
       firstPageNum + PAGE_GROUP_NUMBER - 1,
@@ -47,12 +48,12 @@ export default function Pagination({ meta, onPageChange, getPageHref }: Props) {
   return (
     <nav aria-label="게시글 페이지" className="mt-8 flex justify-center">
       <ul className="flex flex-wrap justify-center gap-1 text-sm tabular-nums">
-        {meta.current_page > 1 && (
+        {currentPage > 1 && (
           <li>
             <a
-              href={getPageHref(meta.current_page - 1)}
+              href={getPageHref(currentPage - 1)}
               className="flex min-h-11 items-center justify-center rounded-md px-3 text-muted hover:bg-skeleton hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              onClick={event => onNavigate(event, meta.current_page - 1)}
+              onClick={event => onNavigate(event, currentPage - 1)}
             >
               이전
             </a>
@@ -63,9 +64,9 @@ export default function Pagination({ meta, onPageChange, getPageHref }: Props) {
           <li key={d}>
             <a
               aria-label={`${d} 페이지`}
-              aria-current={meta.current_page === d ? 'page' : undefined}
+              aria-current={currentPage === d ? 'page' : undefined}
               href={getPageHref(d)}
-              className={`flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${meta.current_page === d ? 'bg-accent text-inverse hover:bg-accent-hover' : 'text-muted hover:bg-accent-soft hover:text-ink'}`}
+              className={`flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${currentPage === d ? 'bg-accent text-inverse hover:bg-accent-hover' : 'text-muted hover:bg-accent-soft hover:text-ink'}`}
               onClick={event => onNavigate(event, d)}
             >
               {d}
@@ -73,12 +74,12 @@ export default function Pagination({ meta, onPageChange, getPageHref }: Props) {
           </li>
         ))}
 
-        {meta.last_page > 1 && meta.last_page !== meta.current_page && (
+        {currentPage < meta.last_page && (
           <li>
             <a
-              href={getPageHref(meta.current_page + 1)}
+              href={getPageHref(currentPage + 1)}
               className="flex min-h-11 items-center justify-center rounded-md px-3 text-muted hover:bg-skeleton hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              onClick={event => onNavigate(event, meta.current_page + 1)}
+              onClick={event => onNavigate(event, currentPage + 1)}
             >
               다음
             </a>

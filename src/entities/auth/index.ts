@@ -6,6 +6,8 @@ export {
   NicknameSchema,
   PasswordSchema,
 } from './model/form';
+export { useSessionUserId } from './model/useSessionUserId';
+export { default as AuthenticatedContent } from './ui/AuthenticatedContent';
 export { default as ButtonBox } from './ui/AuthForm/ButtonBox';
 export { default as EmailInput } from './ui/AuthForm/EmailInput';
 export { default as NameInput } from './ui/AuthForm/NameInput';

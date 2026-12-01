@@ -1,5 +1,6 @@
 'use client';
 
+import { useSessionUserId } from '@entities/auth';
 import {
   PostDetail,
   PostDetailActions,
@@ -10,10 +11,16 @@ import Link from 'next/link';
 
 /** 조회 오류와 로딩을 분리한 읽기 화면이다. */
 export default function PostDetailView() {
+  const userId = useSessionUserId();
+  return <PostDetailContent key={JSON.stringify(userId)} />;
+}
+
+function PostDetailContent() {
   const {
     id,
     post,
     isError,
+    isOffline,
     isLoading,
     isFetching,
     isDeleteDisabled,
@@ -48,7 +55,11 @@ export default function PostDetailView() {
       >
         <span aria-hidden="true">←</span> 게시판
       </Link>
-      <PostDetail post={post} isLoading={isFetching || isLoading} />
+      {isOffline ? (
+        <p role="status">네트워크에 연결되면 게시글을 불러옵니다.</p>
+      ) : (
+        <PostDetail post={post} isLoading={isFetching || isLoading} />
+      )}
 
       {!isFetching && !isLoading && (
         <PostDetailActions

@@ -1,9 +1,7 @@
 import '@testing-library/jest-dom';
 import { server } from '@shared/api/mocks/testServer';
+import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { toast } from '@shared/ui/toast';
-import { QueryCache } from '@tanstack/react-query';
-
-const queryCache = new QueryCache();
 
 // jsdom은 <dialog>를 여닫는 API를 구현하지 않으므로 열림 상태, 닫힐 때의 초점, close 이벤트를 브라우저처럼 보완한다.
 const dialogOpeners = new WeakMap<HTMLDialogElement, Element | null>();
@@ -40,7 +38,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   toast.dismiss();
   window.sessionStorage.clear();
-  queryCache.clear();
+  getQueryClient().clear();
   server.resetHandlers();
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { PostsReq } from '../api/types';
 import { parseSearchFilters, stringifySearchFilters } from './searchFilters';
@@ -18,13 +18,17 @@ export default function useSearchFilters() {
     pendingFilters.current = null;
   }, [search]);
 
-  const setSearchFilters = (action: React.SetStateAction<PostsReq>) => {
-    const baseFilters = pendingFilters.current ?? searchFilters;
-    const nextFilters =
-      typeof action === 'function' ? action(baseFilters) : action;
-    pendingFilters.current = nextFilters;
-    router.replace(`?${stringifySearchFilters(nextFilters)}`);
-  };
+  const setSearchFilters = useCallback(
+    (action: React.SetStateAction<PostsReq>) => {
+      const baseFilters = pendingFilters.current ?? searchFilters;
+      const nextFilters =
+        typeof action === 'function' ? action(baseFilters) : action;
+      if (nextFilters === baseFilters) return;
+      pendingFilters.current = nextFilters;
+      router.replace(`?${stringifySearchFilters(nextFilters)}`);
+    },
+    [router, searchFilters]
+  );
 
   return { searchFilters, setSearchFilters };
 }

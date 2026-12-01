@@ -1,5 +1,6 @@
 'use client';
 
+import { AuthenticatedContent } from '@entities/auth';
 import {
   UpdatePostForm,
   type UpdatePostResourceRes,
@@ -17,7 +18,11 @@ export default function PostUpdateView() {
   const { id } = useParams<{ id: string }>();
 
   // 조회와 폼을 글마다 새로 마운트한다. 마운트 한 번이 한 글의 한 방문이 되어 다른 글이나 이전 방문의 조회와 편집 상태를 이어받지 않는다.
-  return <PostUpdate key={id} />;
+  return (
+    <AuthenticatedContent>
+      <PostUpdate key={id} />
+    </AuthenticatedContent>
+  );
 }
 
 function PostUpdate() {

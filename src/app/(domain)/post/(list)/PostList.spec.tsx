@@ -3,7 +3,11 @@ import { type PostListData, type PostsRes } from '@features/post-list';
 import { server } from '@shared/api/mocks/testServer';
 import { spyOnToast } from '@shared/lib/testing/toast';
 import { getHandlerURI } from '@shared/lib/url';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   createEvent,
@@ -151,6 +155,58 @@ describe('게시글 리스트 페이지 테스트', () => {
 
   afterEach(() => {
     queryClient.clear();
+  });
+
+  test('오프라인에서 처음 여는 목록은 재연결하기 전까지 빈 결과로 표시하지 않는다', async () => {
+    onlineManager.setOnline(false);
+    try {
+      renderPostList();
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        '네트워크에 연결되면'
+      );
+      expect(
+        screen.queryByRole('navigation', { name: '게시글 페이지' })
+      ).toBeNull();
+      expect(postRequests).not.toHaveBeenCalled();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(
+      await screen.findByRole('link', { name: 'React 설치 공지' })
+    ).toBeVisible();
+  });
+
+  test('세션을 확인한 뒤 계정별로 같은 검색 조건을 다시 조회한다', async () => {
+    const session = useSession as jest.Mock;
+    session.mockReturnValue({ status: 'loading', data: null });
+    const view = renderPostList();
+    expect(postRequests).not.toHaveBeenCalled();
+
+    session.mockReturnValue({
+      status: 'authenticated',
+      data: { user: { id: '1' } },
+    });
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <PostList />
+      </QueryClientProvider>
+    );
+    expect(
+      await screen.findByRole('link', { name: 'React 설치 공지' })
+    ).toBeVisible();
+    expect(postRequests).toHaveBeenCalledTimes(1);
+
+    session.mockReturnValue({ status: 'unauthenticated', data: null });
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <PostList />
+      </QueryClientProvider>
+    );
+    expect(screen.queryByRole('link', { name: 'React 설치 공지' })).toBeNull();
+    expect(
+      await screen.findByRole('link', { name: 'React 설치 공지' })
+    ).toBeVisible();
+    expect(postRequests).toHaveBeenCalledTimes(2);
   });
 
   test('검색 조건을 준비하는 동안에도 게시판 제목과 목록 로딩 상태를 표시한다', () => {
@@ -600,5 +656,48 @@ describe('게시글 리스트 페이지 테스트', () => {
     );
     expect(toastCalls.success).not.toHaveBeenCalled();
     expect(toastCalls.error).not.toHaveBeenCalled();
+  });
+
+  test('마지막 페이지를 넘어선 URL은 필터를 보존하고 마지막 페이지를 다시 조회한다', async () => {
+    renderPostList('type=notice&q=React&page=25');
+
+    await expectFilters(
+      { type: 'notice', q: 'React', page: 3 },
+      'React 운영 공지'
+    );
+    expect(postRequests.mock.calls.map(([params]) => params.page)).toEqual([
+      '25',
+      '3',
+    ]);
+    expect(screen.getByRole('link', { name: '3 페이지' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(
+      screen.queryByRole('link', { name: '다음' })
+    ).not.toBeInTheDocument();
+  });
+
+  test('마지막 페이지가 0인 빈 결과는 1페이지로 한 번만 이동한다', async () => {
+    server.use(
+      http.get(getHandlerURI('/api/posts'), ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'));
+        return HttpResponse.json({
+          data: [],
+          meta: { current_page: page, last_page: 0, total: 0 },
+        });
+      })
+    );
+    renderPostList('type=faq&q=없는검색어&page=2');
+
+    expect(await screen.findByText('표시할 게시글이 없습니다.')).toBeVisible();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledWith(
+      `?${new URLSearchParams({ type: 'faq', q: '없는검색어', page: '1' })}`
+    );
+    expect(screen.getByRole('link', { name: '1 페이지' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 });
