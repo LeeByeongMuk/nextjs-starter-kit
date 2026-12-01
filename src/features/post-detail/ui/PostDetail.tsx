@@ -6,7 +6,7 @@ import { PostData } from '../api/types';
 
 interface PostDetailProps {
   isLoading: boolean;
-  post: PostData;
+  post?: PostData;
 }
 
 /** HTML 본문 형식을 유지하며 제목과 읽기 영역을 제공한다. */
@@ -26,9 +26,9 @@ export default function PostDetail({ isLoading, post }: PostDetailProps) {
         );
       }
     });
-  }, [post.contents, isLoading]);
+  }, [post?.contents, isLoading]);
 
-  if (isLoading)
+  if (!post || isLoading)
     return (
       <div>
         <h1 className="sr-only">게시글</h1>

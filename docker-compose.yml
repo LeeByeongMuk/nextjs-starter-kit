@@ -5,7 +5,7 @@ services:
       context: .
     environment:
       APP_API_URL: http://mock-api:9090
-      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      AUTH_URL: ${AUTH_URL:-http://localhost:${APP_PORT:-3000}}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env before starting Docker}
     volumes:
       - .:/var/www

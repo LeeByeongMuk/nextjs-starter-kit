@@ -24,6 +24,7 @@ jest.mock('next/headers', () => ({
 }));
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
+  usePathname: () => '/post/create',
 }));
 jest.mock('next-auth/react');
 jest.mock('next/dynamic', () => () => {
@@ -68,14 +69,8 @@ describe('게시글 생성 테스트', () => {
     });
 
     useSessionMock.mockReturnValue({
-      user: {
-        created_at: '2030-09-01T00:00:00.000Z',
-        email: 'test@email.com',
-        name: 'name',
-        nickname: 'nickname',
-        phone: null,
-        provider: null,
-      },
+      status: 'authenticated',
+      data: { user: { id: '1' } },
       update: jest.fn(),
     });
 

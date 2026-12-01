@@ -76,7 +76,7 @@ import { fetchSignIn } from '@features/auth-signin/api/signinService';
 - 이전 버전의 `access_token` 쿠키 및 만료 시각이 없는 JWT 세션에는 재로그인이 필요하다. 새 로그인은 `api_access_token` 쿠키를 발급하고 이전 쿠키를 정리한다.
 - 헤더 로그아웃과 회원 탈퇴는 `@shared/lib/deleteAccessToken`의 서버 액션으로 현재·이전 API 토큰 쿠키를 지운 뒤 Auth.js 로그아웃을 호출한다. Auth.js `events.signOut`도 같은 쿠키 정리를 수행한다.
 - 가입·탈퇴 API가 성공하면 같은 화면에서 재제출을 막는다. 자동 로그인이나 탈퇴 후 로그아웃이 성공하면 브라우저에서 현재 출처의 홈(`/`)으로 이동해 완료 알림을 이어서 표시한다. 자동 로그인에 실패하면 로그인 링크로, 로그아웃에 실패하면 헤더의 로그아웃으로 안내한다.
-- 화면의 세션과 API 토큰 쿠키는 다른 탭에서 계정을 바꾸면 잠시 어긋날 수 있다. 회원 탈퇴 서버 액션은 화면에서 탈퇴를 확인한 계정(`user_id`)을 함께 받아 API 토큰의 계정(`GET /api/users`)과 같을 때만 삭제를 요청한다. 화면도 대화상자를 연 계정의 세션이 끝나거나 바뀌면 확인을 버린다.
+- 화면의 세션과 API 토큰 쿠키는 다른 탭에서 계정을 바꾸면 잠시 어긋날 수 있다. 프로필 수정과 회원 탈퇴 서버 액션은 화면에서 확인한 계정(`user_id`)과 현재 API 토큰의 계정(`GET /api/users`)이 같을 때만 변경을 요청한다. 화면도 대화상자를 연 계정의 세션이 끝나거나 바뀌면 확인을 버린다.
 
 ---
 
@@ -92,16 +92,7 @@ export const config = {
 
 여기 추가/제거는 proxy 한 곳에서만. page.tsx 내부에서 수동 `redirect()` 금지 — 일관성/중복 방지.
 
-미인증 차단은 `config.ts`의 `callbacks.authorized`가 담당한다 — `false`를 반환하면 NextAuth 미들웨어가 `pages.signIn`(`/signin`)으로 리다이렉트한다. 이 콜백이 없으면 미들웨어는 세션만 노출하고 차단하지 않으므로 삭제 금지.
-
-```ts
-callbacks: {
-  authorized({ auth }) {
-    return !!auth?.user;
-  },
-  ...
-}
-```
+미인증 요청은 `config.ts`의 `callbacks.authorized`가 `/signin`으로 리다이렉트한다. 복귀 대상은 요청의 경로와 쿼리만 `callbackUrl`에 담아 로그인 후 브라우저 출처를 유지한다. 인증된 요청은 그대로 통과한다.
 
 ---
 

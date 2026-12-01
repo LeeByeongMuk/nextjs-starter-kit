@@ -12,7 +12,13 @@ export default function usePostDetail() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
 
-  const { data, isError, isLoading, isFetching } = usePost();
+  const {
+    data,
+    isError,
+    isPending: isPostPending,
+    isPaused,
+    isFetching,
+  } = usePost();
   const { mutate, isPending, isSuccess } = useDeletePost();
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
@@ -50,7 +56,8 @@ export default function usePostDetail() {
     id,
     post: data?.data,
     isError,
-    isLoading,
+    isLoading: isPostPending,
+    isOffline: isPostPending && isPaused,
     isFetching,
     isDeleteDisabled: isPending || isSuccess,
     isDeleteConfirmOpen,

@@ -29,6 +29,7 @@ jest.mock('next/headers', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
   useParams: jest.fn(),
+  usePathname: () => '/post/1/update',
 }));
 jest.mock('next-auth/react');
 jest.mock('next/dynamic', () => () => {
@@ -88,18 +89,43 @@ describe('게시글 수정 테스트', () => {
     });
 
     useSessionMock.mockReturnValue({
-      user: {
-        created_at: '2030-09-01T00:00:00.000Z',
-        email: 'test@email.com',
-        name: 'name',
-        nickname: 'nickname',
-        phone: null,
-        provider: null,
-      },
+      status: 'authenticated',
+      data: { user: { id: '1' } },
       update: jest.fn(),
     });
 
     render(<Toaster />);
+  });
+
+  test('계정이 바뀌면 이전 초안을 버리고 새 계정으로 편집 권한을 조회한다', async () => {
+    const view = render(<UpdatePost />, { wrapper });
+    const title = await screen.findByRole('textbox', { name: '제목' });
+    fireEvent.change(title, { target: { value: '이전 계정의 초안' } });
+    server.use(
+      http.get(getHandlerURI('/api/posts/:id/edit'), () =>
+        HttpResponse.json({
+          ...postData.getEdit,
+          data: { ...postData.getEdit.data, title: '새 계정의 글' },
+        })
+      )
+    );
+    useSessionMock.mockReturnValue({
+      status: 'authenticated',
+      data: { user: { id: '2' } },
+    });
+    view.rerender(<UpdatePost />);
+    expect(screen.queryByDisplayValue('이전 계정의 초안')).toBeNull();
+    expect(await screen.findByRole('textbox', { name: '제목' })).toHaveValue(
+      '새 계정의 글'
+    );
+
+    useSessionMock.mockReturnValue({ status: 'unauthenticated', data: null });
+    view.rerender(<UpdatePost />);
+    expect(screen.queryByRole('textbox', { name: '제목' })).toBeNull();
+    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
+      'href',
+      '/signin?callbackUrl=%2Fpost%2F1%2Fupdate'
+    );
   });
 
   describe('게시글 수정 리소스 API 호출', () => {

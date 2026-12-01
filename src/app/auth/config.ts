@@ -11,8 +11,11 @@ import {
   setAccessToken,
 } from '@shared/lib/accessToken';
 import { ApiError } from '@shared/lib/api';
+import { NextResponse } from 'next/server';
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
+
+const signInPage = '/signin';
 
 /** Auth.js 요청과 앱의 로그인, 로그아웃, 세션 확인을 연결한다. */
 export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
@@ -52,8 +55,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
     }),
   ],
   callbacks: {
-    authorized({ auth }) {
-      return !!auth?.user;
+    authorized({ auth, request }) {
+      if (auth?.user) return true;
+
+      const { pathname, search } = request.nextUrl;
+      const signInUrl = new URL(signInPage, request.nextUrl.origin);
+      signInUrl.searchParams.set('callbackUrl', pathname + search);
+      return NextResponse.redirect(signInUrl);
     },
     async jwt({ token, user, trigger }) {
       if (user) {
@@ -118,6 +126,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
     },
   },
   pages: {
-    signIn: '/signin',
+    signIn: signInPage,
   },
 }));

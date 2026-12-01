@@ -1,13 +1,12 @@
 import PostDetail from '@app/(domain)/post/[id]/(detail)/page';
 import { usePost } from '@features/post-detail';
-import { usePostDetail } from '@features/post-detail';
 import postData from '@shared/api/mocks/data/post.json';
 import { server } from '@shared/api/mocks/testServer';
 import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { spyOnToast } from '@shared/lib/testing/toast';
 import { getHandlerURI } from '@shared/lib/url';
 import Toaster from '@shared/ui/toast/Toaster';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -20,6 +19,7 @@ import {
 import { http, HttpResponse } from 'msw/http';
 import { cookies } from 'next/headers';
 import { useParams, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import React from 'react';
 
 jest.mock('next/headers', () => ({
@@ -37,8 +37,14 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('게시글 상세 페이지 테스트', () => {
   const mockBack = jest.fn();
   const mockPush = jest.fn();
+  let view: ReturnType<typeof render>;
 
   beforeEach(() => {
+    queryClient.clear();
+    (useSession as jest.Mock).mockReturnValue({
+      data: { user: { id: 'owner' } },
+      status: 'authenticated',
+    });
     mockBack.mockClear();
     mockPush.mockClear();
     (cookies as jest.Mock).mockResolvedValue({
@@ -54,50 +60,74 @@ describe('게시글 상세 페이지 테스트', () => {
     });
 
     // given - 게시글 상세 페이지가 그려짐
-    render(<PostDetail />, { wrapper });
+    view = render(<PostDetail />, { wrapper });
     render(<Toaster />);
   });
 
-  test('게시글 수정 권한이 없으면 수정 버튼이 보이지 않는다', async () => {
-    // when - 게시글 상세 API 호출한다
-    const { result } = renderHook(() => usePostDetail(), { wrapper });
-
-    // then - 수정 버튼이 보이지 않는다
-    await waitFor(() => {
-      expect(result.current.post?.is_editable).toBeFalsy();
-    });
+  test('게시글 수정 권한이 없으면 수정 링크를 표시하지 않는다', async () => {
     expect(
-      screen.queryByRole('link', { name: '수정' })
-    ).not.toBeInTheDocument();
+      await screen.findByRole('heading', { name: postData.getById.data.title })
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
   });
 
-  test('게시글 수정 권한이 있으면 수정 버튼이 보인다', async () => {
-    queryClient.clear();
+  test('편집 권한이 있는 계정의 링크와 본문은 로그아웃하면 사라진다', async () => {
     server.use(
-      http.get(getHandlerURI(`/api/posts/:id`), () => {
-        return HttpResponse.json({
-          ok: true,
-          message: 'success',
+      http.get(getHandlerURI('/api/posts/:id'), () =>
+        HttpResponse.json({
+          ...postData.getById,
           data: {
-            contents: 'contents',
-            created_at: '2021-09-01T00:00:00',
-            hit: 0,
-            id: 1,
+            ...postData.getById.data,
+            title: '내 비공개 글',
             is_editable: true,
-            title: 'title',
-            type: 'notice',
-            user_name: 'name',
           },
-        });
-      })
+        })
+      )
     );
-
-    // when - 게시글 상세 API 호출한다
-    const { result } = renderHook(() => usePostDetail(), { wrapper });
-    await waitFor(() => {
-      expect(result.current.post?.is_editable).toBeTruthy();
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['post', { id: 1 }] });
     });
-    // expect(await screen.findByRole('post-edit-link')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute(
+      'href',
+      '/post/1/update'
+    );
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    expect(screen.getByRole('alertdialog')).toBeVisible();
+
+    (useSession as jest.Mock).mockReturnValue({
+      data: null,
+      status: 'unauthenticated',
+    });
+    server.use(
+      http.get(
+        getHandlerURI('/api/posts/:id'),
+        () => new HttpResponse(null, { status: 403 })
+      )
+    );
+    view.rerender(<PostDetail />);
+
+    expect(screen.queryByText('내 비공개 글')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
+    expect(await screen.findByRole('alert')).toHaveTextContent('글이 없거나');
+  });
+
+  test('오프라인에서 처음 여는 글은 재연결을 기다렸다 조회한다', async () => {
+    await screen.findByRole('heading', { name: postData.getById.data.title });
+    onlineManager.setOnline(false);
+    try {
+      (useParams as jest.Mock).mockReturnValue({ id: '2' });
+      view.rerender(<PostDetail />);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '네트워크에 연결되면'
+      );
+      expect(screen.queryByRole('article')).toBeNull();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(
+      await screen.findByRole('heading', { name: postData.getById.data.title })
+    ).toBeVisible();
   });
 
   test('작성자와 분류가 비어 있는 글은 대체 표시로 보여 준다', async () => {
@@ -254,7 +284,7 @@ describe('게시글 상세 페이지 테스트', () => {
     // then - 호출에 성공한다
     await waitFor(() => {
       expect(result.current.isSuccess).toBeTruthy();
-      expect(result.current.data.data).toMatchObject(postData.getById.data);
+      expect(result.current.data?.data).toMatchObject(postData.getById.data);
     });
   });
 

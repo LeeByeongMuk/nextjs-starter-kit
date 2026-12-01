@@ -19,6 +19,7 @@ export default function SignUpForm({ handleSignUp }: SignUpFormProps) {
 
   return (
     <form
+      method="post"
       noValidate
       className="space-y-6"
       onSubmit={handleSubmit(handleSignUp)}

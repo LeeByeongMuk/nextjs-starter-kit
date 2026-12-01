@@ -57,6 +57,19 @@ const now = new Date('2026-11-18T03:30:00.000Z');
 const expires = new Date(now.getTime() + SESSION_MAX_AGE * 1000);
 const signIn = () => authorize(credentials, new Request(signInUrl));
 
+test('보호 경로의 복귀 주소에는 경로와 쿼리만 담는다', async () => {
+  const request = new NextRequest(
+    'http://127.0.0.1:3100/post/1/update?tab=edit&q=a%2Bb'
+  );
+  const result = await config.callbacks!.authorized!({ request, auth: null });
+  expect(result).toBeInstanceOf(Response);
+  const location = new URL((result as Response).headers.get('location')!);
+  expect(location.pathname).toBe('/signin');
+  expect(location.searchParams.get('callbackUrl')).toBe(
+    '/post/1/update?tab=edit&q=a%2Bb'
+  );
+});
+
 const readJwt = (
   params: {
     token: JWT;
