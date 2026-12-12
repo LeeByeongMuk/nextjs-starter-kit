@@ -32,7 +32,7 @@ paths:
 
 | 보류 대상          | 현재 선택과 근거                                                                                                             | 재검토 조건                        |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| TypeScript 7       | 6.0.3 유지. typescript-eslint 8.73.0의 TypeScript 지원 범위는 `>=4.8.4 <6.1.0`                                               | parser와 Next 도구 체인이 7 지원   |
+| TypeScript 7       | 6.0.3 유지. typescript-eslint 8.75.0의 TypeScript 지원 범위는 `>=4.8.4 <6.1.0`                                               | parser와 Next 도구 체인이 7 지원   |
 | ESLint 10          | 9.39.5 유지. ESLint 9는 지원이 끝났지만 eslint-config-next 16.5.1이 쓰는 eslint-plugin-react 7.37.5 peer가 `^9.7`까지만 지원 | React 플러그인 및 커스텀 규칙 호환 |
 | NextAuth v5 stable | 5.0.0-beta.32 유지. `latest`인 4.24.15로 내리지 않음                                                                         | v5 안정판 출시                     |
 | npm 12             | Node LTS에 동봉된 npm 11.20.0으로 설치 정책 통일                                                                             | 별도 메이저 전환 검증              |
@@ -54,7 +54,7 @@ paths:
 - 패치는 원본·결과와 앱·에디터에서 각각 사용하는 DOMPurify의 ESM·CJS 배포물 SHA-256을 검증하고, 예상하지 못한 파일에서는 실패한다. 반복 실행은 안전하다. `predev`와 `prebuild`도 적용 상태를 검사한다. `--ignore-scripts`로 설치했다면 `npm run postinstall`을 실행해야 한다. Docker는 설치 전에 패치 스크립트를 복사한다.
 - Toast UI 또는 DOMPurify 버전을 올릴 때는 패치의 해시와 정제 동작을 함께 검증한다. `npm test`의 에디터 보안·HTML 왕복 테스트, 실제 브라우저의 작성·수정·저장, 타입·lint·production build를 통과해야 한다. CI는 `npm audit`으로 운영 및 개발 의존성을 검사한다.
 - 설치 패치가 해시를 고정한 `@toast-ui/editor`와 `dompurify`, 에디터와 함께 올리는 `@toast-ui/react-editor`는 Dependabot의 버전·보안 묶음에서 제외해 개별 PR로 받는다(`.github/dependabot.yml`). 에디터나 DOMPurify의 새 버전에서는 설치 패치가 실패하므로 그 PR은 해시를 다시 고정하기 전까지 CI를 통과하지 못하고, 다른 의존성의 묶음 업데이트는 막지 않는다.
-- [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249)은 취약 범위 `>=7 <11.0.1`에만 override를 적용한다. [minimatch 캐시 키 오류](https://github.com/advisories/GHSA-3924-r96c-gp9w)도 수정된 11.0.10을 사용한다. 기존 3.x API는 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에만 14.0.6을 적용한다. typescript-eslint는 수정된 minimatch를 사용하는 8.73.0이며, Jest·test-exclude의 상위 의존성이 수정 버전을 채택하면 해당 override를 제거한다.
+- [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249)은 취약 범위 `>=7 <11.0.1`에만 override를 적용한다. [minimatch 캐시 키 오류](https://github.com/advisories/GHSA-3924-r96c-gp9w)도 수정된 11.0.10을 사용한다. 기존 3.x API는 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에만 14.0.6을 적용한다. typescript-eslint는 수정된 minimatch를 사용하는 8.75.0이며, Jest·test-exclude의 상위 의존성이 수정 버전을 채택하면 해당 override를 제거한다.
 
 ## 결정 요약
 
