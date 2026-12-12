@@ -24,7 +24,7 @@ export default function usePostDetail() {
   const { mutate, isPending, isSuccess } = useDeletePost();
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
-  const canEdit = !!userId && !isError && !!data?.data.is_editable;
+  const canEdit = !!userId && !isError && !isPaused && !!data?.data.is_editable;
   const isDeleteConfirmOpen = deleteTarget === id && canEdit;
   if (deleteTarget !== undefined && !isDeleteConfirmOpen) {
     setDeleteTarget(undefined);
@@ -61,8 +61,8 @@ export default function usePostDetail() {
     id,
     post: data?.data,
     isError,
-    isLoading: isPostPending,
-    isOffline: isPostPending && isPaused,
+    isLoading: isPostPending || isPaused,
+    isOffline: isPaused,
     isFetching,
     canEdit,
     isDeleteDisabled: isPending || isSuccess,

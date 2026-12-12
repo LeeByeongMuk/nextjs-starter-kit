@@ -225,6 +225,51 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(queryClient.isMutating()).toBe(0);
     });
 
+    test('오프라인에서 같은 글을 다시 열면 본문과 수정·삭제 동작을 숨기고 재연결 후 조회한다', async () => {
+      await screen.findByRole('button', { name: '삭제' });
+      view.unmount();
+      server.use(
+        http.get(
+          getHandlerURI('/api/posts/:id'),
+          () => new HttpResponse(null, { status: 404 })
+        )
+      );
+
+      onlineManager.setOnline(false);
+      try {
+        render(<PostDetail />, { wrapper });
+        expect(screen.queryByRole('article')).toBeNull();
+        expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
+        expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(
+          '네트워크에 연결되면'
+        );
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+      expect(await screen.findByRole('alert')).toHaveTextContent('글이 없거나');
+    });
+
+    test('삭제 확인 중 재조회가 연결 대기로 바뀌면 기존 확인을 폐기한다', async () => {
+      await openConfirm();
+      onlineManager.setOnline(false);
+      try {
+        await act(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: ['post', { id: 1 }],
+          });
+        });
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull()
+        );
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+      expect(await screen.findByRole('button', { name: '삭제' })).toBeEnabled();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(deleteRequest).not.toHaveBeenCalled();
+    });
+
     test('삭제 확인 중 재조회에서 편집 권한이 사라지면 기존 확인을 폐기한다', async () => {
       await openConfirm();
       server.use(

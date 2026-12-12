@@ -176,6 +176,37 @@ describe('게시글 리스트 페이지 테스트', () => {
     ).toBeVisible();
   });
 
+  test('오프라인에서 같은 목록을 다시 열면 이전 글과 페이지를 숨기고 재연결 후 갱신한다', async () => {
+    const view = renderPostList();
+    await screen.findByRole('link', { name: 'React 설치 공지' });
+    view.unmount();
+    server.use(
+      http.get(getHandlerURI('/api/posts'), () =>
+        HttpResponse.json({
+          data: [{ ...posts[0], title: '새 React 공지' }],
+          meta: { current_page: 1, last_page: 1, total: 1 },
+        })
+      )
+    );
+
+    onlineManager.setOnline(false);
+    try {
+      renderPostList();
+      expect(screen.queryByText('React 설치 공지')).toBeNull();
+      expect(
+        screen.queryByRole('navigation', { name: '게시글 페이지' })
+      ).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '네트워크에 연결되면'
+      );
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(
+      await screen.findByRole('link', { name: '새 React 공지' })
+    ).toBeVisible();
+  });
+
   test('세션을 확인한 뒤 계정별로 같은 검색 조건을 다시 조회한다', async () => {
     const session = useSession as jest.Mock;
     session.mockReturnValue({ status: 'loading', data: null });
