@@ -7,7 +7,7 @@ import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { spyOnToast } from '@shared/lib/testing/toast';
 import { getHandlerURI } from '@shared/lib/url';
 import Toaster from '@shared/ui/toast/Toaster';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -95,6 +95,22 @@ describe('게시글 수정 테스트', () => {
     });
 
     render(<Toaster />);
+  });
+
+  test('오프라인에서 수정 화면을 열면 연결 대기를 알리고 재연결 후 글을 불러온다', async () => {
+    onlineManager.setOnline(false);
+    try {
+      render(<UpdatePost />, { wrapper });
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '네트워크에 연결되면'
+      );
+      expect(screen.queryByRole('textbox', { name: '제목' })).toBeNull();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(await screen.findByRole('textbox', { name: '제목' })).toHaveValue(
+      postData.getEdit.data.title
+    );
   });
 
   test('계정이 바뀌면 이전 초안을 버리고 새 계정으로 편집 권한을 조회한다', async () => {

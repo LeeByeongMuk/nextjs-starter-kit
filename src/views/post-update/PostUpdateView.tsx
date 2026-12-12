@@ -26,7 +26,7 @@ export default function PostUpdateView() {
 }
 
 function PostUpdate() {
-  const { data, isError } = useUpdatePostResource();
+  const { data, isError, isPaused } = useUpdatePostResource();
 
   if (!data && isError)
     return (
@@ -47,7 +47,11 @@ function PostUpdate() {
     return (
       <section>
         <h1 className="sr-only">글 수정</h1>
-        <Spinner />
+        {isPaused ? (
+          <p role="status">네트워크에 연결되면 수정할 글을 불러옵니다.</p>
+        ) : (
+          <Spinner />
+        )}
       </section>
     );
 

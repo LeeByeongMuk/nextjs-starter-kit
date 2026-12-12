@@ -678,6 +678,32 @@ describe('게시글 리스트 페이지 테스트', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('현재 페이지를 다시 선택해도 재조회에서 페이지 수가 줄면 마지막 페이지로 이동한다', async () => {
+    renderPostList('type=notice&q=React&page=3');
+    await screen.findByRole('link', { name: 'React 운영 공지' });
+    fireEvent.click(screen.getByRole('link', { name: '3 페이지' }));
+
+    server.use(
+      http.get(
+        getHandlerURI('/api/posts'),
+        () =>
+          HttpResponse.json({
+            data: [],
+            meta: { current_page: 3, last_page: 2, total: 2 },
+          }),
+        { once: true }
+      )
+    );
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
+    });
+
+    await expectFilters(
+      { type: 'notice', q: 'React', page: 2 },
+      'React 업데이트 공지'
+    );
+  });
+
   test('마지막 페이지가 0인 빈 결과는 1페이지로 한 번만 이동한다', async () => {
     server.use(
       http.get(getHandlerURI('/api/posts'), ({ request }) => {
