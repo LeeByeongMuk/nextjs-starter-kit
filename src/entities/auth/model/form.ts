@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const required = (message: string) => z.string(message).min(1, message);
+const required = (message: string) => z.string(message).regex(/\S/, message);
 
 // Zod의 min·max는 코드 포인트를 세므로, 비밀번호 정규식과 같은 UTF-16 길이는 직접 비교한다.
 const minLength = (length: number) => (value: string) => value.length >= length;
