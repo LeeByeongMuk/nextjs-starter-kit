@@ -99,7 +99,7 @@ export type SignUpRes = z.infer<typeof SignUpResSchema>;
 ### 1.3 단순 별칭 / 유니온: `type`
 
 ```ts
-export type CreatePostReq = PostBody;
+export type CreatePostFormOutput = PostFormOutput;
 type SignInResult = 'success' | 'invalid-credentials' | 'unavailable';
 ```
 
