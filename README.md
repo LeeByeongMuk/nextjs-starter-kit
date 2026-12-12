@@ -48,7 +48,7 @@ npm run mock
 npm run dev
 ```
 
-로컬 앱 포트를 바꿀 때는 `npm run dev -- --port 3100`처럼 포트를 지정하고 `AUTH_URL`도 같은 주소로 맞춥니다. mock 포트를 바꿀 때는 `APP_API_PORT`와 `APP_API_URL`의 포트를 함께 바꿉니다.
+로컬 앱 포트를 바꿀 때는 `npm run dev -- --port 3100`처럼 포트를 지정하고 `AUTH_URL`도 같은 주소로 맞춥니다. mock 포트를 바꿀 때는 `APP_API_PORT`와 `APP_API_URL`의 포트를 함께 바꿉니다. `npm run mock`은 셸 환경 변수, `.env.development.local`, `.env.local`, `.env.development`, `.env` 순서로 포트를 확인합니다.
 
 Docker는 선택 사항입니다. Docker를 사용한다면 로컬 mock/dev 프로세스를 종료하고 아래 명령으로 두 서비스를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. 예제 환경 파일에서 `APP_PORT`를 바꾸면 로컬 `AUTH_URL`에도 같은 포트를 사용합니다. 기존 환경 파일에 인증 주소를 직접 지정했다면 브라우저에서 접속하는 주소와 맞춰 주세요.
 
