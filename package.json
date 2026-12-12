@@ -27,7 +27,7 @@
     },
     "dompurify": "$dompurify",
     "glob@>=9 <14.0.2": "14.0.6",
-    "minimatch@>=7 <11.0.1": "11.0.9"
+    "minimatch@>=7 <11.0.1": "11.0.10"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
