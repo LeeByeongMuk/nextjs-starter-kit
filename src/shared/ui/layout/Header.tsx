@@ -1,5 +1,6 @@
 'use client';
 
+import { SITE_NAME } from '@shared/config/site';
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
 import { toast } from '@shared/ui/toast';
 import Link from 'next/link';
@@ -9,6 +10,7 @@ import { useRef, useState } from 'react';
 
 /** 세션에 맞는 주요 탐색과 인증 동작을 제공한다. */
 export default function Header() {
+  const [brand, ...suffix] = SITE_NAME.split(' / ');
   const { status } = useSession();
   const pathname = usePathname();
   const signingOut = useRef(false);
@@ -37,7 +39,13 @@ export default function Header() {
           href="/post"
           className="flex min-h-11 items-center text-lg font-bold tracking-tight text-ink"
         >
-          next<span className="text-accent"> / </span>starter
+          {brand}
+          {suffix.length > 0 && (
+            <>
+              <span className="text-accent"> / </span>
+              {suffix.join(' / ')}
+            </>
+          )}
         </Link>
         <nav
           aria-label="주요 메뉴"

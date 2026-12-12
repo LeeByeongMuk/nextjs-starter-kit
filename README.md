@@ -43,6 +43,10 @@ docker compose up --build
 
 AI 에이전트 스킬 설치는 `npm run setup -- --skills`로 선택할 수 있습니다. 일반 앱 실행에는 스킬 설치가 필요하지 않습니다.
 
+## 새 서비스에 맞추기
+
+[사이트 설정](src/shared/config/site.ts)의 `SITE_NAME`을 바꾸면 헤더, 푸터, 브라우저 탭에 함께 반영됩니다. `SITE_DESCRIPTION`은 기본 페이지 설명입니다. 각 화면의 탭 제목은 해당 `page.tsx`의 `metadata.title`에서 정합니다. 예를 들어 게시판 탭은 `게시판 | next / starter`로 표시됩니다.
+
 ## 기술 스택과 구조
 
 | 역할 | 선택 |
