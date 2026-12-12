@@ -70,8 +70,9 @@ if (!hasLocalEnv) {
   }
 }
 
+console.log('예제 게시판을 바로 열려면 npm run demo를 실행하세요.');
 console.log(
-  '실행 전 AUTH_SECRET과 APP_API_URL을 확인하세요. 자세한 내용은 README.md를 참고하세요.'
+  '서버를 따로 실행하기 전에는 AUTH_SECRET과 APP_API_URL을 확인하세요. 자세한 내용은 README.md를 참고하세요.'
 );
 console.log('두 터미널에서 npm run mock과 npm run dev를 각각 실행하세요.');
 if (!process.argv.includes('--skills')) {

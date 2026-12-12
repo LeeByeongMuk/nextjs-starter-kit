@@ -20,12 +20,14 @@ if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
 }
 
 process.env.NODE_ENV = 'development';
-const { app } = await import('../src/shared/api/mocks/app.ts');
+const { createDemoApp } = await import('../src/shared/api/mocks/app.ts');
 const host = '127.0.0.1';
-const mock = app.listen(0, host);
+const mock = createDemoApp().listen(0, host);
 await once(mock, 'listening');
 const apiUrl = `http://${host}:${mock.address().port}`;
-console.log(`데모 API ${apiUrl} (변경 사항은 저장되지 않습니다.)`);
+console.log(
+  `데모 API ${apiUrl} (데모를 종료하면 게시글 변경 사항이 사라집니다.)`
+);
 
 try {
   const cli = fileURLToPath(import.meta.resolve('next/dist/bin/next'));
