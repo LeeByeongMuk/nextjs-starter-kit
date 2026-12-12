@@ -110,7 +110,7 @@ server.use(
 
 계정 핸들러는 모든 환경이 공유한다. Jest의 `handlers`는 고정 응답을 사용한다. `npm run mock`의 `mockHandlers`는 `data/demoPosts.json`을 기반으로 목록 필터와 페이지, 상세·편집 조회를 처리하며 변경 요청에는 고정 응답을 반환한다. 테스트에서 이 동작이 필요하면 `server.use(...mockHandlers)`로 해당 테스트에만 적용한다.
 
-`npm run demo`는 `createDemoApp()`으로 실행마다 독립적인 메모리 저장소를 만든다. 글 변경과 공개 범위에 따른 조회를 검증하는 테스트는 매번 새 `createDemoHandlers()`를 사용한다.
+`npm run demo`는 `createDemoApp()`으로 실행마다 독립적인 메모리 저장소를 만든다. 본문 검색은 개발 의존성인 `parse5`로 HTML을 파싱해 텍스트만 비교한다. 검색용 텍스트 추출은 HTML 정제를 대신하지 않는다. 글 변경과 공개 범위에 따른 조회를 검증하는 테스트는 매번 새 `createDemoHandlers()`를 사용한다.
 
 ---
 

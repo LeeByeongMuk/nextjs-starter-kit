@@ -1,5 +1,6 @@
 import { getHandlerURI } from '@shared/lib/url';
 import { http, HttpResponse } from 'msw/http';
+import { parseFragment } from 'parse5';
 import { z } from 'zod';
 
 import examples from '../data/demoPosts.json';
@@ -26,6 +27,27 @@ const signedIn = (request: Request) => !!request.headers.get('Authorization');
 const failure = (status: number) =>
   HttpResponse.json({ ok: false }, { status });
 
+function getSearchText(html: string) {
+  const stack = parseFragment(html).childNodes.reverse();
+  const text: string[] = [];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node) break;
+    if ('value' in node) {
+      text.push(node.value);
+    } else if (
+      'tagName' in node &&
+      !['script', 'style'].includes(node.tagName)
+    ) {
+      if (node.tagName === 'br') text.push(' ');
+      for (let i = node.childNodes.length - 1; i >= 0; i--) {
+        stack.push(node.childNodes[i]);
+      }
+    }
+  }
+  return text.join('').toLowerCase();
+}
+
 function listPosts(posts: DemoPost[], request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedPage = Number(searchParams.get('page'));
@@ -42,10 +64,7 @@ function listPosts(posts: DemoPost[], request: Request) {
       (!type || post.type === type) &&
       (!q ||
         post.title.toLowerCase().includes(q) ||
-        post.contents
-          .replace(/<[^<>]*>/g, '')
-          .toLowerCase()
-          .includes(q))
+        getSearchText(post.contents).includes(q))
   );
   const start = (page - 1) * pageSize;
   return HttpResponse.json({

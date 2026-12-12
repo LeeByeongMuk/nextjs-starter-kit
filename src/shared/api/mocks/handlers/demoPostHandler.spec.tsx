@@ -123,6 +123,22 @@ describe('개발 서버 게시글 조회', () => {
 describe('실행 중인 데모의 게시글 변경', () => {
   beforeEach(() => server.use(...createDemoHandlers()));
 
+  test('본문 검색은 문자 참조와 인라인 서식을 읽고 속성이나 숨은 코드는 무시한다', async () => {
+    await write('POST', '', {
+      ...input,
+      contents:
+        '<p title="문구 > 속성값">커피 &amp; <strong>차</strong></p><style>스타일값</style><script>코드값</script>',
+    });
+    await expect(
+      readPosts('?q=' + encodeURIComponent('커피 & 차'))
+    ).resolves.toMatchObject({
+      data: [{ id: 6 }],
+    });
+    for (const q of ['속성값', '스타일값', '코드값']) {
+      await expect(readPosts(`?q=${q}`)).resolves.toMatchObject({ data: [] });
+    }
+  });
+
   test('등록·수정·삭제가 검색과 상세·편집 조회에 반영되고 삭제한 ID는 재사용하지 않는다', async () => {
     const created = await write('POST', '', { ...input, id: 1, user_id: 99 });
     expect(created.status).toBe(201);
