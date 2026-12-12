@@ -21,6 +21,14 @@ describe('게시글 폼 스키마', () => {
     expect(PostFormSchema.parse(post)).toEqual(post);
   });
 
+  test('공백뿐인 제목은 입력을 요청하고 내용이 있는 제목은 원문을 유지한다', async () => {
+    await expect(
+      shownMessages({ ...post, title: ' \t\u3000' })
+    ).resolves.toEqual({ title: '제목을 입력해 주세요.' });
+    const title = '  게시글 제목  ';
+    expect(PostFormSchema.parse({ ...post, title }).title).toBe(title);
+  });
+
   test.each([
     ['기본값', { ...POST_FORM_DEFAULT_VALUES, isOpen: null }],
     ['값이 없는 폼', {}],
@@ -42,14 +50,17 @@ describe('게시글 폼 스키마', () => {
     }
   );
 
-  test.each(['<p><br></p>', '<p> </p>', '<div></div>'])(
-    '보이는 내용이 없는 본문 %p은 입력을 요청한다',
-    async contents => {
-      await expect(shownMessages({ ...post, contents })).resolves.toEqual({
-        contents: '본문을 입력해 주세요.',
-      });
-    }
-  );
+  test.each([
+    '<p><br></p>',
+    '<p> </p>',
+    '<div></div>',
+    '<p><iframe src="/"></iframe></p>',
+    '<style>p { color:red }</style>',
+  ])('보이는 내용이 없는 본문 %p은 입력을 요청한다', async contents => {
+    await expect(shownMessages({ ...post, contents })).resolves.toEqual({
+      contents: '본문을 입력해 주세요.',
+    });
+  });
 
   test.each(['<p><img src="/sample.png" alt="예제"></p>', '<hr>'])(
     '글자가 없어도 이미지나 구분선이 있는 본문 %p은 통과한다',

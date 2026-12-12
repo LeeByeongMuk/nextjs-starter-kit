@@ -130,6 +130,44 @@ describe('게시글 상세 페이지 테스트', () => {
     ).toBeVisible();
   });
 
+  test('상세 본문에서 이벤트 속성과 스타일을 제거하고 글의 서식과 링크는 유지한다', async () => {
+    const contents =
+      '<p style="display:none"><strong>강조</strong> <a href="/post" onclick="return false">목록</a></p>' +
+      '<style>body { display:none }</style><pre><code>예제</code></pre>';
+    server.use(
+      http.get(getHandlerURI('/api/posts/:id'), () =>
+        HttpResponse.json({ data: { title: '본문 확인', contents } })
+      )
+    );
+    await queryClient.invalidateQueries({ queryKey: ['post', { id: 1 }] });
+
+    const article = await screen.findByRole('article', { name: '본문 확인' });
+    expect(article.querySelector('style, [style], [onclick]')).toBeNull();
+    expect(article.querySelector('strong')).toHaveTextContent('강조');
+    expect(article.querySelector('pre code')).toHaveTextContent('예제');
+    expect(within(article).getByRole('link', { name: '목록' })).toHaveAttribute(
+      'href',
+      '/post'
+    );
+  });
+
+  test('정제 후 표시할 내용이 없으면 빈 본문을 안내한다', async () => {
+    server.use(
+      http.get(getHandlerURI('/api/posts/:id'), () =>
+        HttpResponse.json({
+          data: {
+            title: '이전 글',
+            contents: '<p><iframe src="/"></iframe></p>',
+          },
+        })
+      )
+    );
+    await queryClient.invalidateQueries({ queryKey: ['post', { id: 1 }] });
+    const article = await screen.findByRole('article', { name: '이전 글' });
+    expect(article).toHaveTextContent('표시할 수 있는 본문이 없습니다.');
+    expect(article.querySelector('iframe')).toBeNull();
+  });
+
   test('작성자와 분류가 비어 있는 글은 대체 표시로 보여 준다', async () => {
     server.use(
       http.get(getHandlerURI('/api/posts/:id'), () =>
