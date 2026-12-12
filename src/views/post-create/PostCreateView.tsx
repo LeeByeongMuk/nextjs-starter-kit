@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthenticatedContent } from '@entities/auth';
+import { AuthenticatedContent, useSessionUserId } from '@entities/auth';
 import {
   CreatePostForm,
   type CreatePostFormOutput,
@@ -20,11 +20,13 @@ export default function PostCreateView() {
 }
 
 function PostCreate() {
+  const userId = useSessionUserId();
   const methods = useCreatePostForm();
   const { mutateAsync, isPending } = useCreatePost();
 
   const handleCreatePost = (data: CreatePostFormOutput) =>
     mutateAsync({
+      user_id: userId ?? '',
       title: data.title,
       type: data.type,
       contents: data.contents,

@@ -617,6 +617,7 @@ describe('게시글 수정 테스트', () => {
       act(() => {
         result.current.mutate({
           id: 1,
+          user_id: '1',
           title: '제목',
           contents: '내용',
           type: 'notice',

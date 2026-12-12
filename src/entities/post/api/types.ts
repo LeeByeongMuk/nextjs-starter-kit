@@ -20,6 +20,7 @@ export type PostBody = z.infer<typeof PostBodySchema>;
 /** 게시글 삭제 요청 */
 export interface DeletePostReq {
   id: number;
+  user_id: string;
 }
 
 /** 게시글 삭제 응답 스키마 */

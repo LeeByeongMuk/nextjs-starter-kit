@@ -5,6 +5,7 @@ import { z } from 'zod';
 /** 게시글 수정 요청 — 본문의 형식과 크기는 서버 액션의 getPostRequestBody가 확인한다 */
 export interface UpdatePostReq extends PostBody {
   id: number;
+  user_id: string;
 }
 
 /** 게시글 수정 응답 스키마 — 화면이 쓰지 않는 식별자라 없어도 수정 결과를 막지 않는다 */

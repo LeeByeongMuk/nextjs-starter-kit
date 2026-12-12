@@ -1,5 +1,6 @@
 'use client';
 
+import { useSessionUserId } from '@entities/auth';
 import { useParams } from 'next/navigation';
 
 import { type UpdatePostResourceRes } from '../api/types';
@@ -11,6 +12,7 @@ import useUpdatePostForm from './useUpdatePostForm';
 export function useUpdatePostManager(post: UpdatePostResourceRes['data']) {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const userId = useSessionUserId();
 
   const methods = useUpdatePostForm(post);
   const { mutateAsync, isPending } = useUpdatePost();
@@ -18,6 +20,7 @@ export function useUpdatePostManager(post: UpdatePostResourceRes['data']) {
   const handleUpdatePost = (data: UpdatePostFormOutput) =>
     mutateAsync({
       id,
+      user_id: userId ?? '',
       title: data.title,
       type: data.type,
       contents: data.contents,

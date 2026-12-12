@@ -42,7 +42,7 @@ describe('게시글 상세 페이지 테스트', () => {
   beforeEach(() => {
     queryClient.clear();
     (useSession as jest.Mock).mockReturnValue({
-      data: { user: { id: 'owner' } },
+      data: { user: { id: '1' } },
       status: 'authenticated',
     });
     mockBack.mockClear();
@@ -246,6 +246,21 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(deleteRequest).toHaveBeenCalledTimes(1);
       expect(mockPush).toHaveBeenCalledWith('/');
+    });
+
+    test('다른 탭에서 계정을 바꾼 뒤 확인한 삭제는 API에 보내지 않는다', async () => {
+      const confirm = await openConfirm();
+      server.use(
+        http.get(getHandlerURI('/api/users'), () =>
+          HttpResponse.json({ data: { id: 2 } })
+        )
+      );
+      fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+      expect(
+        await screen.findByText('게시글을 삭제하지 못했습니다.')
+      ).toBeVisible();
+      expect(deleteRequest).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
     });
 
     test('삭제에 실패하면 같은 화면에서 다시 확인하고 삭제할 수 있다', async () => {

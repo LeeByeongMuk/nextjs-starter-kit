@@ -23,6 +23,7 @@ function PostDetailContent() {
     isOffline,
     isLoading,
     isFetching,
+    canEdit,
     isDeleteDisabled,
     isDeleteConfirmOpen,
     handleRedirectBack,
@@ -64,7 +65,7 @@ function PostDetailContent() {
       {!isFetching && !isLoading && (
         <PostDetailActions
           id={id}
-          isEditable={!!post?.is_editable}
+          isEditable={canEdit}
           isDeleteDisabled={isDeleteDisabled}
           handleRedirectBack={handleRedirectBack}
           handleDeletePost={handleDeletePost}

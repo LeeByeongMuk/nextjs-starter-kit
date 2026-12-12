@@ -4,7 +4,7 @@ import { server } from '@shared/api/mocks/testServer';
 import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { getHandlerURI } from '@shared/lib/url';
 import Toaster from '@shared/ui/toast/Toaster';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -183,6 +183,46 @@ describe('게시글 생성 테스트', () => {
   });
 
   describe('게시글 생성 API 호출', () => {
+    test('오프라인 제출 후 현재 계정이 바뀌면 재연결해도 초안을 등록하지 않는다', async () => {
+      const save = jest.fn();
+      server.use(
+        http.post(getHandlerURI('/api/posts'), () => {
+          save();
+          return HttpResponse.json({ data: { id: 1 } });
+        })
+      );
+      fireEvent.input(screen.getByLabelText('제목'), {
+        target: { value: '제목' },
+      });
+      fireEvent.change(screen.getByLabelText('본문'), {
+        target: { value: '내 초안' },
+      });
+      fireEvent.change(screen.getByLabelText('분류'), {
+        target: { value: 'free' },
+      });
+      fireEvent.click(screen.getByLabelText('공개'));
+
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.submit(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        server.use(
+          http.get(getHandlerURI('/api/users'), () =>
+            HttpResponse.json({ data: { id: 2 } })
+          )
+        );
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+
+      expect(
+        await screen.findByText('게시글을 등록하지 못했습니다.')
+      ).toBeVisible();
+      expect(save).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('본문')).toHaveValue('내 초안');
+    });
+
     test('저장 중 연속 제출을 무시하고 요청이 실패하면 다시 저장할 수 있다', async () => {
       const firstResponse = Promise.withResolvers<Response>();
       const save = jest
@@ -304,6 +344,7 @@ describe('게시글 생성 테스트', () => {
 
       act(() => {
         result.current.mutate({
+          user_id: '1',
           title: '제목',
           contents: '내용',
           type: 'notice',
