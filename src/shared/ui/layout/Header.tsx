@@ -1,18 +1,33 @@
 'use client';
 
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
+import { toast } from '@shared/ui/toast';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
+import { useRef, useState } from 'react';
 
 /** 세션에 맞는 주요 탐색과 인증 동작을 제공한다. */
 export default function Header() {
   const { status } = useSession();
   const pathname = usePathname();
+  const signingOut = useRef(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const onSignOut = async () => {
-    await deleteAccessToken();
-    await signOut();
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setIsSigningOut(true);
+    toast.dismiss();
+    try {
+      await deleteAccessToken();
+      await signOut();
+    } catch {
+      toast.error('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      signingOut.current = false;
+      setIsSigningOut(false);
+    }
   };
 
   return (
@@ -52,6 +67,7 @@ export default function Header() {
             <button
               type="button"
               onClick={onSignOut}
+              disabled={isSigningOut}
               className="min-h-11 px-2 text-muted hover:text-ink"
             >
               로그아웃

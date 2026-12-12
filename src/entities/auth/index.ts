@@ -1,3 +1,4 @@
+export { signInCredentials } from './api/signInCredentials';
 export type { UserData, UserRes } from './api/types';
 export { UserDataSchema } from './api/types';
 export {
