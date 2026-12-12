@@ -106,7 +106,9 @@ server.use(
 
 ### 5.3 개발 서버용 MSW
 
-`src/shared/api/mocks/server.ts`는 Express 기반 독립 mock 서버다. `@msw/serve/express`의 `createMiddleware`가 테스트와 같은 핸들러로 응답하고, 핸들러가 없는 요청은 Express가 404로 응답한다. CORS와 요청 본문 크기 제한은 그 앞의 Express 미들웨어가 처리한다. `npm run mock`은 잠금 파일에 포함된 `tsx`로 실행하며 테스트의 `setupServer`와 분리된다. 브라우저 Service Worker는 사용하지 않는다.
+개발용 Express 앱은 `src/shared/api/mocks/app.ts`에서 구성한다. `npm run mock`은 `server.ts`에서 지정 포트로 실행하고, `npm run demo`는 `scripts/demo.mjs`에서 로컬 임시 포트를 배정한다. CORS와 요청 본문 크기 제한은 Express 미들웨어가 처리하고, 핸들러가 없는 요청은 404로 응답한다. 브라우저 Service Worker는 사용하지 않는다.
+
+계정과 게시글 변경 핸들러는 두 환경이 공유한다. Jest의 `handlers`는 기존 고정 응답을 사용한다. 개발 서버의 `demoHandlers`는 `data/demoPosts.json`을 기반으로 게시글 목록 필터와 페이지, 상세·편집 조회를 처리한다. 이 동작을 테스트할 때는 `server.use(...demoHandlers)`로 해당 테스트에만 적용한다.
 
 ---
 

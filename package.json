@@ -4,6 +4,8 @@
   "private": true,
   "packageManager": "npm@11.20.0",
   "scripts": {
+    "predemo": "node scripts/patch-toast-ui.mjs --check",
+    "demo": "node --import tsx scripts/demo.mjs",
     "predev": "node scripts/patch-toast-ui.mjs --check",
     "dev": "next dev",
     "prebuild": "node scripts/patch-toast-ui.mjs --check",
