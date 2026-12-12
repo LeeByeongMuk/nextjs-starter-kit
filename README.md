@@ -10,9 +10,10 @@
 ```bash
 nvm install
 nvm use
-npm ci
-cp .env.example .env
+npm run setup
 ```
+
+`npm run setup`은 `npm ci`로 의존성을 설치합니다. `.env`, `.env.local`, `.env.development`, `.env.development.local`이 모두 없으면 `.env.example`을 복사해 `.env`를 만듭니다. 기존 설정은 덮어쓰지 않습니다. 환경 파일을 직접 관리할 때는 `npm ci`만 실행해도 됩니다.
 
 production 빌드는 `npm ci`로 빌드 의존성까지 설치한 환경에서 실행합니다. 빌드 결과를 실행하는 환경에 운영 의존성만 설치하려면 `npm ci --omit=dev`를 사용합니다. 두 설치 방식 모두 `postinstall`에서 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 적용합니다.
 

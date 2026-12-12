@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { execFileSync } from 'child_process';
-import { dirname, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Windows의 npm/npx는 .cmd 실행을 위해 shell이 필요하다.
@@ -47,5 +48,32 @@ if (process.argv.includes('--skills')) {
   ]);
 }
 
-console.log('설정 완료. npm run mock과 npm run dev를 각각 실행하세요.');
-console.log('AI 스킬은 선택 사항입니다: npm run setup -- --skills');
+const hasLocalEnv = [
+  '.env',
+  '.env.local',
+  '.env.development',
+  '.env.development.local',
+].some(file => existsSync(resolve(ROOT, file)));
+if (!hasLocalEnv) {
+  try {
+    writeFileSync(
+      resolve(ROOT, '.env'),
+      readFileSync(resolve(ROOT, '.env.example')),
+      {
+        flag: 'wx',
+        mode: 0o600,
+      }
+    );
+    console.log('.env를 만들었습니다. AUTH_SECRET에 새 난수를 설정하세요.');
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
+
+console.log(
+  '실행 전 AUTH_SECRET과 APP_API_URL을 확인하세요. 자세한 내용은 README.md를 참고하세요.'
+);
+console.log('두 터미널에서 npm run mock과 npm run dev를 각각 실행하세요.');
+if (!process.argv.includes('--skills')) {
+  console.log('AI 스킬은 선택 사항입니다. npm run setup -- --skills');
+}
