@@ -1,3 +1,4 @@
+import PostList from '@app/(domain)/post/(list)/page';
 import PostDetail from '@app/(domain)/post/[id]/(detail)/page';
 import { usePost } from '@features/post-detail';
 import postData from '@shared/api/mocks/data/post.json';
@@ -18,7 +19,7 @@ import {
 } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { cookies } from 'next/headers';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import React from 'react';
 
@@ -326,6 +327,38 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(mockPush).not.toHaveBeenCalled();
     });
 
+    test('삭제 중 게시판으로 돌아오면 완료 후 목록에서 삭제한 글이 사라진다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const remove = jest.fn(() => response.promise);
+      server.use(http.delete(getHandlerURI('/api/posts/1'), () => remove()));
+      const confirm = await openConfirm();
+      fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+      await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+
+      (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams());
+      view.rerender(<PostList />);
+      await screen.findByRole('link', { name: postData.getAll.data[0].title });
+      server.use(
+        http.get(getHandlerURI('/api/posts'), () =>
+          HttpResponse.json({
+            data: [],
+            meta: { current_page: 1, last_page: 0, total: 0 },
+          })
+        )
+      );
+      response.resolve(HttpResponse.json(postData.delete));
+
+      expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+      expect(
+        await screen.findByText('표시할 게시글이 없습니다.')
+      ).toBeVisible();
+      expect(
+        queryClient.getQueryState(['post', { id: 1, userId: '1' }])
+          ?.isInvalidated
+      ).toBe(true);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
     test('연속으로 삭제를 확인해도 한 번만 요청하고 홈 이동 전까지 다시 삭제할 수 없다', async () => {
       const response = Promise.withResolvers<Response>();
       server.use(
@@ -350,6 +383,8 @@ describe('게시글 상세 페이지 테스트', () => {
       fireEvent.click(trigger);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(mockPush).not.toHaveBeenCalled();
+      const reload = jest.fn(() => new HttpResponse(null, { status: 404 }));
+      server.use(http.get(getHandlerURI('/api/posts/1'), () => reload()));
       response.resolve(HttpResponse.json(postData.delete));
 
       expect(
@@ -359,6 +394,7 @@ describe('게시글 상세 페이지 테스트', () => {
       fireEvent.click(trigger);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(deleteRequest).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       expect(mockPush).toHaveBeenCalledWith('/');
       expect(mockPush).toHaveBeenCalledTimes(1);
     });

@@ -1,5 +1,7 @@
+import PostList from '@app/(domain)/post/(list)/page';
 import CreatePost from '@app/(domain)/post/create/page';
 import { useCreatePost } from '@features/post-create';
+import postData from '@shared/api/mocks/data/post.json';
 import { server } from '@shared/api/mocks/testServer';
 import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { getHandlerURI } from '@shared/lib/url';
@@ -25,6 +27,7 @@ jest.mock('next/headers', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
   usePathname: () => '/post/create',
+  useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('next-auth/react');
 jest.mock('next/dynamic', () => () => {
@@ -196,6 +199,37 @@ describe('게시글 생성 테스트', () => {
       });
       fireEvent.click(screen.getByLabelText('공개'));
     };
+
+    test('등록 중 게시판으로 돌아오면 새 글이 나타나고 해당 글의 상세 캐시를 무효화한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.post(getHandlerURI('/api/posts'), () => save()));
+      const detailKey = ['post', { id: 6, userId: null }];
+      queryClient.setQueryData(detailKey, null);
+      fillDraft();
+      fireEvent.submit(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      view.rerender(<PostList />);
+      await screen.findByRole('link', { name: postData.getAll.data[0].title });
+      server.use(
+        http.get(getHandlerURI('/api/posts'), () =>
+          HttpResponse.json({
+            data: [{ id: 6, title: '제목' }],
+            meta: { current_page: 1, last_page: 1, total: 1 },
+          })
+        )
+      );
+      response.resolve(HttpResponse.json({ data: { id: 6 } }));
+
+      expect(await screen.findByText('게시글을 등록했습니다.')).toBeVisible();
+      expect(await screen.findByRole('link', { name: '제목' })).toHaveAttribute(
+        'href',
+        '/post/6'
+      );
+      expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
 
     test('오프라인에서 등록한 뒤 새 글을 쓰면 재연결 시 알림만 표시한다', async () => {
       fillDraft();

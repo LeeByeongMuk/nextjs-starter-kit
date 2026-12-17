@@ -1,3 +1,4 @@
+import PostDetail from '@app/(domain)/post/[id]/(detail)/page';
 import UpdatePost from '@app/(domain)/post/[id]/update/page';
 import { useUpdatePost } from '@features/post-update';
 import { useUpdatePostResource } from '@features/post-update';
@@ -560,6 +561,41 @@ describe('게시글 수정 테스트', () => {
   });
 
   describe('게시글 수정 API 호출', () => {
+    test('수정 중 상세로 돌아오면 수정한 글을 다시 불러오고 목록 캐시를 무효화한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.put(getHandlerURI('/api/posts/1'), () => save()));
+      const listKey = ['posts', { type: 'free', q: '', page: 2, userId: null }];
+      const otherKey = ['post', { id: 2, userId: '1' }];
+      queryClient.setQueryData(listKey, postData.getAll);
+      queryClient.setQueryData(otherKey, postData.getById);
+      const view = render(<UpdatePost />, { wrapper });
+      fireEvent.change(await screen.findByLabelText('제목'), {
+        target: { value: '수정한 제목' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      view.rerender(<PostDetail />);
+      await screen.findByRole('heading', { name: postData.getById.data.title });
+      server.use(
+        http.get(getHandlerURI('/api/posts/1'), () =>
+          HttpResponse.json({
+            data: { ...postData.getById.data, title: '수정한 제목' },
+          })
+        )
+      );
+      response.resolve(new HttpResponse(null, { status: 204 }));
+
+      expect(await screen.findByText('게시글을 수정했습니다.')).toBeVisible();
+      expect(
+        await screen.findByRole('heading', { name: '수정한 제목' })
+      ).toBeVisible();
+      expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
     test('저장 중 다른 글을 편집하면 이전 글의 수정 완료 알림만 표시한다', async () => {
       const response = Promise.withResolvers<Response>();
       const save = jest.fn(() => response.promise);
@@ -572,10 +608,13 @@ describe('게시글 수정 테스트', () => {
       view.rerender(<UpdatePost />);
       const title = await screen.findByLabelText('제목');
       fireEvent.change(title, { target: { value: '다른 글의 초안' } });
+      const reload = jest.fn(() => HttpResponse.json(postData.getEdit));
+      server.use(http.get(getHandlerURI('/api/posts/2/edit'), () => reload()));
       response.resolve(HttpResponse.json(postData.update));
 
       expect(await screen.findByText('게시글을 수정했습니다.')).toBeVisible();
       expect(mockPush).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
       expect(title).toHaveValue('다른 글의 초안');
     });
 
