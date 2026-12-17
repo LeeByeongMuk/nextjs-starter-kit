@@ -75,7 +75,7 @@ AI 에이전트 스킬 설치는 `npm run setup -- --skills`로 선택할 수 �
 | 인증·본문 입력 | NextAuth 5 beta · Toast UI Editor |
 | 테스트·개발 API | Jest 30 · Testing Library · MSW 3 · Express |
 
-FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요. 정확한 패키지 버전은 lockfile이 결정합니다.
+FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md)과 [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md)을 참고하세요. 정확한 패키지 버전은 lockfile이 결정합니다.
 
 TypeScript 7·ESLint 10의 일괄 도입은 호환성과 마이그레이션 비용 때문에 보류합니다. NextAuth는 v5 beta를 유지하며, 안정판 확인 없이 `@latest`를 설치하지 않습니다.
 
@@ -141,6 +141,6 @@ Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 �
 
 ### Docker 첫 실행
 
-새 체크아웃에서 [실행 환경과 설치](#실행-환경과-설치)에 따라 `.env`를 준비하고 `docker compose up --build`를 실행합니다. `docker compose ps`에서 `mock-api`가 `healthy`이고 `next-js`가 실행 중인지 확인합니다. 기본 포트에서는 `http://localhost:9090/api/posts`의 게시글 제목이 `http://localhost:3000/post` 목록에도 표시돼야 합니다.
+새 체크아웃에서 [개발 환경 설정과 개별 실행](#개발-환경-설정과-개별-실행)에 따라 `.env`를 준비하고 `docker compose up --build`를 실행합니다. `docker compose ps`에서 `mock-api`가 `healthy`이고 `next-js`가 실행 중인지 확인합니다. 기본 포트에서는 `http://localhost:9090/api/posts`의 게시글 제목이 `http://localhost:3000/post` 목록에도 표시돼야 합니다.
 
 프로젝트 규칙의 원본은 [`.agents/rules/`](.agents/rules)이며 에이전트 진입점은 [`AGENTS.md`](AGENTS.md)입니다. `CLAUDE.md`·`GEMINI.md`는 이 파일을 가리킵니다.
