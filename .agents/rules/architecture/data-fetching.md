@@ -60,7 +60,7 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 
 ## 5. Mutation 콜백
 
-- 훅의 `onSuccess`: `toast.success(...)` 완료 알림. 같은 화면에 남는 변경은 `queryClient.invalidateQueries({ queryKey: [entity] })`로 표시 중인 데이터를 다시 불러온다
+- 훅의 `onSuccess`: `toast.success(...)` 완료 알림. 변경의 영향을 받는 목록과 상세 캐시도 여기서 무효화한다. 요청을 보낸 화면을 떠나 목록으로 돌아와 있어도 최신 내용을 다시 불러온다. 게시글은 `@entities/post`의 `invalidatePostQueries`를 쓰고, 삭제할 때는 `deleted: true`로 사라진 상세를 다시 요청하지 않게 한다
 - 화면 이동은 훅에 두지 않고 호출할 때 넘기는 `onSuccess`에 둔다. 훅의 콜백은 요청을 보낸 화면을 떠난 뒤에도 실행되어, 늦게 끝난 요청이 다른 글을 쓰던 화면을 옮길 수 있다
 - 실패 알림은 훅에 두지 않는다. `meta.errorMessage`에 문구를 지정하면 `QueryClient`의 `MutationCache`가 `toast.error`로 알린다. 문구를 지정하지 않으면 기본 문구로 알린다
 - `MutationCache`는 변경 요청을 시작할 때 표시 중인 알림을 닫는다. 알림 규칙은 `.agents/rules/code-style/code-conventions.md` §3
@@ -70,7 +70,8 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 useMutation({
   mutationFn: (req: CreatePostReq) => fetchCreatePost(req),
   meta: { errorMessage: '게시글을 등록하지 못했습니다.' },
-  onSuccess: () => {
+  onSuccess: (res, _req, _result, { client }) => {
+    invalidatePostQueries(client, res.data.id);
     toast.success('게시글을 등록했습니다.');
   },
 });
