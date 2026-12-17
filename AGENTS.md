@@ -72,3 +72,21 @@ npm run build    # next production build
 - `CLAUDE.md` / `GEMINI.md` — 이 파일로 향하는 심볼릭 링크
 
 처음 클론했다면 `nvm install && nvm use` 후 `npm ci` 또는 `npm run setup`으로 잠금 파일의 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않으며 `npm run setup -- --skills`로 선택 설치한다. 실행 방법은 `README.md`, 버전 보류 근거는 `.agents/rules/infra/library-decisions.md`를 따른다.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
