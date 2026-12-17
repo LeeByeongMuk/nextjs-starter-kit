@@ -1,6 +1,7 @@
 import { POST_REQUEST_MAX_BYTES } from '@shared/config/request-size';
 import { resolveFormErrors } from '@shared/lib/testing/form';
 
+import { getPostMarkup } from '../lib/postHtml';
 import { POST_FORM_DEFAULT_VALUES, PostFormSchema } from './form';
 
 const post = {
@@ -64,9 +65,9 @@ describe('게시글 폼 스키마', () => {
   });
 
   test('hidden 속성을 제거한 뒤 글자가 남는 본문은 통과한다', async () => {
-    await expect(
-      shownMessages({ ...post, contents: '<p hidden>문단 내용</p>' })
-    ).resolves.toEqual({});
+    const contents = '<p hidden>문단 내용</p>';
+    await expect(shownMessages({ ...post, contents })).resolves.toEqual({});
+    expect(getPostMarkup(contents)).toEqual({ __html: '<p>문단 내용</p>' });
   });
 
   test.each(['<p><img src="/sample.png" alt="예제"></p>', '<hr>'])(
