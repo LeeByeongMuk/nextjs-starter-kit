@@ -151,6 +151,19 @@ describe('게시글 상세 페이지 테스트', () => {
     );
   });
 
+  test('본문에서 hidden 속성을 제거하고 문단의 글자를 표시한다', async () => {
+    server.use(
+      http.get(getHandlerURI('/api/posts/:id'), () =>
+        HttpResponse.json({
+          data: { title: '본문 확인', contents: '<p hidden>문단 내용</p>' },
+        })
+      )
+    );
+    await queryClient.invalidateQueries({ queryKey: ['post', { id: 1 }] });
+
+    expect(await screen.findByText('문단 내용')).toBeVisible();
+  });
+
   test('정제 후 표시할 내용이 없으면 빈 본문을 안내한다', async () => {
     server.use(
       http.get(getHandlerURI('/api/posts/:id'), () =>

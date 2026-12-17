@@ -53,6 +53,7 @@ describe('게시글 폼 스키마', () => {
   test.each([
     '<p><br></p>',
     '<p> </p>',
+    '<p hidden> </p>',
     '<div></div>',
     '<p><iframe src="/"></iframe></p>',
     '<style>p { color:red }</style>',
@@ -60,6 +61,12 @@ describe('게시글 폼 스키마', () => {
     await expect(shownMessages({ ...post, contents })).resolves.toEqual({
       contents: '본문을 입력해 주세요.',
     });
+  });
+
+  test('hidden 속성을 제거한 뒤 글자가 남는 본문은 통과한다', async () => {
+    await expect(
+      shownMessages({ ...post, contents: '<p hidden>문단 내용</p>' })
+    ).resolves.toEqual({});
   });
 
   test.each(['<p><img src="/sample.png" alt="예제"></p>', '<hr>'])(

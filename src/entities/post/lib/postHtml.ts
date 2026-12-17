@@ -6,7 +6,7 @@ export function getPostMarkup(contents: string) {
   const html = DOMPurify.sanitize(contents, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['style', 'form'],
-    FORBID_ATTR: ['style'],
+    FORBID_ATTR: ['style', 'hidden'],
   });
   const template = document.createElement('template');
   template.innerHTML = html;
