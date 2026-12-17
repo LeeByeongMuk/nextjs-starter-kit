@@ -27,7 +27,7 @@ services:
       - .:/var/www
       - /var/www/node_modules
     ports:
-      - '${APP_API_PORT:-9090}:9090'
+      - '127.0.0.1:${APP_API_PORT:-9090}:9090'
     healthcheck:
       test:
         [
