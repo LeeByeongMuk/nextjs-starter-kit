@@ -23,7 +23,6 @@ interface DemoPost extends z.infer<typeof PostInputSchema> {
   created_at: string;
 }
 
-const signedIn = (request: Request) => !!request.headers.get('Authorization');
 const failure = (status: number) =>
   HttpResponse.json({ ok: false }, { status });
 
@@ -48,7 +47,11 @@ function getSearchText(html: string) {
   return text.join('').toLowerCase();
 }
 
-function listPosts(posts: DemoPost[], request: Request) {
+function listPosts(
+  posts: DemoPost[],
+  request: Request,
+  includePrivate: boolean
+) {
   const { searchParams } = new URL(request.url);
   const requestedPage = Number(searchParams.get('page'));
   const page =
@@ -57,7 +60,6 @@ function listPosts(posts: DemoPost[], request: Request) {
       : 1;
   const type = PostTypeSchema.safeParse(searchParams.get('type')).data;
   const q = searchParams.get('q')?.trim().toLowerCase() ?? '';
-  const includePrivate = signedIn(request);
   const matches = posts.filter(
     post =>
       (includePrivate || post.is_open) &&
@@ -85,8 +87,13 @@ function listPosts(posts: DemoPost[], request: Request) {
   });
 }
 
-/** 개발 서버의 목록·상세·수정 폼이 같은 글을 읽고, 데모 실행에서만 변경한다. */
-export function createDemoPostHandlers({ writable }: { writable: boolean }) {
+/** 실행마다 토큰을 발급하는 데모에서만 게시글을 변경한다. */
+export function createDemoPostHandlers(accessToken?: string) {
+  const writable = accessToken !== undefined;
+  const signedIn = (request: Request) => {
+    const token = request.headers.get('Authorization');
+    return writable ? token === accessToken : !!token;
+  };
   const posts: DemoPost[] = examples.map(({ body, type, ...fields }) => ({
     ...fields,
     type: PostTypeSchema.parse(type),
@@ -96,7 +103,7 @@ export function createDemoPostHandlers({ writable }: { writable: boolean }) {
   const findPost = (id: unknown) => posts.find(post => String(post.id) === id);
   const reads = [
     http.get(getHandlerURI('/api/posts'), ({ request }) =>
-      listPosts(posts, request)
+      listPosts(posts, request, signedIn(request))
     ),
     http.get(getHandlerURI('/api/posts/:id'), ({ params, request }) => {
       const post = findPost(params.id);

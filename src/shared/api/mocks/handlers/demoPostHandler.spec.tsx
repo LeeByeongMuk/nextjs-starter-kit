@@ -4,7 +4,7 @@ import postData from '../data/post.json';
 import { server } from '../testServer';
 import { createDemoHandlers, mockHandlers } from './index';
 
-const auth = { Authorization: '<demo-token>' };
+let auth: { Authorization: string };
 const input = {
   title: '새로운 글',
   type: 'free',
@@ -39,7 +39,10 @@ test('Jest 기본 핸들러는 검색 조건과 무관하게 고정된 목록을
 });
 
 describe('개발 서버 게시글 조회', () => {
-  beforeEach(() => server.use(...mockHandlers));
+  beforeEach(() => {
+    server.use(...mockHandlers);
+    auth = { Authorization: '<demo-token>' };
+  });
 
   test('페이지마다 글이 겹치지 않고 전체 개수와 마지막 페이지가 같다', async () => {
     await expect(readPosts()).resolves.toMatchObject({
@@ -121,7 +124,47 @@ describe('개발 서버 게시글 조회', () => {
 });
 
 describe('실행 중인 데모의 게시글 변경', () => {
-  beforeEach(() => server.use(...createDemoHandlers()));
+  async function startDemo() {
+    server.use(...createDemoHandlers());
+    const response = await fetch(getHandlerURI('/api/users/signin'), {
+      method: 'POST',
+    });
+    auth = { Authorization: (await response.json()).data.access_token };
+  }
+
+  beforeEach(startDemo);
+
+  test('데모 계정은 현재 실행에서 로그인한 토큰으로만 조회한다', async () => {
+    const previous = auth;
+    await startDemo();
+    const account = (headers: HeadersInit) =>
+      fetch(getHandlerURI('/api/users'), { headers });
+    expect((await account(auth)).status).toBe(200);
+    expect((await account(previous)).status).toBe(401);
+  });
+
+  test('이전 실행의 토큰과 임의의 토큰으로는 비공개 글을 보거나 글을 변경할 수 없다', async () => {
+    const previous = auth;
+    await startDemo();
+    await write('POST', '', { ...input, is_open: false });
+    expect((await request('/6', auth)).status).toBe(200);
+
+    for (const headers of [previous, { Authorization: '<invalid-token>' }]) {
+      await expect(readPosts('', headers)).resolves.toMatchObject({
+        meta: { total: 5 },
+      });
+      expect((await request('/6', headers)).status).toBe(404);
+      await expect(readPosts('/1', headers)).resolves.toMatchObject({
+        data: { is_editable: false },
+      });
+      expect((await request('/1/edit', headers)).status).toBe(401);
+      expect((await write('POST', '', input, headers)).status).toBe(401);
+      expect((await write('PUT', '/1', input, headers)).status).toBe(401);
+      expect((await write('DELETE', '/1', undefined, headers)).status).toBe(
+        401
+      );
+    }
+  });
 
   test('본문 검색은 문자 참조와 인라인 서식을 읽고 속성이나 숨은 코드는 무시한다', async () => {
     await write('POST', '', {
@@ -216,7 +259,7 @@ describe('실행 중인 데모의 게시글 변경', () => {
     const before = await readPosts('/1');
     await write('PUT', '/1', input);
     await write('POST', '', input);
-    server.use(...createDemoHandlers());
+    await startDemo();
     await expect(readPosts('/1')).resolves.toEqual(before);
     expect((await request('/6')).status).toBe(404);
     const created = await write('POST', '', input);
