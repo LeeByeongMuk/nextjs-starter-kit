@@ -84,7 +84,7 @@ NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 �
 // src/shared/api/mocks/handlers/userHandler.ts
 import { http, HttpResponse } from 'msw/http';
 
-export const userHandler = [
+export const createUserHandlers = () => [
   http.post(getHandlerURI('/api/users/signin'), () =>
     HttpResponse.json(userData.signin)
   ),

@@ -60,7 +60,8 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 
 ## 5. Mutation 콜백
 
-- `onSuccess`: `toast.success(...)` 완료 알림 + 라우팅. 이동하지 않고 같은 화면에 남는 변경은 `queryClient.invalidateQueries({ queryKey: [entity] })`로 표시 중인 데이터를 다시 불러온다
+- 훅의 `onSuccess`: `toast.success(...)` 완료 알림. 같은 화면에 남는 변경은 `queryClient.invalidateQueries({ queryKey: [entity] })`로 표시 중인 데이터를 다시 불러온다
+- 화면 이동은 훅에 두지 않고 호출할 때 넘기는 `onSuccess`에 둔다. 훅의 콜백은 요청을 보낸 화면을 떠난 뒤에도 실행되어, 늦게 끝난 요청이 다른 글을 쓰던 화면을 옮길 수 있다
 - 실패 알림은 훅에 두지 않는다. `meta.errorMessage`에 문구를 지정하면 `QueryClient`의 `MutationCache`가 `toast.error`로 알린다. 문구를 지정하지 않으면 기본 문구로 알린다
 - `MutationCache`는 변경 요청을 시작할 때 표시 중인 알림을 닫는다. 알림 규칙은 `.agents/rules/code-style/code-conventions.md` §3
 
@@ -69,11 +70,13 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 useMutation({
   mutationFn: (req: CreatePostReq) => fetchCreatePost(req),
   meta: { errorMessage: '게시글을 등록하지 못했습니다.' },
-  onSuccess: res => {
+  onSuccess: () => {
     toast.success('게시글을 등록했습니다.');
-    router.push(`/post/${res.data.id}`);
   },
 });
+
+// src/views/post-create/PostCreateView.tsx
+mutateAsync(input, { onSuccess: res => router.push(`/post/${res.data.id}`) });
 ```
 
 ---
