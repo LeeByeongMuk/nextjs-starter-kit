@@ -45,8 +45,7 @@ export const fetchDeleteAccount = async (
   }
   const { deleted_reason, user_id } = parsed.data;
 
-  const params = new URLSearchParams({ deleted_reason });
-  return fetchApi(`/api/users?${params}`, {
+  return fetchApi('/api/users', {
     method: 'DELETE',
     auth: await getAccountAuth(
       user_id,

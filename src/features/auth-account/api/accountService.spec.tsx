@@ -34,10 +34,7 @@ describe('계정 서버 액션', () => {
         });
       }),
       http.delete(getHandlerURI('/api/users'), async ({ request: req }) => {
-        request(
-          await req.json(),
-          new URL(req.url).searchParams.get('deleted_reason')
-        );
+        request(await req.json(), new URL(req.url).search);
         return HttpResponse.json({
           ok: true,
           message: 'success',
@@ -93,14 +90,11 @@ describe('계정 서버 액션', () => {
     }
   );
 
-  test('회원 탈퇴는 확인한 계정으로 로그인되어 있으면 사유만 전송하고 응답의 공통 필드만 전달한다', async () => {
+  test('회원 탈퇴는 확인한 계정으로 로그인되어 있으면 사유를 주소가 아닌 본문으로만 전송하고 응답의 공통 필드만 전달한다', async () => {
     await expect(
       fetchDeleteAccount({ deleted_reason: '탈퇴 사유', user_id: '1' })
     ).resolves.toEqual({ ok: true, message: 'success' });
-    expect(request).toHaveBeenCalledWith(
-      { deleted_reason: '탈퇴 사유' },
-      '탈퇴 사유'
-    );
+    expect(request).toHaveBeenCalledWith({ deleted_reason: '탈퇴 사유' }, '');
   });
 
   test('탈퇴를 확인한 계정과 로그인한 계정이 다르면 탈퇴를 요청하지 않는다', async () => {
