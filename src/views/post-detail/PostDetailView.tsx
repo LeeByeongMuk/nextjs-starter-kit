@@ -8,11 +8,13 @@ import {
 } from '@features/post-detail';
 import ConfirmDialog from '@shared/ui/dialog/ConfirmDialog';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 
 /** 조회 오류와 로딩을 분리한 읽기 화면이다. */
 export default function PostDetailView() {
+  const { id } = useParams<{ id: string }>();
   const userId = useSessionUserId();
-  return <PostDetailContent key={JSON.stringify(userId)} />;
+  return <PostDetailContent key={JSON.stringify({ id, userId })} />;
 }
 
 function PostDetailContent() {

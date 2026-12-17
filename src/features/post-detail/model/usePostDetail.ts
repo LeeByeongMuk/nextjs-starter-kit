@@ -50,12 +50,13 @@ export default function usePostDetail() {
     mutate(
       { id, user_id: userId },
       {
+        onSuccess: () => router.push('/'),
         onError: () => {
           deleteStarted.current = false;
         },
       }
     );
-  }, [id, isDeleteConfirmOpen, mutate, userId]);
+  }, [id, isDeleteConfirmOpen, mutate, router, userId]);
 
   return {
     id,

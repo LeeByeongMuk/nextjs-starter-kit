@@ -560,6 +560,25 @@ describe('게시글 수정 테스트', () => {
   });
 
   describe('게시글 수정 API 호출', () => {
+    test('저장 중 다른 글을 편집하면 이전 글의 수정 완료 알림만 표시한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.put(getHandlerURI('/api/posts/:id'), () => save()));
+      const view = render(<UpdatePost />, { wrapper });
+      fireEvent.click(await screen.findByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      (useParams as jest.Mock).mockReturnValue({ id: '2' });
+      view.rerender(<UpdatePost />);
+      const title = await screen.findByLabelText('제목');
+      fireEvent.change(title, { target: { value: '다른 글의 초안' } });
+      response.resolve(HttpResponse.json(postData.update));
+
+      expect(await screen.findByText('게시글을 수정했습니다.')).toBeVisible();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(title).toHaveValue('다른 글의 초안');
+    });
+
     test('수정 요청 중과 성공 후 상세 화면으로 이동할 때까지 재제출을 막는다', async () => {
       const response = Promise.withResolvers<Response>();
       const save = jest.fn(() => response.promise);
@@ -602,6 +621,7 @@ describe('게시글 수정 테스트', () => {
       expect(button).toHaveAccessibleName('저장 중…');
       expect(button).toBeDisabled();
       fireEvent.submit(form);
+      expect(mockPush).not.toHaveBeenCalled();
       response.resolve(HttpResponse.json(postData.update));
 
       expect(

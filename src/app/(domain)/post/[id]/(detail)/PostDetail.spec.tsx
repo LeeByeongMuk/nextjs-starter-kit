@@ -296,6 +296,23 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(deleteRequest).not.toHaveBeenCalled();
     });
 
+    test('오프라인에서 삭제를 확인한 뒤 다른 글을 열면 재연결 시 알림만 표시한다', async () => {
+      const confirm = await openConfirm();
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        (useParams as jest.Mock).mockReturnValue({ id: '2' });
+        view.rerender(<PostDetail />);
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+
+      expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+      expect(deleteRequest).toHaveBeenCalledWith('1');
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
     test('연속으로 삭제를 확인해도 한 번만 요청하고 홈 이동 전까지 다시 삭제할 수 없다', async () => {
       const response = Promise.withResolvers<Response>();
       server.use(
@@ -319,6 +336,7 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(trigger).toHaveFocus();
       fireEvent.click(trigger);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(mockPush).not.toHaveBeenCalled();
       response.resolve(HttpResponse.json(postData.delete));
 
       expect(
@@ -329,6 +347,7 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(deleteRequest).toHaveBeenCalledTimes(1);
       expect(mockPush).toHaveBeenCalledWith('/');
+      expect(mockPush).toHaveBeenCalledTimes(1);
     });
 
     test('다른 탭에서 계정을 바꾼 뒤 확인한 삭제는 API에 보내지 않는다', async () => {
