@@ -54,13 +54,14 @@ useQuery({ queryKey: ['posts', { ...searchFilters, userId }], ... });
 useQuery({ queryKey: ['post', { id, userId }], ... });
 ```
 
-게시글 목록과 상세는 세션 확인 후 조회한다. 비로그인은 `userId: null`을 쓰며, 계정을 바꾸면 새 계정의 조회 키로 전환한다. 캐시가 없는 상태에서 오프라인이면 연결 대기를 표시한다.
+게시글 목록과 상세는 세션 확인 후 조회한다. 비로그인은 `userId: null`을 쓰며, 계정을 바꾸면 새 계정의 조회 키로 전환한다. 목록이나 상세 조회가 오프라인으로 일시 중지되면 캐시에 이전 응답이 남아 있어도 글과 편집 동작을 숨기고 연결 대기를 표시한다.
 
 ---
 
 ## 5. Mutation 콜백
 
-- `onSuccess`: `toast.success(...)` 완료 알림 + 라우팅. 이동하지 않고 같은 화면에 남는 변경은 `queryClient.invalidateQueries({ queryKey: [entity] })`로 표시 중인 데이터를 다시 불러온다
+- 훅의 `onSuccess`: `toast.success(...)` 완료 알림. 변경의 영향을 받는 목록과 상세 캐시도 여기서 무효화한다. 요청을 보낸 화면을 떠나 목록으로 돌아와 있어도 최신 내용을 다시 불러온다. 게시글은 `@entities/post`의 `invalidatePostQueries`를 쓰고, 삭제할 때는 `deleted: true`로 사라진 상세를 다시 요청하지 않게 한다
+- 화면 이동은 훅에 두지 않고 호출할 때 넘기는 `onSuccess`에 둔다. 훅의 콜백은 요청을 보낸 화면을 떠난 뒤에도 실행되어, 늦게 끝난 요청이 다른 글을 쓰던 화면을 옮길 수 있다
 - 실패 알림은 훅에 두지 않는다. `meta.errorMessage`에 문구를 지정하면 `QueryClient`의 `MutationCache`가 `toast.error`로 알린다. 문구를 지정하지 않으면 기본 문구로 알린다
 - `MutationCache`는 변경 요청을 시작할 때 표시 중인 알림을 닫는다. 알림 규칙은 `.agents/rules/code-style/code-conventions.md` §3
 
@@ -69,11 +70,14 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 useMutation({
   mutationFn: (req: CreatePostReq) => fetchCreatePost(req),
   meta: { errorMessage: '게시글을 등록하지 못했습니다.' },
-  onSuccess: res => {
+  onSuccess: (res, _req, _result, { client }) => {
+    invalidatePostQueries(client, res.data.id);
     toast.success('게시글을 등록했습니다.');
-    router.push(`/post/${res.data.id}`);
   },
 });
+
+// src/views/post-create/PostCreateView.tsx
+mutateAsync(input, { onSuccess: res => router.push(`/post/${res.data.id}`) });
 ```
 
 ---
@@ -89,6 +93,7 @@ useMutation({
 ## 7. `fetchApi` 래퍼
 
 - `src/shared/lib/api.ts`는 `server-only` 모듈이다. `APP_API_URL`을 사용하고 리다이렉트를 차단한다. 인증이 필요한 작업에는 서버 쿠키에서 읽은 API 토큰을 전달한다.
+- 서버의 각 fetch 요청에는 본문 수신까지 15초 제한을 둔다. 호출자가 넘긴 취소 신호와 시간 제한 중 먼저 발생한 사유로 중단한다. 이미 서버에서 처리된 변경은 취소되지 않으므로 래퍼에서 자동 재시도하지 않는다.
 - API의 비정상 HTTP 응답은 상태 코드가 담긴 `ApiError`로 전달한다.
 - `schema` 옵션에 응답 스키마를 주면 응답 본문을 검증해 스키마가 선언한 필드만 반환한다. 형식이 맞지 않는 응답은 `ZodError`로 거절한다. 서버 조회·서버 액션은 응답 스키마를 지정한다. 스키마 없이 호출하면 검증하지 않은 값을 `unknown`으로 반환하므로 호출부가 직접 확인한다.
 - 브라우저에서 호출하는 각 `'use server'` 함수는 API 경로와 메서드를 고정한다. 동적 식별자와 입력은 `api/types.ts`의 요청 스키마로 확인해 선언한 필드만 요청에 포함하고, 응답은 응답 스키마가 선언한 화면에 필요한 필드로 제한한다. 입력이 맞지 않으면 API 요청 전에 거절한다.
@@ -98,7 +103,7 @@ useMutation({
   - 목록에는 제목과 페이지 정보가, 상세에는 제목과 본문이 필요하다. 목록 행과 등록 응답의 게시글 식별자는 상세 경로와 같은 `PostIdSchema`로 확인한다. 현재 페이지는 양의 정수, 마지막 페이지와 전체 개수는 0 이상의 정수로 받는다.
   - 화면에 대체 표시가 있는 값은 비어 있어도 받는다 (분류, 작성자 이름, 닉네임, 작성일, 편집 가능 여부).
   - 화면이 쓰지 않는 값은 `@shared/api/types`의 `lenient()`로 선언한다. 형식이 맞으면 전달하고, 없거나 달라도 요청을 막지 않는다 (공통 필드 `ok`·`message`, 조회수, 수정·가입 응답의 식별자). 변경 요청은 API가 이미 처리한 뒤에 응답을 검증하므로, 쓰지 않는 값 때문에 실패로 알리지 않는다.
-- 되돌릴 수 없는 변경이 화면에서 확인한 대상을 향하는지는 서버 액션이 다시 확인한다. 프로필 수정과 회원 탈퇴는 화면에서 확인한 계정과 API 토큰의 계정이 같을 때만 요청한다 ([`auth.md`](./auth.md) §5).
+- 되돌릴 수 없는 변경이 화면에서 확인한 대상을 향하는지는 서버 액션이 다시 확인한다. 프로필 수정·회원 탈퇴와 게시글 등록·수정·삭제는 제출한 계정과 API 토큰의 계정이 같을 때만 요청한다 ([`auth.md`](./auth.md) §5).
 - 서버 조회·서버 액션은 `fetchApi`를 통해 API에 접근한다. HTTP 클라이언트 도입 기준은 [라이브러리 결정](../infra/library-decisions.md#http-client-kyofetch)을 따른다.
 
 ---

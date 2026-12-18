@@ -84,7 +84,7 @@ NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 �
 // src/shared/api/mocks/handlers/userHandler.ts
 import { http, HttpResponse } from 'msw/http';
 
-export const userHandler = [
+export const createUserHandlers = () => [
   http.post(getHandlerURI('/api/users/signin'), () =>
     HttpResponse.json(userData.signin)
   ),
@@ -106,7 +106,11 @@ server.use(
 
 ### 5.3 개발 서버용 MSW
 
-`src/shared/api/mocks/server.ts`는 Express 기반 독립 mock 서버다. `@msw/serve/express`의 `createMiddleware`가 테스트와 같은 핸들러로 응답하고, 핸들러가 없는 요청은 Express가 404로 응답한다. CORS와 요청 본문 크기 제한은 그 앞의 Express 미들웨어가 처리한다. `npm run mock`은 잠금 파일에 포함된 `tsx`로 실행하며 테스트의 `setupServer`와 분리된다. 브라우저 Service Worker는 사용하지 않는다.
+개발용 Express 앱은 `src/shared/api/mocks/app.ts`에서 구성한다. `npm run mock`은 `server.ts`에서 지정 포트로 실행하고, `npm run demo`는 `scripts/demo.mjs`에서 로컬 임시 포트를 배정한다. CORS와 요청 본문 크기 제한은 Express 미들웨어가 처리하고, 핸들러가 없는 요청은 404로 응답한다. 브라우저 Service Worker는 사용하지 않는다.
+
+계정 핸들러는 모든 환경이 공유한다. Jest의 `handlers`는 고정 응답을 사용한다. `npm run mock`의 `mockHandlers`는 `data/demoPosts.json`을 기반으로 목록 필터와 페이지, 상세·편집 조회를 처리하며 변경 요청에는 고정 응답을 반환한다. 테스트에서 이 동작이 필요하면 `server.use(...mockHandlers)`로 해당 테스트에만 적용한다.
+
+`npm run demo`는 `createDemoApp()`으로 실행마다 독립적인 메모리 저장소를 만든다. 본문 검색은 개발 의존성인 `parse5`로 HTML을 파싱해 텍스트만 비교한다. 검색용 텍스트 추출은 HTML 정제를 대신하지 않는다. 글 변경과 공개 범위에 따른 조회를 검증하는 테스트는 매번 새 `createDemoHandlers()`를 사용한다.
 
 ---
 

@@ -6,6 +6,7 @@ import { fetchApi } from '@shared/lib/api';
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
 import { getHandlerURI } from '@shared/lib/url';
 import Header from '@shared/ui/layout/Header';
+import Toaster from '@shared/ui/toast/Toaster';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { cookies } from 'next/headers';
@@ -180,6 +181,20 @@ describe('API 토큰 쿠키 생명주기', () => {
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
 
+  test('로그인한 계정과 다른 프로필을 받으면 기존 토큰 쿠키를 교체하지 않는다', async () => {
+    cookieStore.set(TOKEN_KEY, 'previous-token');
+    server.use(
+      http.get(userUrl, () =>
+        HttpResponse.json({ data: { ...profile, id: '2' } })
+      )
+    );
+
+    await expect(signIn()).rejects.toThrow(
+      '로그인한 계정과 프로필이 일치하지 않습니다.'
+    );
+    expect(cookieStore.get(TOKEN_KEY)?.value).toBe('previous-token');
+  });
+
   test('JWT를 갱신해도 로그인 시의 만료 시각이 유지되고 세션에는 필요한 값만 포함된다', async () => {
     const user = await signIn();
     const token = await jwt!({
@@ -300,6 +315,21 @@ describe('API 토큰 쿠키 생명주기', () => {
     }
   );
 
+  test.each(['update', undefined] as const)(
+    '프로필 갱신(%s)에서 다른 계정을 받으면 세션과 API 쿠키를 제거한다',
+    async trigger => {
+      cookieStore.set(TOKEN_KEY, 'test-token');
+      const token = {
+        sub: '2',
+        sessionExpiresAt: expires.getTime(),
+        profileRefreshPending: trigger === undefined,
+      };
+
+      await expect(readJwt({ trigger, token })).resolves.toBeNull();
+      expect(cookieStore.has(TOKEN_KEY)).toBe(false);
+    }
+  );
+
   test('API 쿠키가 누락되거나 만료 정보가 없는 세션은 로그인 상태로 제공하지 않는다', async () => {
     const token = {
       sub: String(profile.id),
@@ -339,10 +369,32 @@ describe('API 토큰 쿠키 생명주기', () => {
     expect(cookieStore.has(TOKEN_KEY)).toBe(false);
   });
 
+  test('헤더에서 로그아웃 중 연속 클릭을 막고 실패한 뒤 다시 시도할 수 있다', async () => {
+    (useSession as jest.Mock).mockReturnValue({ status: 'authenticated' });
+    const request = Promise.withResolvers<void>();
+    const logout = (signOut as jest.Mock)
+      .mockReset()
+      .mockReturnValueOnce(request.promise);
+    render(<Header />);
+    render(<Toaster />);
+    const button = screen.getByRole('button', { name: '로그아웃' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+    expect(button).toBeDisabled();
+    request.reject(new Error('offline'));
+    await waitFor(() =>
+      expect(screen.getByText(/로그아웃을 완료하지 못했습니다/)).toBeVisible()
+    );
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(2));
+  });
+
   test('헤더 로그아웃은 Auth.js 이벤트 없이도 API 토큰을 먼저 삭제한다', async () => {
     await signIn();
     (useSession as jest.Mock).mockReturnValue({ status: 'authenticated' });
-    (signOut as jest.Mock).mockImplementation(async () => {
+    (signOut as jest.Mock).mockReset().mockImplementation(async () => {
       expect(cookieStore.has(TOKEN_KEY)).toBe(false);
     });
     render(<Header />);

@@ -15,7 +15,9 @@ const deletedReasonRequired = '탈퇴 사유를 입력해 주세요.';
 
 /** 회원 탈퇴 확인 폼 스키마 — 탈퇴 사유를 입력해야 요청한다 */
 export const DeleteAccountFormSchema = z.object({
-  deletedReason: z.string(deletedReasonRequired).min(1, deletedReasonRequired),
+  deletedReason: z
+    .string(deletedReasonRequired)
+    .regex(/\S/, deletedReasonRequired),
 });
 
 /** 회원 탈퇴 확인 폼 입력값 */

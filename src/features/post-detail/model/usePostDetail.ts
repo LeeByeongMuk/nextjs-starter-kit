@@ -1,5 +1,6 @@
 'use client';
 
+import { useSessionUserId } from '@entities/auth';
 import { useDeletePost } from '@entities/post';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ export default function usePostDetail() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const userId = useSessionUserId();
 
   const {
     data,
@@ -22,8 +24,8 @@ export default function usePostDetail() {
   const { mutate, isPending, isSuccess } = useDeletePost();
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
-  const canDelete = !isError && !!data?.data.is_editable;
-  const isDeleteConfirmOpen = deleteTarget === id && canDelete;
+  const canEdit = !!userId && !isError && !isPaused && !!data?.data.is_editable;
+  const isDeleteConfirmOpen = deleteTarget === id && canEdit;
   if (deleteTarget !== undefined && !isDeleteConfirmOpen) {
     setDeleteTarget(undefined);
   }
@@ -33,32 +35,37 @@ export default function usePostDetail() {
   }, [router]);
 
   const handleDeletePost = useCallback(() => {
-    if (canDelete && !deleteStarted.current) setDeleteTarget(id);
-  }, [canDelete, id]);
+    if (canEdit && !deleteStarted.current) setDeleteTarget(id);
+  }, [canEdit, id]);
 
   const handleCancelDeletePost = useCallback(() => {
     setDeleteTarget(undefined);
   }, []);
 
   const handleConfirmDeletePost = useCallback(() => {
-    if (!isDeleteConfirmOpen || deleteStarted.current) return;
+    if (!isDeleteConfirmOpen || !userId || deleteStarted.current) return;
 
     deleteStarted.current = true;
     setDeleteTarget(undefined);
-    mutate(undefined, {
-      onError: () => {
-        deleteStarted.current = false;
-      },
-    });
-  }, [isDeleteConfirmOpen, mutate]);
+    mutate(
+      { id, user_id: userId },
+      {
+        onSuccess: () => router.push('/'),
+        onError: () => {
+          deleteStarted.current = false;
+        },
+      }
+    );
+  }, [id, isDeleteConfirmOpen, mutate, router, userId]);
 
   return {
     id,
     post: data?.data,
     isError,
-    isLoading: isPostPending,
-    isOffline: isPostPending && isPaused,
+    isLoading: isPostPending || isPaused,
+    isOffline: isPaused,
     isFetching,
+    canEdit,
     isDeleteDisabled: isPending || isSuccess,
     isDeleteConfirmOpen,
     handleRedirectBack,

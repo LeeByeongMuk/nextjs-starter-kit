@@ -42,15 +42,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
         const signInData = await fetchSignIn(credentials);
         if (signInData === null) return null;
 
-        const { id, access_token: accessToken } = signInData;
+        const { access_token: accessToken } = signInData;
         const {
-          data: { email, name, nickname },
+          data: { id, email, name, nickname },
         } = await fetchUser(accessToken);
+        if (id !== String(signInData.id)) {
+          throw new Error('로그인한 계정과 프로필이 일치하지 않습니다.');
+        }
+
         const sessionExpiresAt =
           (Math.floor(Date.now() / 1000) + SESSION_MAX_AGE) * 1000;
         await setAccessToken(accessToken, sessionExpiresAt);
 
-        return { id: String(id), email, name, nickname, sessionExpiresAt };
+        return { id, email, name, nickname, sessionExpiresAt };
       },
     }),
   ],
@@ -90,25 +94,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth(request => ({
 
       try {
         const {
-          data: { email, name, nickname },
+          data: { id, email, name, nickname },
         } = await fetchUser();
-        return {
-          ...token,
-          email,
-          name,
-          nickname,
-          profileRefreshPending: undefined,
-        };
+        if (id === token.sub) {
+          return {
+            ...token,
+            email,
+            name,
+            nickname,
+            profileRefreshPending: undefined,
+          };
+        }
       } catch (error) {
         if (
-          error instanceof ApiError &&
-          (error.status === 401 || error.status === 403)
+          !(error instanceof ApiError) ||
+          (error.status !== 401 && error.status !== 403)
         ) {
-          await clearAccessToken();
-          return null;
+          return { ...token, profileRefreshPending: true };
         }
-        return { ...token, profileRefreshPending: true };
       }
+
+      await clearAccessToken();
+      return null;
     },
     async session({ session, token }) {
       return {

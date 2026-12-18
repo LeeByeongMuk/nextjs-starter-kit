@@ -1,10 +1,12 @@
+import PostList from '@app/(domain)/post/(list)/page';
 import CreatePost from '@app/(domain)/post/create/page';
 import { useCreatePost } from '@features/post-create';
+import postData from '@shared/api/mocks/data/post.json';
 import { server } from '@shared/api/mocks/testServer';
 import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { getHandlerURI } from '@shared/lib/url';
 import Toaster from '@shared/ui/toast/Toaster';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -25,6 +27,7 @@ jest.mock('next/headers', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
   usePathname: () => '/post/create',
+  useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('next-auth/react');
 jest.mock('next/dynamic', () => () => {
@@ -56,6 +59,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('게시글 생성 테스트', () => {
   const useSessionMock = useSession as jest.Mock;
   const mockPush = jest.fn();
+  let view: ReturnType<typeof render>;
 
   beforeEach(() => {
     mockPush.mockClear();
@@ -75,7 +79,7 @@ describe('게시글 생성 테스트', () => {
     });
 
     // given - 게시글 생성 페이지가 그려진다
-    render(<CreatePost />, { wrapper });
+    view = render(<CreatePost />, { wrapper });
     render(<Toaster />);
   });
 
@@ -183,6 +187,100 @@ describe('게시글 생성 테스트', () => {
   });
 
   describe('게시글 생성 API 호출', () => {
+    const fillDraft = () => {
+      fireEvent.input(screen.getByLabelText('제목'), {
+        target: { value: '제목' },
+      });
+      fireEvent.change(screen.getByLabelText('본문'), {
+        target: { value: '내 초안' },
+      });
+      fireEvent.change(screen.getByLabelText('분류'), {
+        target: { value: 'free' },
+      });
+      fireEvent.click(screen.getByLabelText('공개'));
+    };
+
+    test('등록 중 게시판으로 돌아오면 새 글이 나타나고 해당 글의 상세 캐시를 무효화한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.post(getHandlerURI('/api/posts'), () => save()));
+      const detailKey = ['post', { id: 6, userId: null }];
+      queryClient.setQueryData(detailKey, null);
+      fillDraft();
+      fireEvent.submit(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      view.rerender(<PostList />);
+      await screen.findByRole('link', { name: postData.getAll.data[0].title });
+      server.use(
+        http.get(getHandlerURI('/api/posts'), () =>
+          HttpResponse.json({
+            data: [{ id: 6, title: '제목' }],
+            meta: { current_page: 1, last_page: 1, total: 1 },
+          })
+        )
+      );
+      response.resolve(HttpResponse.json({ data: { id: 6 } }));
+
+      expect(await screen.findByText('게시글을 등록했습니다.')).toBeVisible();
+      expect(await screen.findByRole('link', { name: '제목' })).toHaveAttribute(
+        'href',
+        '/post/6'
+      );
+      expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    test('오프라인에서 등록한 뒤 새 글을 쓰면 재연결 시 알림만 표시한다', async () => {
+      fillDraft();
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.submit(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        view.rerender(<CreatePost key="new" />);
+        fireEvent.input(screen.getByLabelText('제목'), {
+          target: { value: '새 초안' },
+        });
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+
+      expect(await screen.findByText('게시글을 등록했습니다.')).toBeVisible();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('제목')).toHaveValue('새 초안');
+    });
+
+    test('오프라인 제출 후 현재 계정이 바뀌면 재연결해도 초안을 등록하지 않는다', async () => {
+      const save = jest.fn();
+      server.use(
+        http.post(getHandlerURI('/api/posts'), () => {
+          save();
+          return HttpResponse.json({ data: { id: 1 } });
+        })
+      );
+      fillDraft();
+
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.submit(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        server.use(
+          http.get(getHandlerURI('/api/users'), () =>
+            HttpResponse.json({ data: { id: 2 } })
+          )
+        );
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+
+      expect(
+        await screen.findByText('게시글을 등록하지 못했습니다.')
+      ).toBeVisible();
+      expect(save).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('본문')).toHaveValue('내 초안');
+    });
+
     test('저장 중 연속 제출을 무시하고 요청이 실패하면 다시 저장할 수 있다', async () => {
       const firstResponse = Promise.withResolvers<Response>();
       const save = jest
@@ -256,26 +354,24 @@ describe('게시글 생성 테스트', () => {
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     });
 
-    test('등록이 성공하면 상세 화면으로 이동할 때까지 재제출을 막는다', async () => {
+    test('등록 화면에서 재연결하면 상세로 이동하고 이동 전까지 재제출을 막는다', async () => {
       const save = jest.fn(() => HttpResponse.json({ data: { id: 1 } }));
       server.use(http.post(getHandlerURI('/api/posts'), () => save()));
-      fireEvent.input(screen.getByLabelText('제목'), {
-        target: { value: '제목' },
-      });
-      fireEvent.change(screen.getByLabelText('본문'), {
-        target: { value: '<p>본문</p>' },
-      });
-      fireEvent.change(screen.getByLabelText('분류'), {
-        target: { value: 'free' },
-      });
-      fireEvent.click(screen.getByLabelText('공개'));
+      fillDraft();
       const button = screen.getByRole<HTMLButtonElement>('button', {
         name: '저장',
       });
       if (!button.form) throw new Error('게시글 폼을 찾을 수 없습니다.');
       const form = button.form;
 
-      fireEvent.submit(form);
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.submit(form);
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        expect(mockPush).not.toHaveBeenCalled();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
       expect(
         await screen.findByRole('button', { name: '저장 완료' })
       ).toBeDisabled();
@@ -304,6 +400,7 @@ describe('게시글 생성 테스트', () => {
 
       act(() => {
         result.current.mutate({
+          user_id: '1',
           title: '제목',
           contents: '내용',
           type: 'notice',

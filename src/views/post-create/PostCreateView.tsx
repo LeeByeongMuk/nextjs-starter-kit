@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthenticatedContent } from '@entities/auth';
+import { AuthenticatedContent, useSessionUserId } from '@entities/auth';
 import {
   CreatePostForm,
   type CreatePostFormOutput,
@@ -8,6 +8,7 @@ import {
   useCreatePostForm,
 } from '@features/post-create';
 import LayerSpinner from '@shared/ui/spinner/LayerSpinner';
+import { useRouter } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
 
 /** 게시글 편집 폼과 진행 상태를 조합한다. */
@@ -20,16 +21,22 @@ export default function PostCreateView() {
 }
 
 function PostCreate() {
+  const router = useRouter();
+  const userId = useSessionUserId();
   const methods = useCreatePostForm();
   const { mutateAsync, isPending } = useCreatePost();
 
   const handleCreatePost = (data: CreatePostFormOutput) =>
-    mutateAsync({
-      title: data.title,
-      type: data.type,
-      contents: data.contents,
-      is_open: data.isOpen === '1',
-    });
+    mutateAsync(
+      {
+        user_id: userId ?? '',
+        title: data.title,
+        type: data.type,
+        contents: data.contents,
+        is_open: data.isOpen === '1',
+      },
+      { onSuccess: res => router.push(`/post/${res.data.id}`) }
+    );
 
   return (
     <FormProvider {...methods}>

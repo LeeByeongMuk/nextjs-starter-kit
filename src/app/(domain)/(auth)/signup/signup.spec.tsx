@@ -19,13 +19,11 @@ import {
 } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { cookies } from 'next/headers';
-import { signIn } from 'next-auth/react';
 import React from 'react';
 
 jest.mock('next/headers', () => ({
   cookies: jest.fn(),
 }));
-jest.mock('next-auth/react');
 
 const queryClient = getQueryClient();
 
@@ -277,7 +275,14 @@ describe('회원가입 테스트', () => {
   });
 
   describe('회원가입 API 호출', () => {
+    const { origin } = window.location;
+    const csrfUrl = `${origin}/api/auth/csrf`;
+    const callbackUrl = `${origin}/api/auth/callback/credentials`;
+    const csrfToken = 'test-csrf-token';
     const signupRequest = jest.fn();
+    const signInRequest = jest.fn();
+    const signInSuccess = () =>
+      HttpResponse.json({ url: 'https://auth.example/' });
     const account = {
       email: 'test@email.com',
       name: 'name',
@@ -305,18 +310,17 @@ describe('회원가입 테스트', () => {
 
     beforeEach(() => {
       signupRequest.mockClear();
+      signInRequest.mockReset().mockImplementation(signInSuccess);
       jest.spyOn(documentNavigation, 'assign').mockImplementation(() => {});
-      jest.mocked(signIn).mockReset().mockResolvedValue({
-        ok: true,
-        status: 200,
-        url: 'http://localhost/',
-        error: undefined,
-        code: undefined,
-      });
       server.use(
         http.post(getHandlerURI('/api/users/signup'), async ({ request }) => {
           signupRequest(await request.json());
           return HttpResponse.json(userData.signup);
+        }),
+        http.get(csrfUrl, () => HttpResponse.json({ csrfToken })),
+        http.post(callbackUrl, async ({ request }) => {
+          const body = new URLSearchParams(await request.text());
+          return signInRequest(Object.fromEntries(body));
         })
       );
     });
@@ -327,15 +331,15 @@ describe('회원가입 테스트', () => {
       submitAccount();
 
       await waitFor(() =>
-        expect(signIn).toHaveBeenCalledWith('credentials', {
-          email: account.email,
-          password: account.password,
-          redirect: false,
-          redirectTo: '/',
-        })
+        expect(documentNavigation.assign).toHaveBeenCalledWith('/')
       );
-      expect(signIn).toHaveBeenCalledTimes(1);
-      expect(documentNavigation.assign).toHaveBeenCalledWith('/');
+      expect(signInRequest).toHaveBeenCalledWith({
+        email: account.email,
+        password: account.password,
+        csrfToken,
+        callbackUrl: '/',
+      });
+      expect(signInRequest).toHaveBeenCalledTimes(1);
       expect(signupRequest).toHaveBeenCalledTimes(1);
       expect(signupRequest).toHaveBeenCalledWith(account);
       expect(toastCalls.success).toHaveBeenCalledWith(
@@ -348,12 +352,12 @@ describe('회원가입 테스트', () => {
       submitAccount();
       fireEvent.submit(screen.getByRole('button', { name: '회원가입' }));
 
-      await waitFor(() => expect(signIn).toHaveBeenCalled());
+      await waitFor(() => expect(signInRequest).toHaveBeenCalled());
       await waitFor(() =>
         expect(screen.queryByRole('status')).not.toBeInTheDocument()
       );
       expect(signupRequest).toHaveBeenCalledTimes(1);
-      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(signInRequest).toHaveBeenCalledTimes(1);
     });
 
     test('가입에 실패한 뒤에는 다시 제출할 수 있다', async () => {
@@ -370,16 +374,19 @@ describe('회원가입 테스트', () => {
       fireEvent.submit(screen.getByRole('button', { name: '회원가입' }));
 
       await waitFor(() => expect(signupRequest).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(documentNavigation.assign).toHaveBeenCalled());
+      expect(signInRequest).toHaveBeenCalledTimes(1);
     });
 
-    test('가입 뒤 자동 로그인이 실패해도 계정을 다시 등록하지 않고 로그인 경로를 제공한다', async () => {
-      jest.mocked(signIn).mockRejectedValueOnce(new Error('offline'));
+    test('가입 뒤 CSRF 요청이 실패하면 같은 화면에 로그인 경로를 제공하고 재가입을 막는다', async () => {
+      server.use(http.get(csrfUrl, () => HttpResponse.error()));
       submitAccount();
 
       expect(
         await screen.findByText(/자동 로그인에 실패했습니다/)
       ).toBeVisible();
+      expect(signInRequest).not.toHaveBeenCalled();
+      expect(documentNavigation.assign).not.toHaveBeenCalled();
       expect(screen.queryByText('회원가입을 완료하지 못했습니다.')).toBeNull();
       expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
         'href',
@@ -393,83 +400,55 @@ describe('회원가입 테스트', () => {
       expect(signupRequest).toHaveBeenCalledTimes(1);
     });
 
-    test('자동 로그인 응답이 인증을 거절하면 홈으로 이동하지 않는다', async () => {
-      jest.mocked(signIn).mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        url: null,
-        error: 'CredentialsSignin',
-        code: 'credentials',
-      });
+    test.each([
+      '/signin?error=CredentialsSignin',
+      '/api/auth/error?error=Configuration',
+      '/account',
+    ])('자동 로그인 응답이 %s이면 홈으로 이동하지 않는다', async path => {
+      signInRequest.mockReturnValueOnce(
+        HttpResponse.json({ url: origin + path })
+      );
       submitAccount();
 
       expect(
         await screen.findByText(/자동 로그인에 실패했습니다/)
       ).toBeVisible();
+      expect(signInRequest).toHaveBeenCalledTimes(1);
       expect(documentNavigation.assign).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: '회원가입' })).toBeDisabled();
     });
 
     test('가입한 계정으로 로그인하는 동안 다시 제출해도 한 번만 요청하고 완료 알림을 유지한다', async () => {
-      let finishSignIn = () => {};
-      jest.mocked(signIn).mockImplementationOnce(
-        () =>
-          new Promise(resolve => {
-            finishSignIn = () =>
-              resolve({
-                error: undefined,
-                code: undefined,
-                status: 200,
-                ok: true,
-                url: 'http://localhost/',
-              });
-          })
-      );
+      let finishSignIn!: () => void;
+      const pending = new Promise<void>(resolve => {
+        finishSignIn = resolve;
+      });
+      signInRequest.mockImplementationOnce(async () => {
+        await pending;
+        return signInSuccess();
+      });
 
       submitAccount();
-      await screen.findByText('회원가입이 완료되었습니다.');
+      await waitFor(() => expect(signInRequest).toHaveBeenCalled());
+      expect(
+        await screen.findByText('회원가입이 완료되었습니다.')
+      ).toBeVisible();
       fireEvent.submit(screen.getByRole('button', { name: '회원가입' }));
       finishSignIn();
 
       await waitFor(() =>
         expect(screen.queryByRole('status')).not.toBeInTheDocument()
       );
+      expect(signInRequest).toHaveBeenCalledTimes(1);
       expect(signupRequest).toHaveBeenCalledTimes(1);
       expect(screen.getByText('회원가입이 완료되었습니다.')).toBeVisible();
     });
 
-    test('회원가입에 성공하면 회원가입이 완료된다', async () => {
-      fireEvent.change(screen.getByLabelText('이메일'), {
-        target: { value: 'test@email.com' },
-      });
-      fireEvent.change(screen.getByLabelText('이름'), {
-        target: { value: 'name' },
-      });
-      fireEvent.change(screen.getByLabelText('닉네임'), {
-        target: { value: 'nickname' },
-      });
-      fireEvent.change(screen.getByLabelText('비밀번호'), {
-        target: { value: 'Password11!!' },
-      });
-      fireEvent.change(screen.getByLabelText('비밀번호 확인'), {
-        target: { value: 'Password11!!' },
-      });
-      fireEvent.submit(screen.getByRole('button', { name: '회원가입' }));
-      expect(
-        await screen.findByText('회원가입이 완료되었습니다.')
-      ).toBeInTheDocument();
-
-      // when - 회원가입에 성공
+    test('자동 로그인 뒤에도 가입 결과를 그대로 반환한다', async () => {
       const { result } = renderHook(() => useSignup(), { wrapper });
 
-      // then - 회원가입이 완료됨
       act(() => {
-        result.current.mutate({
-          email: 'test@email.com',
-          name: 'name',
-          nickname: 'nickname',
-          password: 'wrongPassword',
-        });
+        result.current.mutate(account);
       });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toEqual({
@@ -477,12 +456,7 @@ describe('회원가입 테스트', () => {
         message: 'success',
         data: { id: 1 },
       });
-      expect(signIn).toHaveBeenCalledWith('credentials', {
-        email: 'test@email.com',
-        password: 'wrongPassword',
-        redirect: false,
-        redirectTo: '/',
-      });
+      expect(signInRequest).toHaveBeenCalledTimes(1);
     });
 
     test('회원가입에 실패하면 에러 알럿이 출력된다', async () => {

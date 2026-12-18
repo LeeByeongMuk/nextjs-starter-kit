@@ -1,6 +1,7 @@
 'use server';
 
 import { getPostRequestBody } from '@entities/post';
+import { getAccountAuth } from '@shared/lib/accountAuth';
 import { fetchApi } from '@shared/lib/api';
 
 import { CreatePostReq, CreatePostResSchema } from './types';
@@ -9,8 +10,8 @@ import { CreatePostReq, CreatePostResSchema } from './types';
 export const fetchCreatePost = async (req: CreatePostReq) => {
   return fetchApi('/api/posts', {
     method: 'POST',
-    auth: 'required',
     body: getPostRequestBody(req),
+    auth: await getAccountAuth(req.user_id),
     schema: CreatePostResSchema,
   });
 };

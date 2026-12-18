@@ -4,6 +4,8 @@ import type { ZodType } from 'zod';
 
 import { getAccessToken } from './accessToken';
 
+const API_TIMEOUT_MS = 15_000;
+
 interface ApiRequestOptions extends RequestInit {
   auth?: 'optional' | 'required' | 'none' | { accessToken: string };
 }
@@ -36,6 +38,7 @@ export async function fetchApi(
   {
     auth = 'optional',
     schema,
+    signal,
     ...options
   }: ApiRequestOptions & { schema?: ZodType } = {}
 ): Promise<unknown> {
@@ -64,10 +67,12 @@ export async function fetchApi(
   headers.delete('Authorization');
   if (accessToken) headers.set('Authorization', accessToken);
 
+  const timeout = AbortSignal.timeout(API_TIMEOUT_MS);
   const res = await fetch(requestUrl, {
     ...options,
     headers,
     redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!res.ok) {
     throw new ApiError(res.status, res.statusText);

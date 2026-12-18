@@ -10,8 +10,10 @@ export {
   PAGE_GROUP_NUMBER,
   TYPE_OPTIONS,
 } from './config/post';
+export { getPostMarkup } from './lib/postHtml';
 export type { PostFormInput, PostFormOutput } from './model/form';
 export { POST_FORM_DEFAULT_VALUES, PostFormSchema } from './model/form';
+export { invalidatePostQueries } from './model/invalidatePostQueries';
 export type { PostType } from './model/types';
 export { PostTypeSchema } from './model/types';
 export { default as useDeletePost } from './model/useDeletePost';

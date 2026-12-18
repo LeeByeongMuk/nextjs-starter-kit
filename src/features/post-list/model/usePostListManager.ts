@@ -29,8 +29,8 @@ export default function usePostListManager() {
     setSearchFilters,
     posts: data?.data ?? [],
     meta: data?.meta,
-    isLoading: isPending || isFetching || isPageOutOfRange,
-    isOffline: isPending && isPaused,
+    isLoading: isPending || isFetching || isPaused || isPageOutOfRange,
+    isOffline: isPaused,
     isError,
   };
 }

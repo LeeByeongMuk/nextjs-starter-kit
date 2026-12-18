@@ -89,7 +89,7 @@ const { handleSubmit } = useFormContext<SignUpFormInput>();
 
 ```ts
 // src/entities/auth/model/form.ts
-const required = (message: string) => z.string(message).min(1, message);
+const required = (message: string) => z.string(message).regex(/\S/, message);
 
 const minLength = (length: number) => (value: string) => value.length >= length;
 const maxLength = (length: number) => (value: string) => value.length <= length;
@@ -101,7 +101,7 @@ export const NameSchema = required('이름을 입력해 주세요.')
 
 - 화면에는 필드마다 **첫 오류**만 표시한다. 한 필드의 규칙은 빈 값 → 길이 → 형식처럼 안내할 순서대로 선언한다.
 - Zod의 기본 오류 문구는 영어다. 필수 입력은 값이 없을 때(타입 오류)와 빈 값일 때 같은 문구가 나오도록 `z.string(message)`에도 문구를 준다.
-- 문자열 길이는 `.refine()`에서 `value.length`로 비교한다. Zod의 `.min()`·`.max()`는 코드 포인트를 세므로 이모지처럼 UTF-16 두 단위를 쓰는 문자가 있으면 정규식 수량자(`.{8,}`)와 결과가 달라진다. 비어 있는지만 확인하는 `.min(1)`은 그대로 쓴다.
+- 문자열 길이는 `.refine()`에서 `value.length`로 비교한다. Zod의 `.min()`·`.max()`는 코드 포인트를 세므로 이모지처럼 UTF-16 두 단위를 쓰는 문자가 있으면 정규식 수량자(`.{8,}`)와 결과가 달라진다. 공백만 입력한 값도 거절하는 필드는 `.regex(/\S/, message)`로 확인하고 유효한 입력의 공백은 유지한다.
 - 선택지는 `z.union()`으로 묶지 않고 `z.enum()` 하나로 선언한다. resolver는 union 오류에서 union에 지정한 문구 대신 분기 안쪽 오류의 문구를 표시한다 (`PostFormSchema`의 분류).
 - 한 필드에 순서가 있는 객체 수준 규칙이 여럿이면 `.superRefine()` 하나에서 차례로 확인해 첫 오류만 남긴다. 앞선 규칙에서 결정되면 뒤의 비싼 확인(본문 HTML 해석)을 건너뛴다 (`PostFormSchema`의 본문).
 - 필드 사이의 규칙은 객체 스키마의 `.refine()`에 `path`를 지정해 오류를 표시할 필드를 정한다 (비밀번호 확인, 게시글 저장 요청 크기).
@@ -139,10 +139,12 @@ mutation 호출을 감싸는 함수는 `handle<Action>`으로 이름 붙이고 �
 
 ```tsx
 // src/views/post-create/PostCreateView.tsx
+const userId = useSessionUserId();
 const { mutateAsync, isPending } = useCreatePost();
 
 const handleCreatePost = (data: CreatePostFormOutput) =>
   mutateAsync({
+    user_id: userId ?? '',
     title: data.title,
     type: data.type,
     contents: data.contents,

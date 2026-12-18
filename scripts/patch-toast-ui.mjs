@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { createRequire, findPackageJSON } from 'node:module';
+import { dirname, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const editorRoot = resolve(root, 'node_modules/@toast-ui/editor');
@@ -33,20 +33,29 @@ const files = [
     patched: '6b7beab413dd50d94bbe1e2b344e3ac30ab5fb7465a2a7502145c5e9d0e0fd2e',
   },
 ];
-const dompurify = readFileSync(
-  createRequire(resolve(editorRoot, 'package.json')).resolve('dompurify'),
-  'utf8'
-);
 
-if (
-  digest(dompurify) !==
-  '84ebab629e420dc2b7c1e87df880e915df2834c5a8f0494bfbb077fed333fb32'
-) {
-  throw new Error(
-    'DOMPurify 배포물이 변경되었습니다. 보안 패치를 재검증하세요.'
-  );
+function verifyDOMPurify(base) {
+  const manifest = findPackageJSON('dompurify', base);
+  const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+  const esm = pkg.exports?.['.']?.import?.default;
+  const cjs = readFileSync(createRequire(base).resolve('dompurify'), 'utf8');
+
+  if (
+    esm !== './dist/purify.es.mjs' ||
+    digest(readFileSync(resolve(dirname(manifest), esm))) !==
+      '5e8c53cd086a012531fc754ee6a7ad7a02e8a06fc4dadd805b912e128c3f6c58' ||
+    digest(cjs) !==
+      '84ebab629e420dc2b7c1e87df880e915df2834c5a8f0494bfbb077fed333fb32'
+  ) {
+    throw new Error(
+      'DOMPurify 배포물이 변경되었습니다. 보안 패치를 재검증하세요.'
+    );
+  }
+  return cjs;
 }
 
+verifyDOMPurify(resolve(root, 'package.json'));
+const dompurify = verifyDOMPurify(resolve(editorRoot, 'dist/esm/index.js'));
 const replacement = `${dompurify.split('//# sourceMappingURL=')[0].trimEnd()}\n`;
 const updates = files.flatMap(file => {
   const path = resolve(editorRoot, file.path);
