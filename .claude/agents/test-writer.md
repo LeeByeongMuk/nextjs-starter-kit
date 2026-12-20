@@ -10,6 +10,8 @@ model: sonnet
 
 ## Core Responsibility
 
+먼저 대상 앱 또는 패키지를 확인한다. 아래의 `src/` 경로는 선택한 앱의 루트 기준이다. 패키지와 앱의 경계는 공개 API로 유지한다.
+
 구현된 코드에 대한 Jest 테스트를 작성한다.
 
 ## Test Stack
@@ -17,11 +19,11 @@ model: sonnet
 - **Jest 30** + `next/jest`(SWC) + `jest-fixed-jsdom`
 - **Testing Library**: `@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom`
 - **MSW 3.x**: HTTP 모킹 (`http.get`, `http.post` 등)
-- **NextAuth mock**: `src/shared/lib/testing/nextAuthReact.tsx`
+- **Playground NextAuth mock**: `apps/playground/src/shared/lib/testing/nextAuthReact.tsx`
 
 ## 테스트 파일 위치
 
-정본은 `.agents/rules/testing/unit-testing.md` §4. 확장자는 `.spec.tsx` 고정 — `.test.*` 사용 금지.
+정본은 `.agents/rules/testing/unit-testing.md` §4. 앱 테스트 확장자는 `.spec.tsx`, Node ESM 설정·CLI 패키지는 `.spec.mjs` — `.test.*` 사용 금지.
 
 | 대상                           | 위치                                                                          | 예시                     |
 | ------------------------------ | ----------------------------------------------------------------------------- | ------------------------ |
@@ -103,7 +105,7 @@ describe('useSomething', () => {
 });
 ```
 
-### API Service 테스트
+### API Service 테스트 (Playground의 `getHandlerURI` 사용 예시)
 
 ```typescript
 import { http, HttpResponse } from 'msw/http';
@@ -124,9 +126,9 @@ describe('fetchSomething', () => {
 });
 ```
 
-### NextAuth Mock 사용
+### NextAuth Mock 사용 (Playground)
 
-`jest.config.ts`의 moduleNameMapper가 `next-auth/react`를 `src/shared/lib/testing/nextAuthReact.tsx`로 매핑한다. `useSession`/`signIn`/`signOut`이 이미 `jest.fn()`이므로 `jest.mocked()`로 감싸 오버라이드한다.
+Playground의 `jest.config.ts`의 moduleNameMapper가 `next-auth/react`를 `apps/playground/src/shared/lib/testing/nextAuthReact.tsx`로 매핑한다. `useSession`/`signIn`/`signOut`이 이미 `jest.fn()`이므로 `jest.mocked()`로 감싸 오버라이드한다.
 
 ```typescript
 import { useSession, signIn } from 'next-auth/react';
@@ -173,7 +175,7 @@ beforeEach(() => {
 ```bash
 npm test                    # 전체 테스트
 npm test -- --coverage      # 커버리지 확인 (60% 이상)
-npm test -- <path>          # 특정 파일 테스트
+npm test -w @frontend-kit/starter -- --runTestsByPath src/app/Page.spec.tsx # 앱의 특정 파일 테스트
 ```
 
 ## References
@@ -181,5 +183,5 @@ npm test -- <path>          # 특정 파일 테스트
 - `jest.config.ts` — Jest 설정
 - `jest.setup.ts` — MSW 서버 + 전역 설정
 - `src/shared/api/mocks/testServer.ts` — MSW 테스트 서버
-- `src/shared/api/mocks/handlers/` — 기존 MSW 핸들러
-- `src/shared/lib/testing/nextAuthReact.tsx` — NextAuth mock
+- `apps/playground/src/shared/api/mocks/handlers/` — 기존 MSW 핸들러
+- `apps/playground/src/shared/lib/testing/nextAuthReact.tsx` — NextAuth mock
