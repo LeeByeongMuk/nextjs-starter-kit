@@ -1,13 +1,15 @@
 ---
 paths:
-  - 'src/app/auth/**'
-  - 'src/app/api/auth/**'
-  - 'src/features/auth-*/**'
-  - 'src/entities/auth/**'
-  - 'src/proxy.ts'
+  - 'apps/playground/src/app/auth/**'
+  - 'apps/playground/src/app/api/auth/**'
+  - 'apps/playground/src/features/auth-*/**'
+  - 'apps/playground/src/entities/auth/**'
+  - 'apps/playground/src/proxy.ts'
 ---
 
 # Auth Guide
+
+경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
 > 대상: **NextAuth v5 (beta)** + 토큰 쿠키 기반 인증
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)

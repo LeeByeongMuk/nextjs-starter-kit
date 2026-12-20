@@ -1,0 +1,81 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    ".nvmrc",
+    ".prettierrc",
+    ".prettierignore",
+    "apps/*/package.json",
+    "packages/*/package.json"
+  ],
+  "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "build": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": [
+        "APP_API_URL",
+        "AUTH_*",
+        "NEXT_PUBLIC_*",
+        "NEXT_TELEMETRY_DISABLED"
+      ],
+      "outputs": ["build/**", "!build/cache/**", "next-env.d.ts"]
+    },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "//#lint:root": {
+      "dependsOn": ["^transit"]
+    },
+    "prettier": {
+      "dependsOn": ["transit"]
+    },
+    "prettier:fix": {
+      "cache": false
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/jest.mjs"],
+      "outputs": ["coverage/**"]
+    },
+    "tsc": {
+      "dependsOn": ["transit"],
+      "cache": false,
+      "env": ["NEXT_TELEMETRY_DISABLED"]
+    },
+    "@frontend-kit/cli#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/jest.mjs",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/package-lock.json",
+        "$TURBO_ROOT$/apps/starter/package.json",
+        "$TURBO_ROOT$/apps/starter/src/**",
+        "$TURBO_ROOT$/apps/starter/*.mjs",
+        "$TURBO_ROOT$/apps/starter/*.js",
+        "$TURBO_ROOT$/apps/starter/jest.config.ts",
+        "$TURBO_ROOT$/apps/starter/jest.setup.ts",
+        "$TURBO_ROOT$/apps/starter/tsconfig.json",
+        "$TURBO_ROOT$/packages/ui/src/**",
+        "$TURBO_ROOT$/packages/typescript-config/*.json",
+        "$TURBO_ROOT$/packages/eslint-config/*.mjs",
+        "$TURBO_ROOT$/packages/eslint-config/rules/**",
+        "$TURBO_ROOT$/.agents/rules/**",
+        "$TURBO_ROOT$/.agents/skills/fsd-refactor/SKILL.md",
+        "$TURBO_ROOT$/.gitignore"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "@frontend-kit/eslint-config#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/jest.mjs",
+        "$TURBO_ROOT$/packages/typescript-config/*.json"
+      ],
+      "outputs": ["coverage/**"]
+    }
+  }
+}

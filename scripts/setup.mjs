@@ -47,5 +47,7 @@ if (process.argv.includes('--skills')) {
   ]);
 }
 
-console.log('설정 완료. npm run mock과 npm run dev를 각각 실행하세요.');
+console.log(
+  '설정 완료. npm run dev로 Starter를 실행하거나 npm run dev:playground와 npm run mock을 각각 실행하세요.'
+);
 console.log('AI 스킬은 선택 사항입니다: npm run setup -- --skills');

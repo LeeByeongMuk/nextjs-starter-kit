@@ -1,0 +1,147 @@
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createProject, parseCreateArgs, runCreate } from './createProject.mjs';
+
+const encode = value => Buffer.from(value).toString('base64');
+const snapshot = (extra = {}) => ({
+  format: 1,
+  files: {
+    'package.json': encode(
+      JSON.stringify({ name: 'template', version: '1.0.0' })
+    ),
+    'package-lock.json': encode(
+      JSON.stringify({
+        name: 'template',
+        packages: { '': { name: 'template', version: '1.0.0' } },
+      })
+    ),
+    'src/app/page.tsx': encode(
+      'export default function Page() { return null; }'
+    ),
+    ...extra,
+  },
+});
+
+let directory;
+const args = (name, template = 'next') => [
+  'create',
+  join(directory, name),
+  '--template',
+  template,
+];
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'frontend-kit-create-test-'));
+});
+afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+test('독립 파일과 npm 메타데이터를 생성한다', () => {
+  const project = parseCreateArgs(args('my-service'));
+  createProject(project, snapshot());
+  const manifest = JSON.parse(
+    readFileSync(join(project.target, 'package.json'), 'utf8')
+  );
+  const lock = JSON.parse(
+    readFileSync(join(project.target, 'package-lock.json'), 'utf8')
+  );
+  expect(manifest.name).toBe('my-service');
+  expect(lock.name).toBe(manifest.name);
+  expect(lock.packages[''].name).toBe(manifest.name);
+  expect(
+    readFileSync(join(project.target, 'src/app/page.tsx'), 'utf8')
+  ).toContain('function Page');
+});
+
+test.each([
+  'Uppercase',
+  'space name',
+  'node_modules',
+  'favicon.ico',
+  '-name',
+  '.hidden',
+  'a'.repeat(215),
+])('유효하지 않은 이름을 거부한다: %s', name => {
+  expect(() => parseCreateArgs(args(name))).toThrow('프로젝트 이름');
+  expect(existsSync(join(directory, name))).toBe(false);
+});
+
+test('지원하지 않는 템플릿과 명령 형식을 거부한다', () => {
+  expect(() => parseCreateArgs(args('service', 'vite'))).toThrow(
+    '지원하지 않는 템플릿'
+  );
+  expect(() => parseCreateArgs(['create', 'service'])).toThrow('사용법');
+});
+
+test('파일, 디렉터리 및 심볼릭 링크 충돌에서 기존 내용을 보존한다', () => {
+  writeFileSync(join(directory, 'file'), 'original');
+  mkdirSync(join(directory, 'folder'));
+  symlinkSync(join(directory, 'missing'), join(directory, 'link'));
+  for (const name of ['file', 'folder', 'link'])
+    expect(() => parseCreateArgs(args(name))).toThrow('이미 사용 중인 경로');
+  expect(readFileSync(join(directory, 'file'), 'utf8')).toBe('original');
+  expect(lstatSync(join(directory, 'link')).isSymbolicLink()).toBe(true);
+});
+
+test('검증 후 다른 작업이 생성한 경로도 지우지 않는다', () => {
+  const project = parseCreateArgs(args('app'));
+  mkdirSync(project.target);
+  writeFileSync(join(project.target, 'original.txt'), 'original');
+  expect(() => createProject(project, snapshot())).toThrow('생성에 실패');
+  expect(readFileSync(join(project.target, 'original.txt'), 'utf8')).toBe(
+    'original'
+  );
+});
+
+test('잘못된 템플릿 경로는 파일을 쓰기 전에 거부한다', () => {
+  const project = parseCreateArgs(args('app'));
+  expect(() =>
+    createProject(project, snapshot({ '../outside': encode('invalid') }))
+  ).toThrow('잘못된 파일 경로');
+  expect(existsSync(project.target)).toBe(false);
+  expect(existsSync(join(directory, 'outside'))).toBe(false);
+});
+
+test('중간 파일 충돌이 생기면 이번 실행의 결과만 정리한다', () => {
+  const project = parseCreateArgs(args('app'));
+  writeFileSync(join(directory, 'original'), 'original');
+  expect(() =>
+    createProject(
+      project,
+      snapshot({
+        partial: encode('file'),
+        'partial/child': encode('collision'),
+      })
+    )
+  ).toThrow('생성에 실패');
+  expect(existsSync(project.target)).toBe(false);
+  expect(readFileSync(join(directory, 'original'), 'utf8')).toBe('original');
+});
+
+test('실행 진입점은 잘못된 명령에 실패 코드를 설정한다', async () => {
+  const oldCode = process.exitCode;
+  const stderr = import.meta.jest
+    .spyOn(process.stderr, 'write')
+    .mockImplementation(() => true);
+  try {
+    await runCreate(args('service', 'unknown'), snapshot);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining('지원하지 않는 템플릿')
+    );
+    expect(existsSync(join(directory, 'service'))).toBe(false);
+  } finally {
+    process.exitCode = oldCode;
+    stderr.mockRestore();
+  }
+});

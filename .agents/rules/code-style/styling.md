@@ -1,10 +1,12 @@
 ---
 paths:
-  - 'src/**/*.tsx'
-  - 'src/styles/**'
+  - 'apps/*/src/**/*.tsx'
+  - 'apps/*/src/styles/**'
 ---
 
 # Styling Guide
+
+경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
 > 대상: **Tailwind v4**
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
@@ -27,7 +29,7 @@ Tailwind 유틸리티를 JSX의 `className`에 리터럴로 작성한다. `cn()`
 
 ## 2. 다크 모드
 
-`src/styles/globals.css`의 의미별 토큰이 `prefers-color-scheme: dark`에 따라 전환된다. UI는 `bg-paper`, `text-ink`, `border-line` 등 동일한 유틸리티를 사용한다. 밝은 테마 고정 색상과 `dark:` 팔레트를 혼용하지 않는다.
+`@frontend-kit/ui/styles.css`의 의미별 토큰이 `prefers-color-scheme: dark`에 따라 전환된다. UI는 `bg-paper`, `text-ink`, `border-line` 등 동일한 유틸리티를 사용한다. 밝은 테마 고정 색상과 `dark:` 팔레트를 혼용하지 않는다.
 
 ---
 
@@ -69,9 +71,15 @@ Tailwind 유틸리티를 JSX의 `className`에 리터럴로 작성한다. `cn()`
 ## 5. Tailwind v4 설정
 
 - PostCSS: `@tailwindcss/postcss` — `postcss.config.*`
-- CSS import: `src/styles/globals.css`에서 `@import "tailwindcss"` (v4 방식)
+- CSS import: `src/styles/globals.css`에서 `@import 'tailwindcss'`와 `@import '@frontend-kit/ui/styles.css'` (v4 방식)
 - `@tailwindcss/forms` 플러그인 활성 — form 기본 스타일 리셋
-- 공통 토큰은 `@theme inline`으로 Tailwind에 노출한다. 글로벌 CSS의 별도 선택자는 기본 접근성, 서버 HTML 본문(`.post-content`), ToastUI 내부 DOM(`.post-editor`)에 한정한다. 화면 레이아웃은 JSX 유틸리티로 작성한다.
+- 공통 UI 스타일은 `@source`로 패키지 내부 소스를 탐색하고 `@theme inline`으로 토큰을 노출한다. 글로벌 CSS의 별도 선택자는 기본 접근성 및 라이브러리와의 통합에 필요한 범위로 제한한다. 화면 레이아웃은 JSX 유틸리티로 작성한다.
+
+<!-- kit-only:start -->
+
+- Playground의 서버 HTML 본문(`.post-content`)과 ToastUI 내부 DOM(`.post-editor`) 스타일은 `apps/playground/src/styles/globals.css`에 둔다.
+
+<!-- kit-only:end -->
 
 v3 방식(`tailwind.config.js`의 `content` 배열)은 쓰지 않는다 — v4 자동 스캔으로 전환됨.
 
