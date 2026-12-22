@@ -14,14 +14,15 @@ export default function usePostDetail() {
   const id = Number(params.id);
   const userId = useSessionUserId();
 
+  const { mutate, isPending, isSuccess } = useDeletePost();
+  // 재연결하면 대기하던 삭제가 먼저 끝난다. 이어서 다시 조회하면 화면을 옮기기 전에 오류가 보인다.
   const {
     data,
     isError,
     isPending: isPostPending,
     isPaused,
     isFetching,
-  } = usePost();
-  const { mutate, isPending, isSuccess } = useDeletePost();
+  } = usePost({ refetchOnReconnect: !isPending && !isSuccess });
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
   const canEdit = !!userId && !isError && !isPaused && !!data?.data.is_editable;

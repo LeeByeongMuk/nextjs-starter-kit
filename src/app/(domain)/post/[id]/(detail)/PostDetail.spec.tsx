@@ -327,6 +327,24 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(mockPush).not.toHaveBeenCalled();
     });
 
+    test('오프라인에서 확인한 삭제가 재연결 후 끝나면 삭제한 글을 다시 조회하지 않는다', async () => {
+      const confirm = await openConfirm();
+      const reload = jest.fn(() => new HttpResponse(null, { status: 404 }));
+      server.use(http.get(getHandlerURI('/api/posts/1'), () => reload()));
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(reload).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     test('삭제 중 게시판으로 돌아오면 완료 후 목록에서 삭제한 글이 사라진다', async () => {
       const response = Promise.withResolvers<Response>();
       const remove = jest.fn(() => response.promise);
