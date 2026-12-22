@@ -14,6 +14,18 @@ if (reactEditorRequire.resolve('@toast-ui/editor') !== editorEntry) {
   );
 }
 const editorRoot = resolve(dirname(editorEntry), '..');
+const { dependencies } = appRequire('../package.json');
+const { version: dompurifyVersion } = JSON.parse(
+  readFileSync(
+    resolve(dirname(appRequire.resolve('dompurify')), '../package.json'),
+    'utf8'
+  )
+);
+if (dompurifyVersion !== dependencies.dompurify) {
+  throw new Error(
+    `DOMPurify ${dependencies.dompurify} 대신 ${dompurifyVersion}이 설치되었습니다. 루트 package.json의 overrides도 같은 버전으로 바꾸세요.`
+  );
+}
 const checkOnly = process.argv.includes('--check');
 const digest = source => createHash('sha256').update(source).digest('hex');
 const files = [

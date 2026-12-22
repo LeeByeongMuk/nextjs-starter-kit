@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,7 @@ describe('Toast UI 설치 패치의 검증 경계', () => {
       'scripts/patch-toast-ui.mjs',
       join(directory, 'scripts/patch-toast-ui.mjs')
     );
+    cpSync('package.json', join(directory, 'package.json'));
     for (const dependency of [
       '@toast-ui/editor',
       '@toast-ui/react-editor',
@@ -73,6 +75,16 @@ describe('Toast UI 설치 패치의 검증 경계', () => {
       { recursive: true }
     );
     expect(() => run('--check')).toThrow('서로 다른 Toast UI 배포물');
+  });
+
+  test('package.json과 다른 버전의 DOMPurify가 설치되면 거부한다', () => {
+    const path = join(directory, 'package.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    manifest.dependencies.dompurify = '0.0.0';
+    writeFileSync(path, JSON.stringify(manifest));
+
+    expect(() => run()).toThrow('DOMPurify 0.0.0 대신');
+    expect(() => run('--check')).toThrow('DOMPurify 0.0.0 대신');
   });
 
   test('에디터가 다른 중첩 DOMPurify를 해석하면 거부한다', () => {

@@ -62,8 +62,8 @@ paths:
   - 편집기가 내보낸 HTML은 링크 주소가 한 겹 더 이스케이프되어 있어 폼에 넘기기 전에 되돌린다.
   - 편집기가 처음 채우는 내용, 폼에서 넣는 본문, 모드 전환이 만드는 변환은 플러그인으로 실행 취소 이력에서 뺀다.
   - React 래퍼는 편집기 인스턴스를 해제하지 않는다. `Editor`가 마운트 시 인스턴스를 보관하고 레이아웃 효과의 정리 단계에서 `destroy()`를 호출해 문서 이벤트 리스너를 제거한다.
-- 패치는 Playground와 React Editor의 실제 에디터 해석 위치가 같은지 확인하고 원본·결과와 DOMPurify 배포물의 SHA-256을 검증하며, 예상하지 못한 파일에서는 실패한다. 반복 실행은 안전하다. Playground의 `predev`·`prebuild`와 키트 루트의 `prebuild`도 적용 상태를 검사한다. 루트 검증은 Turbo cache hit에서도 실행된다. `--ignore-scripts`로 설치했다면 `npm run postinstall`을 실행해야 한다. Docker는 설치 전에 패치 스크립트를 복사한다.
-- Toast UI 또는 DOMPurify 버전을 올릴 때는 패치의 해시와 정제 동작을 함께 검증한다. `npm test`의 에디터 보안·HTML 왕복 테스트, 실제 브라우저의 작성·수정·저장, 타입·lint·production build를 통과해야 한다. CI는 `npm audit`으로 운영 및 개발 의존성을 검사한다.
+- 패치는 Playground와 React Editor의 실제 에디터 해석 위치가 같은지, 설치된 DOMPurify가 `apps/playground/package.json`의 버전인지 확인하고 원본·결과와 DOMPurify 배포물의 SHA-256을 검증하며, 예상하지 못한 파일에서는 실패한다. 반복 실행은 안전하다. Playground의 `predev`·`prebuild`와 키트 루트의 `prebuild`도 적용 상태를 검사한다. 루트 검증은 Turbo cache hit에서도 실행된다. `--ignore-scripts`로 설치했다면 `npm run postinstall`을 실행해야 한다. Docker는 설치 전에 패치 스크립트를 복사한다.
+- Toast UI 또는 DOMPurify 버전을 올릴 때는 루트 `package.json`의 `overrides`를 같은 버전으로 바꾸고 패치의 해시와 정제 동작을 함께 검증한다. `npm test`의 에디터 보안·HTML 왕복 테스트, 실제 브라우저의 작성·수정·저장, 타입·lint·production build를 통과해야 한다. CI는 `npm audit`으로 운영 및 개발 의존성을 검사한다.
 - 설치 패치가 해시를 고정한 `@toast-ui/editor`와 `dompurify`, 에디터와 함께 올리는 `@toast-ui/react-editor`는 Dependabot의 버전·보안 묶음에서 제외해 개별 PR로 받는다(`.github/dependabot.yml`). 에디터나 DOMPurify의 새 버전에서는 설치 패치가 실패하므로 그 PR은 해시를 다시 고정하기 전까지 CI를 통과하지 못하고, 다른 의존성의 묶음 업데이트는 막지 않는다.
 
 <!-- kit-only:end -->
