@@ -40,6 +40,8 @@ const extraTransformPkgs = [
   '@msw',
   '@mswjs',
   '@open-draft',
+  'parse5',
+  'entities',
   // msw가 쓰는 cookie 2는 node_modules/msw 아래에 중첩 설치된다. 예외는 경로의 node_modules 구간마다 판정하므로 안쪽 패키지 이름도 둔다.
   'cookie',
 ];

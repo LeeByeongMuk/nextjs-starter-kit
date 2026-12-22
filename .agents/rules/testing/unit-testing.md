@@ -42,11 +42,13 @@ const extraTransformPkgs = [
   '@msw',
   '@mswjs',
   '@open-draft',
+  'parse5',
+  'entities',
   'cookie',
 ];
 ```
 
-NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 의존성 `@msw/url`, `@mswjs/interceptors`, `@open-draft/until`, `rettime`, `until-async`, `cookie` 2도 ESM 전용이다. Jest는 CommonJS로 실행하므로 모두 예외 목록에 두어 변환하며, 하나라도 빠지면 전체 suite가 `Must use import to load ES Module`로 실패한다. 변환 예외는 경로의 `node_modules/` 구간마다 판정한다. `cookie` 2는 Express가 쓰는 0.7과 함께 설치되어 `node_modules/msw/node_modules` 아래에 중첩되므로 바깥 패키지 `msw`와 안쪽 패키지 `cookie`가 모두 목록에 있어야 한다. **테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
+NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 의존성 `@msw/url`, `@mswjs/interceptors`, `@open-draft/until`, `rettime`, `until-async`, `cookie` 2도 ESM 전용이다. 데모 검색이 쓰는 `parse5` 8과 의존성 `entities`도 마찬가지다. Jest는 CommonJS로 실행하므로 모두 예외 목록에 두어 변환하며, 하나라도 빠지면 전체 suite가 `Must use import to load ES Module`로 실패한다. 변환 예외는 경로의 `node_modules/` 구간마다 판정한다. `cookie` 2는 Express가 쓰는 0.7과 함께 설치되어 `node_modules/msw/node_modules` 아래에 중첩되므로 바깥 패키지 `msw`와 안쪽 패키지 `cookie`가 모두 목록에 있어야 한다. **테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
 
 ---
 

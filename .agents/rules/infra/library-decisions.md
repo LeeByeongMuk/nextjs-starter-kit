@@ -55,6 +55,7 @@ paths:
 - Toast UI 또는 DOMPurify 버전을 올릴 때는 패치의 해시와 정제 동작을 함께 검증한다. `npm test`의 에디터 보안·HTML 왕복 테스트, 실제 브라우저의 작성·수정·저장, 타입·lint·production build를 통과해야 한다. CI는 `npm audit --audit-level=high`로 운영 및 개발 의존성을 검사하고 high 이상에서 실패한다. 그보다 낮은 경고는 CI를 막지 않으므로 의존성을 올린 뒤 `npm audit`로 확인한다.
 - 설치 패치가 해시를 고정한 `@toast-ui/editor`와 `dompurify`, 에디터와 함께 올리는 `@toast-ui/react-editor`는 Dependabot의 버전·보안 묶음에서 제외해 개별 PR로 받는다(`.github/dependabot.yml`). 에디터나 DOMPurify의 새 버전에서는 설치 패치가 실패하므로 그 PR은 해시를 다시 고정하기 전까지 CI를 통과하지 못하고, 다른 의존성의 묶음 업데이트는 막지 않는다.
 - [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249)은 취약 범위 `>=7 <11.0.1`에만 override를 적용한다. [minimatch 캐시 키 오류](https://github.com/advisories/GHSA-3924-r96c-gp9w)도 수정된 11.0.10을 사용한다. 기존 3.x API는 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에만 14.0.6을 적용한다. typescript-eslint는 수정된 minimatch를 사용하는 8.75.0이며, Jest·test-exclude의 상위 의존성이 수정 버전을 채택하면 해당 override를 제거한다.
+- [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 직접 개발 의존성을 8.1.1로 올리고 override로 전이 의존성에도 같은 버전을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest가 parse5 8을 쓰는 jsdom을 채택하면 override를 제거한다.
 
 ## 결정 요약
 
