@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -40,6 +41,31 @@ test('템플릿에 필요한 소스·테스트·공개 UI·공통 규칙을 포�
       )
     )
   ).toBe(false);
+});
+
+test('앱과 공유 패키지에 추가한 파일을 템플릿에서 빠뜨리지 않는다', () => {
+  const sources = [
+    ['apps/starter/', ''],
+    ['packages/ui/', 'vendor/ui/'],
+    ['packages/eslint-config/', 'vendor/eslint-config/'],
+    ['packages/typescript-config/', 'vendor/typescript-config/'],
+  ];
+  const omitted = sources.flatMap(([from, to]) =>
+    execFileSync('git', ['ls-files', '-z', '--full-name', `:/${from}`], {
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter(file => file && !(to + file.slice(from.length) in template.files))
+  );
+
+  // 새 파일이 여기에 나타나면 assembleTemplate.mjs의 목록에 넣는다. 키트에서만 쓰는 파일이면 아래에 적는다.
+  expect(omitted).toEqual([
+    'packages/ui/eslint.config.mjs',
+    'packages/ui/tsconfig.json',
+    'packages/eslint-config/boundaries.spec.mjs',
+    'packages/eslint-config/eslint.config.mjs',
+    'packages/eslint-config/jest.config.mjs',
+  ]);
 });
 
 test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존성을 고정한다', () => {

@@ -53,6 +53,7 @@
         "$TURBO_ROOT$/package-lock.json",
         "$TURBO_ROOT$/apps/starter/package.json",
         "$TURBO_ROOT$/apps/starter/src/**",
+        "$TURBO_ROOT$/apps/starter/public/**",
         "$TURBO_ROOT$/apps/starter/*.mjs",
         "$TURBO_ROOT$/apps/starter/*.js",
         "$TURBO_ROOT$/apps/starter/jest.config.ts",
