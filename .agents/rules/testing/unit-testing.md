@@ -23,6 +23,7 @@ paths:
   - 알림 상태는 전역이다. `jest.setup.ts`의 `afterEach`가 `toast.dismiss()`와 `sessionStorage.clear()`로 테스트마다 비운다.
   - 대화상자는 `getByRole('dialog' | 'alertdialog', { name })`로 찾고 안쪽 요소는 `within(dialog)`로 고른다. 닫힌 대화상자의 내용은 역할 조회에 잡히지 않는다.
   - jsdom은 `<dialog>`의 `showModal()`·`close()`를 구현하지 않아 `jest.setup.ts`가 열림 상태, 닫힐 때의 초점, `close` 이벤트를 보완한다. 닫히면 열기 전에 초점이 있던 요소로 되돌리고, 그 요소를 쓸 수 없으면 초점을 내려놓는다. `fireEvent.click`은 초점을 옮기지 않으므로 여는 버튼으로 돌아오는지 확인하려면 먼저 `focus()`한다. 브라우저가 Esc로 직접 닫는 경우는 테스트에서 `dialog.close()`를 호출해 재현한다. `close` 이벤트는 브라우저처럼 나중에 전달되므로 결과는 `waitFor`로 기다린다. 초점 가두기와 배경 비활성화는 실제 브라우저에서 확인한다.
+- 시간대: `jest.config.ts`가 `America/Los_Angeles`로 고정한다. 날짜만 받은 값이 하루 앞당겨지는 오류는 UTC나 한국 시간에서 드러나지 않는다.
 - 변환: `next/jest`의 SWC만 사용. 별도 ts-jest preset은 두지 않는다.
 - TypeScript 설정 로더: `ts-node` (`jest.config.ts` 로딩용)
 

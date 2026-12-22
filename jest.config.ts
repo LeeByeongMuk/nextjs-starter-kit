@@ -1,4 +1,6 @@
 process.env.APP_API_URL = 'http://localhost:9090';
+// 날짜만 받은 값이 하루 앞당겨지는 오류는 UTC보다 늦은 시간대에서만 드러난다.
+process.env.TZ = 'America/Los_Angeles';
 
 import type { Config } from 'jest';
 import nextJest from 'next/jest.js';
