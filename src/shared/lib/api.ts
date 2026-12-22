@@ -67,12 +67,19 @@ export async function fetchApi(
   headers.delete('Authorization');
   if (accessToken) headers.set('Authorization', accessToken);
 
-  const timeout = AbortSignal.timeout(API_TIMEOUT_MS);
+  // 변경 요청은 중단해도 API에서 처리될 수 있으므로 조회에만 시간 제한을 둔다.
+  const timeout =
+    (options.method ?? 'GET') === 'GET'
+      ? AbortSignal.timeout(API_TIMEOUT_MS)
+      : undefined;
   const res = await fetch(requestUrl, {
     ...options,
     headers,
     redirect: 'error',
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    signal:
+      signal && timeout
+        ? AbortSignal.any([signal, timeout])
+        : (signal ?? timeout),
   });
   if (!res.ok) {
     throw new ApiError(res.status, res.statusText);
