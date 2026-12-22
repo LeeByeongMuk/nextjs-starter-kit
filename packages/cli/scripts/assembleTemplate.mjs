@@ -77,7 +77,7 @@ const rules = [
   'testing/unit-testing.md',
   'infra/library-decisions.md',
 ];
-const commonOverrides = ['glob', 'minimatch', 'cross-spawn', 'ws'];
+const commonOverrides = ['glob', 'minimatch', 'cross-spawn', 'ws', 'parse5'];
 const forbiddenPackages =
   /(?:^|\/)(?:next-auth|@auth|@toast-ui|dompurify|@msw\/serve|express)(?:\/|$)/;
 
