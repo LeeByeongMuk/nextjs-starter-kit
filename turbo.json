@@ -20,7 +20,12 @@
         "NEXT_PUBLIC_*",
         "NEXT_TELEMETRY_DISABLED"
       ],
-      "outputs": ["build/**", "!build/cache/**", "next-env.d.ts"]
+      "outputs": [
+        "build/**",
+        "!build/cache/**",
+        "!build/dev/**",
+        "next-env.d.ts"
+      ]
     },
     "lint": {
       "dependsOn": ["transit"]
