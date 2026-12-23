@@ -1,126 +1,330 @@
 import { execFileSync } from 'node:child_process';
 import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
-import { assembleTemplate } from './assembleTemplate.mjs';
+import {
+  assembleBundle,
+  assembleTemplate,
+  readTemplateFile,
+} from './assembleTemplate.mjs';
+import { cleanTemplate, writeTemplate } from './templateFile.mjs';
 
-let template;
-const readJson = path =>
-  JSON.parse(Buffer.from(template.files[path], 'base64').toString('utf8'));
-
+let bundle;
 beforeAll(() => {
-  template = assembleTemplate();
-});
+  bundle = assembleBundle();
+}, 30000);
 
-test('템플릿에 필요한 소스·테스트·공개 UI·공통 규칙을 포함한다', () => {
-  const paths = Object.keys(template.files);
-  const guide = Buffer.from(template.files['AGENTS.md'], 'base64').toString();
-  expect(guide).toContain('.agents/rules/');
-  expect(guide).toContain('<!-- BEGIN:nextjs-agent-rules -->');
-  expect(guide).toContain('<!-- BEGIN:nextjs-agent-upgrade -->');
-  expect(paths).toEqual(
-    expect.arrayContaining([
-      'src/app/page.tsx',
-      'src/app/Page.spec.tsx',
-      'vendor/ui/src/index.ts',
-      'vendor/eslint-config/fsd.mjs',
-      'vendor/typescript-config/next.json',
-      '.agents/rules/architecture/fsd-architecture.md',
-      '.agents/skills/fsd-refactor/SKILL.md',
-      '.gitignore',
-      '.nvmrc',
-    ])
-  );
-  expect(
-    paths.some(path =>
-      /(^|\/)(?:\.env[^/]*|credentials\.json|node_modules|build|\.git|auth\.md|migration-history\.md)(\/|$)/.test(
-        path
-      )
-    )
-  ).toBe(false);
-});
+describe.each([
+  ['next', 'starter'],
+  ['admin', 'admin'],
+])('%s 독립 앱', (name, app) => {
+  let template;
+  const readJson = path =>
+    JSON.parse(Buffer.from(template.files[path], 'base64').toString('utf8'));
 
-test('앱과 공유 패키지에 추가한 파일을 템플릿에서 빠뜨리지 않는다', () => {
-  const sources = [
-    ['apps/starter/', ''],
-    ['packages/ui/', 'vendor/ui/'],
-    ['packages/eslint-config/', 'vendor/eslint-config/'],
-    ['packages/typescript-config/', 'vendor/typescript-config/'],
-  ];
-  const omitted = sources.flatMap(([from, to]) =>
-    execFileSync('git', ['ls-files', '-z', '--full-name', `:/${from}`], {
-      encoding: 'utf8',
-    })
-      .split('\0')
-      .filter(file => file && !(to + file.slice(from.length) in template.files))
-  );
-
-  // 새 파일이 여기에 나타나면 assembleTemplate.mjs의 목록에 넣는다. 키트에서만 쓰는 파일이면 아래에 적는다.
-  expect(omitted).toEqual([
-    'packages/ui/eslint.config.mjs',
-    'packages/ui/tsconfig.json',
-    'packages/eslint-config/boundaries.spec.mjs',
-    'packages/eslint-config/eslint.config.mjs',
-    'packages/eslint-config/jest.config.mjs',
-  ]);
-});
-
-test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존성을 고정한다', () => {
-  const manifest = readJson('package.json');
-  const lock = readJson('package-lock.json');
-  expect(manifest.workspaces).toBeUndefined();
-  expect(lock.packages['node_modules/ws'].version).toBe(manifest.overrides.ws);
-  expect(lock.packages[''].dependencies).toEqual(manifest.dependencies);
-  expect(lock.packages[''].devDependencies).toEqual(manifest.devDependencies);
-  expect(lock.packages['node_modules/@frontend-kit/ui']).toEqual({
-    resolved: 'vendor/ui',
-    link: true,
+  beforeAll(() => {
+    template = bundle.templates[name];
   });
-  expect(manifest.dependencies['@frontend-kit/ui']).toBe('file:vendor/ui');
-  const eslintManifest = readJson('vendor/eslint-config/package.json');
-  expect(eslintManifest.dependencies).toHaveProperty(
-    'eslint-plugin-boundaries'
-  );
-  expect(eslintManifest.dependencies).not.toHaveProperty('jest');
-  expect(eslintManifest.dependencies).not.toHaveProperty('eslint');
-  expect(eslintManifest.devDependencies).toBeUndefined();
-  expect(
-    Object.keys(lock.packages).some(path =>
-      /(?:next-auth|@toast-ui|dompurify|@msw\/serve|node_modules\/turbo$|^apps\/|^packages\/|^\.\.\/)/.test(
-        path
+
+  test('템플릿에 필요한 소스·테스트·공개 UI·공통 규칙을 포함한다', () => {
+    const paths = Object.keys(template.files);
+    const guide = Buffer.from(template.files['AGENTS.md'], 'base64').toString();
+    expect(guide).toContain('.agents/rules/');
+    if (name === 'next') {
+      expect(guide).toContain('<!-- BEGIN:nextjs-agent-rules -->');
+      expect(guide).toContain('<!-- BEGIN:nextjs-agent-upgrade -->');
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          'src/app/page.tsx',
+          'src/app/Page.spec.tsx',
+          'vendor/typescript-config/next.json',
+          '.agents/skills/fsd-refactor/SKILL.md',
+        ])
+      );
+      expect(paths).not.toContain('vite.config.ts');
+    } else {
+      expect(guide).toContain('관리자');
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          'index.html',
+          'vite.config.ts',
+          'scripts/jest.mjs',
+          'src/app/main.tsx',
+          'src/app/routes.spec.tsx',
+          'src/views/members/ui/MembersView.spec.tsx',
+          'src/views/posts/ui/PostsView.tsx',
+          'src/shared/ui/markdown-editor/MarkdownEditor.tsx',
+          'src/shared/ui/data-list/index.ts',
+          'vendor/eslint-config/react.mjs',
+          'vendor/typescript-config/react.json',
+        ])
+      );
+      expect(
+        paths.some(path => /(?:^|\/)next\.|tanstack-query|\/mocks\//.test(path))
+      ).toBe(false);
+    }
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'vendor/ui/src/index.ts',
+        'vendor/eslint-config/fsd.mjs',
+        '.agents/rules/architecture/fsd-architecture.md',
+        '.gitignore',
+        '.nvmrc',
+      ])
+    );
+    expect(
+      paths.some(path =>
+        /(^|\/)(?:\.env[^/]*|credentials\.json|node_modules|build|\.git|auth\.md|migration-history\.md)(\/|$)/.test(
+          path
+        )
       )
-    )
-  ).toBe(false);
+    ).toBe(false);
+  });
+
+  test('앱과 공유 패키지에 추가한 파일을 템플릿에서 빠뜨리지 않는다', () => {
+    const sources = [
+      [`apps/${app}/`, ''],
+      ['packages/ui/', 'vendor/ui/'],
+      ['packages/eslint-config/', 'vendor/eslint-config/'],
+      ['packages/typescript-config/', 'vendor/typescript-config/'],
+    ];
+    const omitted = sources.flatMap(([from, to]) =>
+      execFileSync(
+        'git',
+        [
+          'ls-files',
+          '-z',
+          '--full-name',
+          '--cached',
+          '--others',
+          '--exclude-standard',
+          `:/${from}`,
+        ],
+        {
+          encoding: 'utf8',
+        }
+      )
+        .split('\0')
+        .filter(
+          file => file && !(to + file.slice(from.length) in template.files)
+        )
+    );
+
+    // 새 파일이 여기에 나타나면 assembleTemplate.mjs의 목록에 넣는다. 키트에서만 쓰는 파일이면 아래에 적는다.
+    expect(omitted).toEqual([
+      'packages/ui/eslint.config.mjs',
+      'packages/ui/tsconfig.json',
+      'packages/eslint-config/boundaries.spec.mjs',
+      'packages/eslint-config/eslint.config.mjs',
+      'packages/eslint-config/jest.config.mjs',
+      ...(name === 'admin'
+        ? [
+            'packages/eslint-config/next.mjs',
+            'packages/typescript-config/next.json',
+            'packages/typescript-config/node.json',
+          ]
+        : []),
+    ]);
+  });
+
+  test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존성을 고정한다', () => {
+    const manifest = readJson('package.json');
+    const lock = readJson('package-lock.json');
+    expect(manifest.workspaces).toBeUndefined();
+    expect(lock.packages['node_modules/ws'].version).toBe(
+      manifest.overrides.ws
+    );
+    const paths = Object.keys(lock.packages);
+    if (name === 'next') {
+      expect(paths).toContain('node_modules/next');
+      expect(
+        paths.some(path =>
+          /node_modules\/(?:vite|@vitejs|react-router|react-router-dom)(?:\/|$)/.test(
+            path
+          )
+        )
+      ).toBe(false);
+    } else {
+      expect(manifest.scripts.test).toBe(
+        'node --experimental-vm-modules scripts/jest.mjs'
+      );
+      expect(paths).toContain('node_modules/vite');
+      expect(paths).toContain('node_modules/react-router');
+      expect(
+        paths.some(path =>
+          /node_modules\/(?:next|@next|eslint-config-next|@tanstack\/(?:eslint-plugin-query|react-query|react-query-devtools|query-core)|msw)(?:\/|$)/.test(
+            path
+          )
+        )
+      ).toBe(false);
+    }
+    for (const pkg of ['ui', 'eslint-config', 'typescript-config']) {
+      const vendor = readJson(`vendor/${pkg}/package.json`);
+      for (const path of Object.values(vendor.exports))
+        expect(template.files).toHaveProperty([
+          `vendor/${pkg}/${path.slice(2)}`,
+        ]);
+    }
+    expect(lock.packages[''].dependencies).toEqual(manifest.dependencies);
+    expect(lock.packages[''].devDependencies).toEqual(manifest.devDependencies);
+    expect(lock.packages['node_modules/@frontend-kit/ui']).toEqual({
+      resolved: 'vendor/ui',
+      link: true,
+    });
+    expect(manifest.dependencies['@frontend-kit/ui']).toBe('file:vendor/ui');
+    const eslintManifest = readJson('vendor/eslint-config/package.json');
+    expect(eslintManifest.dependencies).toHaveProperty(
+      'eslint-plugin-boundaries'
+    );
+    expect(eslintManifest.dependencies).not.toHaveProperty('jest');
+    expect(eslintManifest.dependencies).not.toHaveProperty('eslint');
+    expect(eslintManifest.devDependencies).toBeUndefined();
+    expect(
+      Object.keys(lock.packages).some(path =>
+        /(?:next-auth|@toast-ui|dompurify|@msw\/serve|node_modules\/turbo$|^apps\/|^packages\/|^\.\.\/)/.test(
+          path
+        )
+      )
+    ).toBe(false);
+  });
+
+  test('템플릿 원본 경로의 심볼릭 링크를 따라가지 않는다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-source-test-'));
+    try {
+      mkdirSync(join(root, `apps/${app}`), { recursive: true });
+      writeFileSync(join(root, 'external.mjs'), 'placeholder');
+      symlinkSync(
+        join(root, 'external.mjs'),
+        join(root, `apps/${app}/eslint.config.mjs`)
+      );
+      expect(() => assembleTemplate(name, root)).toThrow(
+        '템플릿 원본에 symlink'
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('공통 에이전트 규칙의 키트 전용 구간과 깨진 링크를 제외한다', () => {
+    for (const [path, value] of Object.entries(template.files)) {
+      if (!path.endsWith('.md')) continue;
+      const content = Buffer.from(value, 'base64').toString('utf8');
+      if (name === 'admin')
+        expect(content).not.toMatch(
+          /Next\.js|nextjs-agent|next\/jest|TanStack Query/
+        );
+      for (const [, link] of content.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+        if (link.startsWith('https://') || link.endsWith('/')) continue;
+        expect(template.files).toHaveProperty([
+          posix.join(posix.dirname(path), link),
+        ]);
+      }
+      expect(content).not.toMatch(
+        /<!-- kit-only:|next-auth|@toast-ui|dompurify|apps\/(?:starter|playground|admin)|migration-history\.md|\(.*auth\.md\)/i
+      );
+    }
+  });
 });
 
-test('템플릿 원본 경로의 심볼릭 링크를 따라가지 않는다', () => {
-  const root = mkdtempSync(join(tmpdir(), 'frontend-kit-source-test-'));
+test('패키징한 CLI가 원본 저장소 없이 선택한 템플릿을 복원한다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'frontend-kit-packed-test-'));
   try {
-    mkdirSync(join(root, 'apps/starter'), { recursive: true });
-    writeFileSync(join(root, 'external.mjs'), 'placeholder');
-    symlinkSync(
-      join(root, 'external.mjs'),
-      join(root, 'apps/starter/eslint.config.mjs')
-    );
-    expect(() => assembleTemplate(root)).toThrow('템플릿 원본에 symlink');
+    mkdirSync(join(root, 'src'));
+    for (const file of ['src/bin.mjs', 'src/createProject.mjs'])
+      copyFileSync(file, join(root, file));
+    writeFileSync(join(root, 'template.json'), JSON.stringify(bundle));
+    for (const name of ['next', 'admin']) {
+      execFileSync(
+        process.execPath,
+        ['src/bin.mjs', 'create', name, '--template', name],
+        { cwd: root }
+      );
+      const read = file =>
+        JSON.parse(readFileSync(join(root, name, file), 'utf8'));
+      const manifest = read('package.json');
+      const lock = read('package-lock.json');
+      expect(manifest.name).toBe(name);
+      expect(lock.packages[''].name).toBe(name);
+      expect(manifest.dependencies).toHaveProperty(
+        name === 'next' ? 'next' : 'react-router'
+      );
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('공통 에이전트 규칙의 키트 전용 구간과 깨진 링크를 제외한다', () => {
-  for (const [path, value] of Object.entries(template.files)) {
-    if (!path.startsWith('.agents/') || !path.endsWith('.md')) continue;
-    const content = Buffer.from(value, 'base64').toString('utf8');
-    expect(content).not.toMatch(
-      /<!-- kit-only:|next-auth|@toast-ui|dompurify|apps\/(?:starter|playground)|migration-history\.md|\(.*auth\.md\)/i
-    );
+test('CRLF로 체크아웃한 소스와 규칙, 숨김 파일의 줄바꿈을 LF로 통일한다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'frontend-kit-crlf-'));
+  try {
+    for (const file of ['page.tsx', 'AGENTS.md', '.gitignore']) {
+      writeFileSync(join(root, file), '첫 줄\r\n둘째 줄\r\n');
+      expect(readTemplateFile(root, file).toString()).toBe('첫 줄\n둘째 줄\n');
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
+});
+
+describe('패키징 재시도와 정리', () => {
+  let root;
+  let file;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'frontend-kit-repack-'));
+    file = join(root, 'template.json');
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  test('이전 형식과 현재 형식이 남아 있어도 다시 조립하고 정리한다', () => {
+    writeFileSync(file, JSON.stringify(bundle.templates.next));
+    writeTemplate(bundle, file);
+    expect(JSON.parse(readFileSync(file, 'utf8')).format).toBe(2);
+    writeTemplate(bundle, file);
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(bundle));
+    cleanTemplate(file);
+    expect(existsSync(file)).toBe(false);
+    writeTemplate(bundle, file);
+    cleanTemplate(file);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test.each([
+    'original',
+    '{"format":1,"files":{}}',
+    '{"format":2,"templates":{"next":{},"admin":{}}}',
+  ])('다른 파일을 덮어쓰거나 정리하지 않는다 (%s)', contents => {
+    writeFileSync(file, contents);
+    expect(() => writeTemplate(bundle, file)).toThrow('보존');
+    expect(() => cleanTemplate(file)).toThrow('보존');
+    expect(readFileSync(file, 'utf8')).toBe(contents);
+  });
+
+  test.each(['symlink', 'hardlink', 'broken'])(
+    '링크와 원본을 보존한다 (%s)',
+    kind => {
+      const source = join(root, 'source');
+      const contents = JSON.stringify(bundle.templates.next);
+      if (kind !== 'broken') writeFileSync(source, contents);
+      if (kind === 'hardlink') linkSync(source, file);
+      else symlinkSync(source, file);
+      const original = lstatSync(file);
+      expect(() => writeTemplate(bundle, file)).toThrow('보존');
+      expect(() => cleanTemplate(file)).toThrow('보존');
+      expect(lstatSync(file).ino).toBe(original.ino);
+      if (kind === 'broken') expect(existsSync(source)).toBe(false);
+      else expect(readFileSync(source, 'utf8')).toBe(contents);
+    }
+  );
 });

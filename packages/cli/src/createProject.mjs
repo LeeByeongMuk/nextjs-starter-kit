@@ -10,7 +10,9 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
-const usage = '사용법: frontend-kit create <경로> --template next';
+/** 로컬 생성과 패키징에 사용하는 템플릿 목록. */
+export const templates = ['next', 'admin'];
+const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 const packageNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
 const reservedNames = new Set(['node_modules', 'favicon.ico']);
 
@@ -35,7 +37,7 @@ export function parseCreateArgs(args) {
   ) {
     throw new Error(usage);
   }
-  if (template !== 'next')
+  if (!templates.includes(template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
 
   const requested = resolve(input);
@@ -54,7 +56,7 @@ export function parseCreateArgs(args) {
   const parent = realpathSync(dirname(requested));
   if (!lstatSync(parent).isDirectory())
     throw new Error('상위 경로가 디렉터리가 아닙니다.');
-  return { name, target: join(parent, name) };
+  return { name, target: join(parent, name), template };
 }
 
 const decode = value => Buffer.from(value, 'base64');
@@ -147,7 +149,7 @@ export function createProject({ target, name }, snapshot) {
 export async function runCreate(args, getSnapshot) {
   try {
     const project = parseCreateArgs(args);
-    createProject(project, await getSnapshot());
+    createProject(project, await getSnapshot(project.template));
     process.stdout.write(`프로젝트를 생성했습니다: ${project.target}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

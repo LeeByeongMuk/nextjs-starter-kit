@@ -27,6 +27,7 @@ paths:
 <!-- kit-only:start -->
 
 - NextAuth 설정은 `src/app/auth/config.ts` (§6)
+- Admin의 `src/app/main.tsx`는 React 루트를 만들고 `src/app/routes.tsx`는 React Router의 라우트와 공통 레이아웃을 연결한다. 회원·게시글 화면은 `views` 공개 API에서 지연 로드한다. 위 6번과 §7의 라우팅 기준은 Admin의 진입점과 라우트에도 적용한다. 도메인에 의존하지 않는 표와 편집기는 `shared/ui/`에 둔다.
 
 <!-- kit-only:end -->
 
@@ -34,7 +35,7 @@ paths:
 
 ---
 
-> 참고: 각 웹 앱은 Next.js 16 App Router 기반이며, FSD 표준의 `pages` 레이어는 **`views`** 로 네이밍한다 (라우팅 계층인 `src/app`과 명확히 구분).
+> 참고: Next.js 16 App Router와의 호환을 위해 FSD 표준의 `pages` 레이어는 **`views`** 로 네이밍한다 (라우팅 계층인 `src/app`과 명확히 구분).
 
 ## 개요
 
@@ -194,7 +195,7 @@ NextAuth v5는 `auth.ts`의 위치를 강제하지 않는다. 본 프로젝트�
 
 ## 워크스페이스 경계
 
-`apps/starter`와 `apps/playground`는 각각 독립 FSD 루트를 갖는다. 앱 간 직접 import 및 패키지의 앱 참조를 금지한다. UI·ESLint·TypeScript 공통 패키지는 `packages/`에 위치하고 `@frontend-kit/*` 이름의 공개 API를 사용한다. `workspace/imports` 규칙이 소스와 설정 파일의 경계를 모두 강제한다.
+`apps/starter`, `apps/playground`, `apps/admin`은 각각 독립 FSD 루트를 갖는다. 앱 간 직접 import 및 패키지의 앱 참조를 금지한다. UI·ESLint·TypeScript 공통 패키지는 `packages/`에 위치하고 `@frontend-kit/*` 이름의 공개 API를 사용한다. `workspace/imports` 규칙이 소스와 설정 파일의 경계를 모두 강제한다.
 <!-- kit-only:end -->
 
 ---

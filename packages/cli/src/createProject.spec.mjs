@@ -76,22 +76,47 @@ test.each([
   expect(existsSync(join(directory, name))).toBe(false);
 });
 
+test.each(['next', 'admin'])(
+  '선택한 %s 템플릿으로 생성한다',
+  async template => {
+    const stdout = import.meta.jest
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    const load = import.meta.jest.fn(() => snapshot());
+    try {
+      await runCreate(args('service', template), load);
+      expect(load).toHaveBeenCalledWith(template);
+      expect(existsSync(join(directory, 'service/package.json'))).toBe(true);
+    } finally {
+      stdout.mockRestore();
+    }
+  }
+);
+
 test('지원하지 않는 템플릿과 명령 형식을 거부한다', () => {
   expect(() => parseCreateArgs(args('service', 'vite'))).toThrow(
+    '지원하지 않는 템플릿'
+  );
+  expect(() => parseCreateArgs(args('service', 'constructor'))).toThrow(
     '지원하지 않는 템플릿'
   );
   expect(() => parseCreateArgs(['create', 'service'])).toThrow('사용법');
 });
 
-test('파일, 디렉터리 및 심볼릭 링크 충돌에서 기존 내용을 보존한다', () => {
-  writeFileSync(join(directory, 'file'), 'original');
-  mkdirSync(join(directory, 'folder'));
-  symlinkSync(join(directory, 'missing'), join(directory, 'link'));
-  for (const name of ['file', 'folder', 'link'])
-    expect(() => parseCreateArgs(args(name))).toThrow('이미 사용 중인 경로');
-  expect(readFileSync(join(directory, 'file'), 'utf8')).toBe('original');
-  expect(lstatSync(join(directory, 'link')).isSymbolicLink()).toBe(true);
-});
+test.each(['next', 'admin'])(
+  '%s 생성 시 파일, 디렉터리 및 심볼릭 링크 충돌에서 기존 내용을 보존한다',
+  template => {
+    writeFileSync(join(directory, 'file'), 'original');
+    mkdirSync(join(directory, 'folder'));
+    symlinkSync(join(directory, 'missing'), join(directory, 'link'));
+    for (const name of ['file', 'folder', 'link'])
+      expect(() => parseCreateArgs(args(name, template))).toThrow(
+        '이미 사용 중인 경로'
+      );
+    expect(readFileSync(join(directory, 'file'), 'utf8')).toBe('original');
+    expect(lstatSync(join(directory, 'link')).isSymbolicLink()).toBe(true);
+  }
+);
 
 test('검증 후 다른 작업이 생성한 경로도 지우지 않는다', () => {
   const project = parseCreateArgs(args('app'));

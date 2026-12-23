@@ -1,7 +1,7 @@
 ---
 paths:
   - 'apps/*/src/**/*'
-  - 'apps/*/jest.config.ts'
+  - 'apps/*/jest.config.*'
   - 'apps/*/jest.setup.ts'
 ---
 
@@ -71,7 +71,7 @@ paths:
 
 ## 1. TypeScript
 
-- `tsconfig.json`: `strict: true`, `noEmit: true` (tsc는 타입체크 전용, 빌드는 Next.js가 수행)
+- `tsconfig.json`: `strict: true`, `noEmit: true` (tsc는 타입 검사 전용, 빌드는 앱의 번들러가 수행)
 - `moduleResolution: bundler`, `module: esnext`, `isolatedModules: true` — 신규 파일은 항상 ESM 문법 사용
 - import 순서: ESLint `simple-import-sort` 자동 정렬 (`npm run lint:fix`)에 위임. 수동 조정 금지
 

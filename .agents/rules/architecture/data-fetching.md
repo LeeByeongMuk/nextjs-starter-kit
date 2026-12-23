@@ -12,6 +12,16 @@ paths:
 > 대상: **TanStack Query v5** + `src/shared/lib/api.ts`의 `fetchApi` 래퍼
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
 
+<!-- kit-only:start -->
+
+## Admin의 로컬 예제
+
+Admin은 브라우저에서 실행한다. 목록 조건과 상세 대상은 React Router의 URL에 둔다. `src/shared/ui/data-list/`가 입력 데이터에서 조건을 적용하고 TanStack Table로 정렬과 페이지를 계산한다. 더 보기는 화면에 표시할 행을 누적한다.
+
+`entities/member`와 `entities/post`가 `shared/lib/collection.ts`로 같은 출처의 패키지별 `localStorage`에 접근한다. Zod로 읽기와 쓰기 형식을 검사하고 저장 직전에 최신 값을 읽는다. 손상된 값은 자동으로 덮어쓰지 않는다. 이후의 서버 액션·Query 규칙은 Next.js 앱에 적용한다.
+
+<!-- kit-only:end -->
+
 ## 1. 계층 분리
 
 | 경계                   | 사용 수단                                                                |

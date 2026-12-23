@@ -1,6 +1,6 @@
 # Frontend Kit
 
-Next.js 애플리케이션을 독립적으로 생성하는 프런트엔드 킷입니다. 인증·계정·게시판 예제는 Playground에서 실행할 수 있습니다. 두 앱은 공통 웹 UI와 개발 설정을 함께 사용합니다.
+Next.js로 새 서비스를 시작하거나 회원과 게시글을 관리하는 React 백오피스를 독립 프로젝트로 생성할 수 있습니다. Starter와 Admin은 인증이나 API 서버 없이 실행됩니다. 로그인과 계정 관리, Mock API가 필요한 예제는 Playground에서 확인하세요.
 
 ## 실행 환경과 설치
 
@@ -13,7 +13,29 @@ nvm use
 npm ci
 ```
 
-이 설치로 두 앱과 네 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+이 설치로 세 앱과 네 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+
+## 백오피스 실행
+
+```bash
+npm run dev:admin
+```
+
+터미널에 표시된 주소를 여세요. 기본 주소는 [localhost:5173](http://localhost:5173)입니다. 처음에는 **가상 회원 24명**이 보입니다. 왼쪽 메뉴 또는 모바일 상단 메뉴에서 게시글 관리로 이동할 수 있습니다.
+
+| 해볼 일 | 동작과 예제 | 재사용할 코드 (`apps/admin/src/` 기준) |
+| --- | --- | --- |
+| 회원 관리 | [조건을 적용한 명단](http://localhost:5173/members?q=kim&role=editor&status=active)에서 회원을 열어 역할·상태를 바꾸거나 가상 회원을 등록하세요. | `views/members`, `features/member-edit`, `entities/member` |
+| 게시글 관리 | [게시글 목록](http://localhost:5173/posts)에서 제목·본문·작성자를 검색하고 분류와 상태를 고르세요. 제목을 누르면 내용을 읽고 수정하거나 삭제할 수 있습니다. | `views/posts`, `views/post-editor`, `features/post-edit`, `features/post-delete`, `entities/post` |
+| 편집기 | [글쓰기](http://localhost:5173/posts/new)에서 본문을 선택하고 굵게, 인용, 목록 등 서식을 적용한 뒤 마크다운 미리보기를 여세요. | `shared/ui/markdown-editor` |
+| 필터와 정렬 | 검색어를 입력하고 Enter를 누르세요. 필터는 즉시 적용됩니다. 열 제목을 눌러 오름차순·내림차순·기본 순서를 전환합니다. | `shared/ui/data-list`의 `DataList`와 `model/useListRows.ts` |
+| 페이지 이동과 지연 표시 | 한 페이지에 8행을 보여 줍니다. [더 보기](http://localhost:5173/posts?mode=more)에서는 스크롤로 끝에 도달하면 다음 8행을 붙입니다. 자동 감지를 지원하지 않는 브라우저에서는 버튼을 누르세요. | `shared/ui/data-list/ui/PageControls.tsx` |
+
+다른 목록을 만들 때는 `DataList`에 데이터, 검색할 문자열을 반환하는 함수, 필터 선택지와 표의 열을 전달하세요. 검색어·필터·정렬·페이지·선택한 항목은 URL에 남습니다. 회원과 게시글의 변경 내용은 브라우저의 같은 출처와 패키지 이름을 기준으로 `localStorage`에 저장됩니다. **예제 초기화**는 이 앱에서 변경한 두 목록을 지웁니다. 실제 개인정보나 비밀값은 입력하지 마세요.
+
+새 서비스에서 API를 연동하려면 두 도메인의 읽기·저장 함수가 사용하는 `shared/lib/collection.ts` 경계를 확인하세요. 예제는 로컬 데이터를 가져와 필요한 행만 표시합니다. 서버에서 페이지별로 가져오려면 API에서 검색·정렬·페이지 처리를 맡고, 인증과 권한도 서버에서 검증하세요. 편집 화면과 마크다운 모듈은 필요한 시점에 내려받습니다.
+
+`npm run build` 후 `npm run start:admin`으로 미리 볼 수 있습니다. 정적 호스팅에는 `apps/admin/build/`를 배포하세요. `/posts/new`처럼 하위 경로를 직접 열어도 동작하도록 실제 파일 이외의 앱 경로를 `index.html`로 연결하세요.
 
 ## Starter 실행
 
@@ -25,7 +47,18 @@ npm run dev
 
 ## 새 서비스 생성
 
-원본의 `npm ci`가 끝난 뒤 새 디렉터리 경로를 지정합니다.
+루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다.
+
+### 회원·게시글 백오피스
+
+```bash
+npm run create -- ../my-admin --template admin
+cd ../my-admin
+npm ci
+npm run dev
+```
+
+### Next.js 서비스
 
 ```bash
 npm run create -- ../my-service --template next
@@ -40,6 +73,7 @@ CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-k
 
 ```bash
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next
+npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-admin --template admin
 ```
 
 ## Playground 데모
@@ -98,10 +132,11 @@ docker compose --env-file apps/playground/.env up --build
 | --- | --- |
 | `apps/starter` | Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4, TanStack Query, React Hook Form 7 · Zod 4, Jest 30 · RTL · MSW |
 | `apps/playground` | 위 공통 스택과 NextAuth 5 beta · Toast UI Editor · Express Mock API |
+| `apps/admin` | React 19 · Vite 8 · React Router 8 · Tailwind CSS 4 · Lucide · TanStack Table 9 · React Hook Form 7 · Zod 4 · React Markdown · remark-gfm · Jest 30 · RTL |
 | `packages/ui` | `@frontend-kit/ui` Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
 | `packages/eslint-config` | 기본·웹 React·Next.js·FSD 및 워크스페이스 경계 설정 |
 | `packages/typescript-config` | 기본·웹 React·Next.js·Node TypeScript 설정 |
-| `packages/cli` | 원본 Starter와 필요한 설정 소스로 독립 앱 생성 |
+| `packages/cli` | Starter 또는 Admin과 필요한 공통 패키지로 독립 앱 생성 |
 
 각 앱의 `src/`에서 FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. 패키지 공개 API는 `package.json`의 `exports`를 기준으로 합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요.
 
@@ -153,7 +188,7 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 ## CI 계약
 
-GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 단일 `check` 작업으로 `npm ci`를 한 번 실행한 뒤 전체 의존성 보안 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·두 앱의 production build를 검증합니다. 패키징한 CLI로 저장소 밖에 만든 독립 앱도 설치·감사·타입·ESLint·Prettier·테스트·build로 확인합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
+GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 같은 검사를 실행합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
 
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 
@@ -170,7 +205,7 @@ npm test -- --coverage --runInBand
 npm run build
 ```
 
-Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter) 또는 `npm run start:playground`(Playground)로 실행합니다.
+Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 
 릴리스 전에는 Playground의 실제 브라우저에서 가입·로그인·보호 경로 복귀·계정 변경·로그아웃, 게시글 CRUD·검색·필터·페이지 이동을 확인합니다. 모바일·데스크톱, 라이트·다크, 키보드 포커스와 가로 넘침도 확인합니다. Jest의 Auth.js 모킹과 데모 API 통과가 실제 백엔드 및 배포 환경의 인증 검증을 대신하지 않습니다.
 

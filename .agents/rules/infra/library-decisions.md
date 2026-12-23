@@ -24,6 +24,8 @@ paths:
 
 <!-- kit-only:start -->
 
+새 UI와 기반 도구는 널리 쓰이는 패키지를 선택한다. npm 사용 규모와 관리 상태, React·Node 호환 범위, 기존 공통 패키지와의 역할 중복을 확인한다. 다운로드 수는 사용자 수가 아니다.
+
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 
@@ -92,7 +94,7 @@ paths:
 
 ## Jest → Vitest
 
-- **현황**: Jest 30 + `next/jest` SWC, `ts-node` 설정 로더, `jest-fixed-jsdom`, MSW 3 연동. `jest.config.ts`에 ESM 패키지 transformIgnore 예외(`rettime`, `until-async`, `msw`, `@msw`, `@mswjs`, `@open-draft`, `cookie`). 페이지 통합과 공통 UI 및 API 경계 테스트를 실행한다. 커버리지 60% 기준
+- **현황**: Next.js는 Jest 30 + `next/jest` SWC, `ts-node` 설정 로더, `jest-fixed-jsdom`, MSW 3 연동. `jest.config.ts`에 ESM 패키지 transformIgnore 예외(`rettime`, `until-async`, `msw`, `@msw`, `@mswjs`, `@open-draft`, `cookie`). 페이지 통합과 공통 UI 및 API 경계 테스트를 실행한다. 커버리지 60% 기준
 - **교체 찬**: Vitest가 ESM 네이티브 + SWC/esbuild 기반으로 빠름. `transformIgnorePatterns` 같은 수동 튜닝 불필요. Vite 생태계와 호환
 - **교체 반**:
   - Jest 30은 최신 메이저, 기능 결함 없음
@@ -229,10 +231,16 @@ paths:
 
 <!-- kit-only:start -->
 
+## Admin의 웹 스택
+
+- 독립적인 정적 관리자 앱에서 회원과 게시글을 관리한다. 인증·API 서버 없이 실행한다.
+- Vite와 React Router Data Mode로 라우트 단위 로딩과 URL 상태를 관리한다. Tailwind CSS와 공통 UI에 Lucide 아이콘을 붙인다. TanStack Table은 정렬과 페이지 계산을 맡고 표 마크업은 앱이 관리한다. 마크다운은 React Markdown과 remark-gfm으로 미리 본다. 원시 HTML 실행과 외부 이미지 로딩을 허용하지 않는다. Playground의 Toast UI 사용 범위는 그대로 둔다.
+- 기존 폼·검증·테스트 기반을 유지하고 Jest에 ts-jest ESM 변환만 추가한다. npm 배포 규모와 호환 범위는 [관리자 앱 검증 기록](../../../docs/workflows/admin-starter/brief.md)에 있다. 서버 페이지 조회나 실제 인증을 연결할 때 데이터 경계와 캐시를 다시 결정한다.
+
 ## npm workspaces + `packages/eslint-config`
 
-- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. Starter와 Playground가 웹 UI·ESLint·TypeScript 설정을 함께 소비한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
-- **결정**: **도입**. 두 앱에서 실제 공통 UI와 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 개발 도구를 설치하지 않는다.
+- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. Starter, Playground, Admin이 웹 UI·ESLint·TypeScript 설정을 함께 소비한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
+- **결정**: **도입**. 세 앱에서 실제 공통 UI와 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 개발 도구를 설치하지 않는다.
 - **재검토 조건**: 실제 사용처가 생길 때만 새로운 공유 패키지를 검토한다.
 
 <!-- kit-only:end -->
