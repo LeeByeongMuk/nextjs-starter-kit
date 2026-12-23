@@ -87,19 +87,36 @@ jobs:
         if: steps.changes.outputs.full == 'true'
       - run: npm run build
         if: steps.changes.outputs.full == 'true'
+      - name: Check admin in Chromium
+        if: steps.changes.outputs.full == 'true'
+        run: |
+          npm run build:admin:api
+          npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
+          npm run test:admin:browser -- --project=chromium
       - name: Check packed CLI and both standalone apps
         id: standalone
         if: steps.changes.outputs.full == 'true'
         run: |
           pack_dir=$(mktemp -d "$RUNNER_TEMP/frontend-kit.XXXXXX")
-          npm pack -w @frontend-kit/cli --pack-destination "$pack_dir" --json > "$pack_dir/pack.json"
-          tarball=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))[0].filename)' "$pack_dir/pack.json")
-          cd "$pack_dir"
+          mkdir "$pack_dir/local"
+          npm pack -w @frontend-kit/cli --offline --cache "$pack_dir/pack-cache" --pack-destination "$pack_dir" --json > "$pack_dir/pack.json"
+          tarball=$(node -e '
+            const [archive] = require(process.argv[1]);
+            require("node:assert/strict").deepEqual(
+              archive.files.map(file => file.path).sort(),
+              ["package.json", "src/bin.mjs", "src/createProject.mjs", "template.json"]
+            );
+            process.stdout.write(archive.filename);
+          ' "$pack_dir/pack.json")
           for template in next admin; do
             echo "::group::Standalone $template"
-            npm exec --yes --offline --cache "$pack_dir/cache" --package "$pack_dir/$tarball" -- frontend-kit create "standalone-$template" --template "$template"
+            app="standalone-$template"
+            npm run create -- "$pack_dir/local/$app" --template "$template"
             (
-              cd "standalone-$template"
+              cd "$pack_dir"
+              npm exec --yes --offline --cache "$pack_dir/cache-$template" --package "$pack_dir/$tarball" -- frontend-kit create "$app" --template "$template"
+              diff -qr "local/$app" "$app"
+              cd "$app"
               npm ci
               npm audit
               npm run tsc
@@ -107,6 +124,9 @@ jobs:
               npm run prettier
               npm test -- --coverage --runInBand
               npm run build
+              if [ "$template" = admin ]; then
+                npm run build:api
+              fi
             )
             echo "::endgroup::"
           done
