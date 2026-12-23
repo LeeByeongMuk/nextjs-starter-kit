@@ -233,9 +233,10 @@ paths:
 
 ## Admin의 웹 스택
 
-- 독립적인 정적 관리자 앱에서 회원과 게시글을 관리한다. 인증·API 서버 없이 실행한다.
+- 관리자 앱에서 회원과 게시글을 관리한다. 기본 모드는 인증이나 API 서버 없이 정적 파일만으로 실행한다.
 - Vite와 React Router Data Mode로 라우트 단위 로딩과 URL 상태를 관리한다. Tailwind CSS와 공통 UI에 Lucide 아이콘을 붙인다. TanStack Table은 정렬과 페이지 계산을 맡고 표 마크업은 앱이 관리한다. 마크다운은 React Markdown과 remark-gfm으로 미리 본다. 원시 HTML 실행과 외부 이미지 로딩을 허용하지 않는다. Playground의 Toast UI 사용 범위는 그대로 둔다.
-- 기존 폼·검증·테스트 기반을 유지하고 Jest에 ts-jest ESM 변환만 추가한다. npm 배포 규모와 호환 범위는 [관리자 앱 검증 기록](../../../docs/workflows/admin-starter/brief.md)에 있다. 서버 페이지 조회나 실제 인증을 연결할 때 데이터 경계와 캐시를 다시 결정한다.
+- 기존 폼·검증·테스트 기반을 유지하고 Jest에 ts-jest ESM 변환을 사용한다. npm 배포 규모와 호환 범위는 [관리자 앱 검증 기록](../../../docs/workflows/admin-starter/brief.md)에 있다. 선택형 API는 [Vite의 개발·미리보기 미들웨어](https://vite.dev/guide/api-plugin.html#configurepreviewserver)와 Node HTTP를 사용한다. 목록은 URL에 따라 한 페이지씩 조회하며 별도 캐시를 유지하지 않는다.
+- 실제 브라우저에서 모드별 탐색, 로그인, 지연 응답과 여러 탭 동작을 확인하기 위해 [Playwright](https://playwright.dev/docs/browsers)를 Admin 개발 의존성으로 사용한다. 브라우저 설치는 별도 단계다.
 
 ## npm workspaces + `packages/eslint-config`
 
@@ -268,7 +269,7 @@ paths:
 
 - **State manager (Zustand/Jotai 등)**: TanStack Query가 서버 상태를 커버하고, 현재 클라이언트 상태는 폼(RHF)과 로컬 `useState`로 충분. 도입 필요성 없음 — 복잡한 클라이언트 상태 요구가 생기면 재검토
 - **Storybook**: 디자인 시스템 규모가 작음. 도입 시 유지 비용 대비 이득 불분명
-- **Playwright / Cypress (E2E)**: 페이지 단위 통합 테스트가 MSW 기반 RTL로 커버되고 있음. 브라우저 E2E는 배포 전 수동 스모크로 대체
+- **Next.js 앱의 브라우저 테스트**는 MSW와 RTL로 페이지 통합을 검증하고 배포 전 브라우저에서 주요 흐름을 직접 확인한다. Next.js 앱에는 Playwright와 Cypress를 설치하지 않는다.
 
 ---
 

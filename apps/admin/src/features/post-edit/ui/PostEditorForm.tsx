@@ -1,5 +1,12 @@
-import { type Post, type PostFormInput, savePost } from '@entities/post';
+import {
+  type Post,
+  postApi,
+  type PostFormInput,
+  savePost,
+} from '@entities/post';
 import { ConfirmDialog, toast } from '@frontend-kit/ui';
+import { AdminApiError, isApiMode } from '@shared/api/admin';
+import { useRequest } from '@shared/api/useRequest';
 import { useEffect, useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { useBlocker, useNavigate } from 'react-router';
@@ -33,22 +40,35 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
     void navigate(listUrl, { replace: true, state: { focusPostId: id } });
   }
 
+  const run = useRequest();
+
   function handleSave(input: PostFormInput) {
     if (saved.current) return;
     toast.dismiss();
-    let id;
-    try {
-      id = savePost(input, post);
-    } catch {
-      methods.setError('root.save', {
-        message:
-          '게시글을 저장하지 못했습니다. 작성한 내용을 복사한 뒤 브라우저 저장 공간과 최신 글을 확인해 주세요.',
-      });
-      return;
-    }
-    saved.current = true;
-    toast.success(post ? '게시글을 수정했습니다.' : '게시글을 작성했습니다.');
-    returnToList(id);
+    return run(
+      async () =>
+        isApiMode()
+          ? (await postApi.save(input, post)).id
+          : savePost(input, post),
+      id => {
+        saved.current = true;
+        toast.success(
+          post ? '게시글을 수정했습니다.' : '게시글을 작성했습니다.'
+        );
+        returnToList(id);
+      },
+      error => {
+        const stale =
+          error instanceof AdminApiError && [404, 409].includes(error.status);
+        methods.setError('root.save', {
+          message: stale
+            ? '게시글이 변경되었거나 삭제되었습니다. 작성한 내용을 복사한 뒤 최신 글을 확인해 주세요.'
+            : isApiMode()
+              ? '게시글을 저장하지 못했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.'
+              : '게시글을 저장하지 못했습니다. 작성한 내용을 복사한 뒤 브라우저 저장 공간과 최신 글을 확인해 주세요.',
+        });
+      }
+    );
   }
 
   return (

@@ -1,14 +1,18 @@
 import {
   type Member,
+  memberApi,
   readMembers,
   roleLabels,
   statusLabels,
 } from '@entities/member';
 import { MemberDialog } from '@features/member-edit';
 import { Button } from '@frontend-kit/ui';
+import { isApiMode } from '@shared/api/admin';
+import { useCollection } from '@shared/lib/useCollection';
 import { DataList } from '@shared/ui/data-list';
+import { RecordLoader } from '@shared/ui/record-loader';
 import { UserPlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 const options = (labels: Record<string, string>) =>
@@ -36,12 +40,17 @@ const statusColors = {
 
 /** 목록 조건을 그대로 두고 URL에서 선택한 회원을 편집한다. */
 export function MembersView() {
-  const [members, setMembers] = useState(readMembers);
+  const {
+    items: members,
+    refreshKey,
+    update,
+  } = useCollection(readMembers, memberApi.subscribe);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const selected = params.get('member');
   const previous = useRef<string | null>(null);
+  const savedId = useRef<string | null>(null);
   const registerButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -75,6 +84,21 @@ export function MembersView() {
         title="회원 관리"
         noun="회원"
         items={members}
+        loadPage={isApiMode() ? memberApi.list : undefined}
+        refreshKey={refreshKey}
+        onRowsReady={() => {
+          if (!savedId.current) return;
+          const id = savedId.current;
+          savedId.current = null;
+          if (
+            document.activeElement?.matches('body, main, h1') ||
+            document.activeElement === registerButton.current
+          ) {
+            document
+              .getElementById('member-' + id)
+              ?.focus({ preventScroll: true });
+          }
+        }}
         action={
           <Button
             ref={registerButton}
@@ -161,13 +185,26 @@ export function MembersView() {
           },
         ]}
       />
-      <MemberDialog
-        open={selected !== null}
-        creating={selected === 'new'}
-        member={members.find(member => member.id === selected)}
-        onSaved={setMembers}
+      <RecordLoader
+        id={selected === 'new' ? null : selected}
+        local={members.find(member => member.id === selected)}
+        load={memberApi.read}
         onClose={close}
-      />
+      >
+        {member => (
+          <MemberDialog
+            key={selected}
+            open={selected !== null}
+            creating={selected === 'new'}
+            member={member}
+            onSaved={next => {
+              if (!next) savedId.current = selected;
+              update(next);
+            }}
+            onClose={close}
+          />
+        )}
+      </RecordLoader>
     </>
   );
 }

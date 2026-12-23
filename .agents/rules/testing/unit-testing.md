@@ -18,7 +18,9 @@ paths:
 
 ## Admin 테스트
 
-`jest.config.mjs`에서 Jest 30과 ts-jest로 ESM을 실행한다. `jest.setup.ts`는 대화상자 동작을 보완하고 테스트마다 토스트와 브라우저 저장소를 비운다. 예제 데이터는 브라우저에 있으므로 MSW 서버를 띄우지 않는다. `createMemoryRouter`로 직접 진입, 조회 조건, 뒤로 가기, 저장 실패와 초점 복귀를 검증한다. 생성 앱과 모노레포 모두 공통 UI 소스를 커버리지에 포함한다.
+`jest.config.mjs`에서 Jest 30과 ts-jest로 ESM을 실행한다. `jest.setup.ts`는 대화상자 동작을 보완하고 테스트마다 토스트와 브라우저 저장소를 비운다. 기본 모드는 브라우저 저장소를 사용한다. 서버 모드의 HTTP 동작은 `src/app/api/index.spec.tsx`에서 임시 루프백 서버를 띄워 검사한다. `createMemoryRouter`로 직접 진입, 조회 조건, 뒤로 가기, 저장 실패와 초점 복귀를 검증한다. 생성 앱과 모노레포 모두 공통 UI 소스를 커버리지에 포함한다.
+
+`apps/admin/e2e/admin.e2e.ts`는 기본 및 API 빌드를 Playwright로 확인한다. 서버마다 임시 비밀번호와 포트를 사용하고 검사가 끝나면 종료한다. [브라우저 설치와 실행 절차](../../../README.md#검증)를 따른다.
 
 아래 `next/jest`와 MSW 설정은 Next.js 앱에 적용한다. 공통 테스트 파일명과 네 지표 60% 기준은 모든 앱에 적용한다.
 

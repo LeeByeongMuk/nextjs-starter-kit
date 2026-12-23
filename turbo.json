@@ -65,6 +65,7 @@
         "$TURBO_ROOT$/apps/admin/package.json",
         "$TURBO_ROOT$/apps/admin/AGENTS.md",
         "$TURBO_ROOT$/apps/admin/src/**",
+        "$TURBO_ROOT$/apps/admin/e2e/**",
         "$TURBO_ROOT$/apps/admin/public/**",
         "$TURBO_ROOT$/apps/admin/index.html",
         "$TURBO_ROOT$/apps/admin/*.mjs",

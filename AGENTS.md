@@ -94,7 +94,7 @@ Next.js 코드를 작성하기 전에 해당 앱에서 해석되는 `next` 패�
 처음 클론했다면 `nvm install && nvm use` 후 루트에서 `npm ci` 또는 `npm run setup`으로 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않다.
 
 - `npm run dev`로 Starter를 실행한다.
-- `npm run dev:admin`으로 Admin을 실행한다. 가상 데이터는 패키지 이름별로 브라우저에 저장한다. 실제 계정·비밀값을 사용하지 않는다.
+- `npm run dev:admin`으로 Admin을 실행하면 가상 데이터는 패키지 이름별로 브라우저에 저장된다. 선택형 `npm run dev:admin:api`는 서버 프로세스에만 `ADMIN_PASSWORD`를 전달한다. 실제 계정·비밀값을 사용하지 않는다. API·화면 변경 시 기본 빌드와 `npm run build:admin:api` 후 `npm run test:admin:browser`로 두 모드를 확인한다. 브라우저 준비는 [검증 절차](README.md#검증)를 따른다.
 - `npm run demo`로 환경 파일 없이 Playground와 임시 API를 함께 실행한다. 포트를 지정하려면 `npm run demo -- --port 3100`을 쓴다. 종료하면 게시글 변경 사항이 사라진다.
 - Playground와 mock을 따로 실행하려면 `npm run dev:playground`와 `npm run mock`을 쓴다. `npm run setup`은 Playground 개발 환경 파일이 없을 때만 `apps/playground/.env`를 만든다. 개별 실행 전에 `AUTH_SECRET`을 설정한다.
 - `npm run create -- <경로> --template next`로 Starter를, `--template admin`으로 Admin을 생성한다. 앱 파일을 추가·이동하면 `packages/cli/scripts/assembleTemplate.mjs`의 대상별 허용 목록도 확인한다. 자세한 절차는 `README.md`를 따른다.

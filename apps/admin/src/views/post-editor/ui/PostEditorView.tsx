@@ -1,6 +1,8 @@
-import { readPosts } from '@entities/post';
+import { type Post, postApi, readPosts } from '@entities/post';
 import { PostEditorForm } from '@features/post-edit';
-import { useState } from 'react';
+import { isApiMode } from '@shared/api/admin';
+import { RecordLoader } from '@shared/ui/record-loader';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 
 /** 작성·수정 라우트에서 목록의 검색 조건을 보존한다. */
@@ -13,9 +15,46 @@ function Editor({ postId }: { postId?: string }) {
   const { search } = useLocation();
   const listUrl = '/posts' + search;
   const [post] = useState(() =>
-    postId ? readPosts().find(item => item.id === postId) : undefined
+    postId && !isApiMode()
+      ? readPosts().find(item => item.id === postId)
+      : undefined
   );
-  if (postId && !post) {
+  return (
+    <RecordLoader
+      id={postId}
+      load={postApi.read}
+      local={post}
+      listUrl={listUrl}
+    >
+      {item => (
+        <EditorContent
+          post={item}
+          editing={postId !== undefined}
+          listUrl={listUrl}
+        />
+      )}
+    </RecordLoader>
+  );
+}
+
+function EditorContent({
+  post,
+  editing,
+  listUrl,
+}: {
+  post?: Post;
+  editing: boolean;
+  listUrl: string;
+}) {
+  useEffect(() => {
+    if (!isApiMode() || !editing) return;
+    const heading = document.querySelector('h1');
+    if (heading) {
+      document.title = heading.textContent + ' · 운영 콘솔';
+      heading.focus({ preventScroll: true });
+    }
+  }, [editing]);
+  if (editing && !post) {
     return (
       <div>
         <h1 tabIndex={-1} className="text-2xl font-bold">

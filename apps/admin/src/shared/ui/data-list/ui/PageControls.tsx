@@ -5,6 +5,7 @@ interface PageProps {
   page: number;
   pages: number;
   more: boolean;
+  disabled?: boolean;
   setPage: (page: number) => void;
 }
 
@@ -15,6 +16,7 @@ export default function PageControls({
   page,
   pages,
   more,
+  disabled,
   setPage,
 }: PageProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -22,25 +24,32 @@ export default function PageControls({
   const mobileStart = Math.max(1, Math.min(page - 1, pages - 2));
 
   useEffect(() => {
-    if (!button.current || !window.IntersectionObserver) return;
+    if (disabled || !button.current || !window.IntersectionObserver) return;
+    let active = true;
     const observer = new IntersectionObserver(entries => {
       if (
+        active &&
         !document.querySelector('dialog[open]') &&
         entries.some(entry => entry.isIntersecting)
       ) {
+        active = false;
         observer.disconnect();
         setPage(page + 1);
       }
     });
     observer.observe(button.current);
-    return () => observer.disconnect();
-  }, [more, page, setPage]);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [more, page, setPage, disabled]);
 
   if (more) {
     return page < pages ? (
       <button
         type="button"
         ref={button}
+        disabled={disabled}
         onClick={() => setPage(page + 1)}
         className="inline-flex min-h-11 items-center gap-2 rounded px-4 font-semibold text-accent hover:bg-accent-soft"
       >

@@ -1,9 +1,12 @@
+export { postApi } from './api/posts';
+export { samplePosts } from './config/posts';
 export {
   categoryLabels,
   type Post,
   POST_FORM_DEFAULT_VALUES,
   type PostFormInput,
   PostFormSchema,
+  PostSchema,
   statusLabels,
 } from './model/form';
 export { deletePost, readPosts, savePost } from './model/posts';

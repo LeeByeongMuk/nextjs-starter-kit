@@ -1,0 +1,282 @@
+import { BroadcastChannel as TabChannel } from 'node:worker_threads';
+
+import { jest } from '@jest/globals';
+import { requestAdmin } from '@shared/api/admin';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+
+import { routes } from './routes';
+
+const originalChannel = globalThis.BroadcastChannel;
+const fetchApi = jest.fn<typeof fetch>();
+const anonymous = { authenticated: false, expiresAt: null };
+
+beforeAll(async () => {
+  await import('@views/post-editor');
+  Object.assign(globalThis, {
+    __ADMIN_API__: true,
+    BroadcastChannel: TabChannel,
+  });
+});
+
+beforeEach(() => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(fetchApi);
+});
+
+afterEach(() => {
+  Object.assign(globalThis, { BroadcastChannel: TabChannel });
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+  fetchApi.mockReset();
+});
+
+afterAll(() => {
+  Object.assign(globalThis, {
+    __ADMIN_API__: false,
+    BroadcastChannel: originalChannel,
+  });
+});
+
+function visit() {
+  const router = createMemoryRouter(routes, {
+    initialEntries: ['/posts/new?sort=-updatedAt'],
+  });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+function authenticated(duration = 60000) {
+  return Response.json({
+    authenticated: true,
+    expiresAt: Date.now() + duration,
+  });
+}
+
+test('세션 조회를 재시도하고 로그인한 뒤에만 원래 작성 화면을 열고 로그아웃을 확인한다', async () => {
+  const broadcast = jest.spyOn(TabChannel.prototype, 'postMessage');
+  const expiresAt = Date.now() + 60000;
+  fetchApi
+    .mockResolvedValueOnce(Response.json({ authenticated: true }))
+    .mockResolvedValueOnce(Response.json(anonymous))
+    .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
+    .mockResolvedValueOnce(Response.json(anonymous));
+  const router = visit();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '로그인 상태를 확인하지 못했습니다'
+  );
+  expect(screen.queryByRole('navigation')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+  const password = await screen.findByLabelText('비밀번호');
+  expect(password).toHaveAttribute('type', 'password');
+  expect(screen.queryByRole('heading', { name: '게시글 작성' })).toBeNull();
+  fireEvent.change(password, { target: { value: 'example' } });
+  fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+  await screen.findByRole('heading', { name: '게시글 작성' });
+  expect(router.state.location).toMatchObject({
+    pathname: '/posts/new',
+    search: '?sort=-updatedAt',
+  });
+  expect(fetchApi).toHaveBeenCalledWith(
+    '/api/session',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ password: 'example' }),
+    })
+  );
+  expect(screen.queryByText('예제 초기화')).toBeNull();
+  const logout = screen.getByRole('button', { name: '로그아웃' });
+  fireEvent.click(logout);
+  const dialog = screen.getByRole('alertdialog');
+  expect(dialog).toHaveTextContent('저장하지 않은 내용은 사라집니다');
+  fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+  expect(fetchApi).toHaveBeenCalledTimes(3);
+  fireEvent.click(logout);
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: '로그아웃',
+    })
+  );
+  await screen.findByText('로그아웃했습니다.');
+  expect(fetchApi).toHaveBeenLastCalledWith(
+    '/api/session',
+    expect.objectContaining({ method: 'DELETE' })
+  );
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(localStorage.length).toBe(0);
+  expect(broadcast).toHaveBeenCalledWith({ type: 'logout', expiresAt });
+});
+
+test('빈 값은 전송하지 않고 인증 실패와 요청 제한을 구분한다', async () => {
+  fetchApi
+    .mockResolvedValueOnce(Response.json(anonymous))
+    .mockResolvedValueOnce(Response.json({}, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 429 }));
+  visit();
+  const submit = await screen.findByRole('button', { name: '로그인' });
+  fireEvent.click(submit);
+  await screen.findByText('비밀번호를 입력해 주세요.');
+  expect(fetchApi).toHaveBeenCalledTimes(1);
+  const input = screen.getByLabelText('비밀번호');
+  fireEvent.change(input, { target: { value: 'example' } });
+  fireEvent.click(submit);
+  await screen.findByText('비밀번호가 일치하지 않습니다.');
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue('');
+  fireEvent.change(input, { target: { value: 'example' } });
+  fireEvent.click(submit);
+  await screen.findByText(/로그인 시도 횟수를 초과했습니다/);
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test('세션이 남아 있어도 목록 요청이 거절되면 관리 화면을 닫는다', async () => {
+  fetchApi
+    .mockResolvedValueOnce(authenticated())
+    .mockResolvedValueOnce(Response.json({}, { status: 401 }));
+  visit();
+  await screen.findByRole('navigation');
+  await act(async () => {
+    await expect(requestAdmin('/members')).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '로그인 시간이 만료되었습니다'
+  );
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test('요청이 없어도 절대 만료 시각이 지나면 로그인 화면으로 돌아온다', async () => {
+  jest.useFakeTimers();
+  fetchApi.mockResolvedValueOnce(authenticated(5000));
+  visit();
+  await screen.findByRole('navigation');
+  act(() => jest.advanceTimersByTime(5000));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '로그인 시간이 만료되었습니다'
+  );
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test('다른 탭에서 로그아웃하면 현재 탭도 관리 화면을 닫는다', async () => {
+  const expiresAt = Date.now() + 60000;
+  fetchApi.mockResolvedValueOnce(
+    Response.json({ authenticated: true, expiresAt })
+  );
+  visit();
+  await screen.findByRole('navigation');
+  const tab = new TabChannel('frontend-kit.admin.session');
+  tab.postMessage({ type: 'logout', expiresAt });
+  tab.close();
+  await screen.findByText('로그아웃했습니다.');
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test('뒤로 가기 캐시에 관리 화면을 남기지 않고 복원 때 세션을 다시 확인한다', async () => {
+  fetchApi
+    .mockResolvedValueOnce(authenticated())
+    .mockResolvedValueOnce(Response.json(anonymous));
+  visit();
+  await screen.findByRole('navigation');
+  fireEvent(window, new PageTransitionEvent('pagehide', { persisted: true }));
+  expect(screen.queryByRole('navigation')).toBeNull();
+  fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
+  await screen.findByLabelText('비밀번호');
+  expect(fetchApi).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test.each(['401', '절대 만료'])(
+  '로그아웃 도중 %s 후 다시 로그인하면 늦은 응답이 새 편집을 닫지 않는다',
+  async reason => {
+    jest.useFakeTimers();
+    const broadcast = jest.spyOn(TabChannel.prototype, 'postMessage');
+    const delayed = Promise.withResolvers<Response>();
+    fetchApi
+      .mockResolvedValueOnce(authenticated(5000))
+      .mockReturnValueOnce(delayed.promise);
+    visit();
+    fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: '로그아웃',
+      })
+    );
+    const signal = fetchApi.mock.calls[1][1]?.signal;
+    if (reason === '401') {
+      fetchApi.mockResolvedValueOnce(Response.json({}, { status: 401 }));
+      await act(async () => {
+        await expect(requestAdmin('/posts')).rejects.toMatchObject({
+          status: 401,
+        });
+      });
+    } else {
+      act(() => jest.advanceTimersByTime(5000));
+    }
+    expect(signal?.aborted).toBe(true);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    fetchApi.mockResolvedValueOnce(authenticated());
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: 'example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    fireEvent.change(await screen.findByLabelText('제목'), {
+      target: { value: '새 초안' },
+    });
+    await act(async () => {
+      delayed.resolve(Response.json(anonymous));
+      await delayed.promise;
+    });
+    expect(screen.getByLabelText('제목')).toHaveValue('새 초안');
+    expect(broadcast).not.toHaveBeenCalled();
+  }
+);
+
+test.each([true, false])(
+  '조회 응답 전 수신한 탭 로그아웃을 같은 세션에만 적용한다 (일치 %s)',
+  async same => {
+    let notify: (event: MessageEvent) => void = () => {
+      throw new Error('채널 없음');
+    };
+    class Channel {
+      set onmessage(listener: (event: MessageEvent) => void) {
+        notify = listener;
+      }
+      close = jest.fn();
+    }
+    Object.assign(globalThis, { BroadcastChannel: Channel });
+    const delayed = Promise.withResolvers<Response>();
+    const expiresAt = Date.now() + 60000;
+    fetchApi.mockReturnValueOnce(delayed.promise);
+    visit();
+    await screen.findByText('로그인 상태를 확인하고 있습니다.');
+    const message = new MessageEvent('message', {
+      data: { type: 'logout', expiresAt: same ? expiresAt : expiresAt - 1000 },
+    });
+    notify(message);
+    delayed.resolve(Response.json({ authenticated: true, expiresAt }));
+    if (same) {
+      await screen.findByText('로그아웃했습니다.');
+      expect(screen.queryByRole('navigation')).toBeNull();
+    } else {
+      await screen.findByRole('navigation');
+      act(() => notify(message));
+      expect(screen.getByRole('navigation')).toBeInTheDocument();
+    }
+  }
+);
+
+test('BroadcastChannel을 지원하지 않아도 현재 탭은 로그아웃한다', async () => {
+  Object.assign(globalThis, { BroadcastChannel: undefined });
+  fetchApi
+    .mockResolvedValueOnce(authenticated())
+    .mockResolvedValueOnce(Response.json(anonymous));
+  visit();
+  fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: '로그아웃',
+    })
+  );
+  await screen.findByText('로그아웃했습니다.');
+  expect(screen.queryByRole('navigation')).toBeNull();
+});

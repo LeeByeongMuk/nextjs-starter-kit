@@ -16,10 +16,23 @@ export interface ListColumn<T> {
   align?: 'left' | 'right';
 }
 
+export interface ListPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  revision: string;
+}
+
 export interface DataListProps<T> {
   title: string;
   noun: string;
   items: T[];
+  loadPage?: (
+    params: URLSearchParams,
+    signal: AbortSignal
+  ) => Promise<ListPage<T>>;
+  refreshKey?: number;
+  onRowsReady?: () => void;
   action?: ReactNode;
   searchPlaceholder: string;
   searchText: (row: T) => string;

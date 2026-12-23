@@ -1,14 +1,18 @@
 import {
   categoryLabels,
   type Post,
+  postApi,
   readPosts,
   statusLabels,
 } from '@entities/post';
 import { DeletePostButton } from '@features/post-delete';
 import { Button, Dialog, Spinner } from '@frontend-kit/ui';
+import { isApiMode } from '@shared/api/admin';
+import { useCollection } from '@shared/lib/useCollection';
 import { DataList } from '@shared/ui/data-list';
+import { RecordLoader } from '@shared/ui/record-loader';
 import { Pencil, Plus } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 const MarkdownPreview = lazy(async () => ({
@@ -23,7 +27,11 @@ function filterOptions(labels: Record<string, string>) {
 
 /** 검색과 상세 선택을 URL에 보존하는 게시글 목록 */
 export default function PostsView() {
-  const [posts, setPosts] = useState(readPosts);
+  const {
+    items: posts,
+    refreshKey,
+    update,
+  } = useCollection(readPosts, postApi.subscribe);
   const [params, setParams] = useSearchParams();
   const createLink = useRef<HTMLAnchorElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -31,16 +39,23 @@ export default function PostsView() {
   const navigate = useNavigate();
   const selectedId = params.get('post');
   const previous = useRef<string | null>(null);
-  const selected = posts.find(post => post.id === selectedId);
+  const restoreFocus = useRef(true);
   const returnId = location.state?.focusPostId;
 
-  useEffect(() => {
-    if (typeof returnId !== 'string') return;
+  const focusSavedRow = useCallback(() => {
+    if (typeof returnId !== 'string' || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const active = document.activeElement;
+    if (isApiMode() && active && !active.matches('body, main, h1')) return;
     const target =
       document.getElementById(`post-${returnId}`) ??
       document.querySelector('h1');
     target?.focus();
   }, [returnId]);
+
+  useEffect(() => {
+    if (!isApiMode()) focusSavedRow();
+  }, [focusSavedRow]);
 
   useEffect(() => {
     if (previous.current !== null && selectedId === null) {
@@ -75,6 +90,9 @@ export default function PostsView() {
         title="게시글 관리"
         noun="게시글"
         items={posts}
+        loadPage={isApiMode() ? postApi.list : undefined}
+        refreshKey={refreshKey}
+        onRowsReady={focusSavedRow}
         action={
           <Link
             ref={createLink}
@@ -179,62 +197,71 @@ export default function PostsView() {
           },
         ]}
       />
-      <Dialog
-        open={params.has('post')}
-        title={selected?.title ?? '게시글을 찾을 수 없습니다'}
+      <RecordLoader
+        id={selectedId}
+        local={posts.find(post => post.id === selectedId)}
+        load={postApi.read}
         onClose={closeDetail}
-        initialFocusRef={closeButton}
       >
-        {selected && (
-          <>
-            <p className="mt-2 border-b border-line pb-4 text-sm text-muted tabular-nums">
-              {categoryLabels[selected.category]} ·{' '}
-              {statusLabels[selected.status]} · {selected.author} ·{' '}
-              {dateFormat.format(new Date(selected.updatedAt))}
-            </p>
-            <section
-              aria-label="본문"
-              tabIndex={0}
-              className="my-5 max-h-[48dvh] overflow-auto"
-            >
-              <Suspense fallback={<Spinner />}>
-                <MarkdownPreview value={selected.body} />
-              </Suspense>
-            </section>
-          </>
-        )}
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          {selected && (
-            <div className="mr-auto">
-              <DeletePostButton
-                post={selected}
-                onDeleted={remaining => {
-                  closeDetail();
-                  setPosts(remaining);
-                }}
-              />
-            </div>
-          )}
-          <Button
-            className="max-sm:px-2.5"
-            variant="secondary"
-            ref={closeButton}
-            onClick={closeDetail}
+        {selected => (
+          <Dialog
+            open={params.has('post')}
+            title={selected?.title ?? '게시글을 찾을 수 없습니다'}
+            onClose={closeDetail}
+            initialFocusRef={closeButton}
           >
-            닫기
-          </Button>
-          {selected && (
-            <Link
-              to={`/posts/${selected.id}/edit${search}`}
-              replace
-              className="inline-flex min-h-11 items-center gap-1.5 rounded bg-accent px-2.5 py-2 text-sm font-semibold text-inverse hover:bg-accent-hover sm:px-4"
-            >
-              <Pencil aria-hidden size={16} />
-              수정
-            </Link>
-          )}
-        </div>
-      </Dialog>
+            {selected && (
+              <>
+                <p className="mt-2 border-b border-line pb-4 text-sm text-muted tabular-nums">
+                  {categoryLabels[selected.category]} ·{' '}
+                  {statusLabels[selected.status]} · {selected.author} ·{' '}
+                  {dateFormat.format(new Date(selected.updatedAt))}
+                </p>
+                <section
+                  aria-label="본문"
+                  tabIndex={0}
+                  className="my-5 max-h-[48dvh] overflow-auto"
+                >
+                  <Suspense fallback={<Spinner />}>
+                    <MarkdownPreview value={selected.body} />
+                  </Suspense>
+                </section>
+              </>
+            )}
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              {selected && (
+                <div className="mr-auto">
+                  <DeletePostButton
+                    post={selected}
+                    onDeleted={remaining => {
+                      closeDetail();
+                      update(remaining);
+                    }}
+                  />
+                </div>
+              )}
+              <Button
+                className="max-sm:px-2.5"
+                variant="secondary"
+                ref={closeButton}
+                onClick={closeDetail}
+              >
+                닫기
+              </Button>
+              {selected && (
+                <Link
+                  to={`/posts/${selected.id}/edit${search}`}
+                  replace
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded bg-accent px-2.5 py-2 text-sm font-semibold text-inverse hover:bg-accent-hover sm:px-4"
+                >
+                  <Pencil aria-hidden size={16} />
+                  수정
+                </Link>
+              )}
+            </div>
+          </Dialog>
+        )}
+      </RecordLoader>
     </>
   );
 }

@@ -1,5 +1,7 @@
-import { type Member, saveMember } from '@entities/member';
+import { type Member, memberApi, saveMember } from '@entities/member';
 import { Button, Dialog, toast } from '@frontend-kit/ui';
+import { AdminApiError, isApiMode } from '@shared/api/admin';
+import { useRequest } from '@shared/api/useRequest';
 import { FormProvider } from 'react-hook-form';
 
 import type { MemberFormInput } from '../model/form';
@@ -11,7 +13,7 @@ interface MemberDialogProps {
   creating: boolean;
   member?: Member;
   onClose: () => void;
-  onSaved: (members: Member[]) => void;
+  onSaved: (members?: Member[]) => void;
 }
 
 /** 회원 정보 저장이 실패해도 대화상자에 입력값을 남겨 재시도할 수 있게 한다. */
@@ -25,39 +27,54 @@ export function MemberDialog({
   const methods = useMemberForm(open, member);
   const missing = !creating && !member;
 
-  const handleSave = (fields: MemberFormInput) => {
-    toast.dismiss();
-    let next;
-    try {
-      next = saveMember(fields, member);
-    } catch {
-      methods.setError('root', {
-        message:
-          '저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.',
-      });
-      return;
-    }
-    if (next.status === 'stale') {
-      methods.setError('root', {
-        message:
-          '다른 탭에서 회원 정보가 바뀌었습니다. 새로고침한 뒤 다시 확인해 주세요.',
-      });
-      return;
-    }
-    if (next.status === 'duplicate') {
-      methods.setError(
-        'email',
-        { message: '이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요.' },
-        { shouldFocus: true }
-      );
-      return;
-    }
-    onSaved(next.members);
-    toast.success(
-      creating ? '회원을 등록했습니다.' : '회원 정보를 저장했습니다.'
+  const run = useRequest();
+  const server = isApiMode();
+
+  function duplicate() {
+    methods.setError(
+      'email',
+      { message: '이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요.' },
+      { shouldFocus: true }
     );
-    onClose();
-  };
+  }
+
+  function stale() {
+    methods.setError('root', {
+      message: server
+        ? '회원 정보가 변경되었습니다. 창을 닫고 다시 열어 최신 정보를 확인해 주세요.'
+        : '다른 탭에서 회원 정보가 바뀌었습니다. 새로고침한 뒤 다시 확인해 주세요.',
+    });
+  }
+
+  function handleSave(fields: MemberFormInput) {
+    toast.dismiss();
+    return run(
+      async () => {
+        if (!server) return saveMember(fields, member);
+        await memberApi.save(fields, member);
+      },
+      next => {
+        if (next?.status === 'stale') return stale();
+        if (next?.status === 'duplicate') return duplicate();
+        onSaved(next?.members);
+        toast.success(
+          creating ? '회원을 등록했습니다.' : '회원 정보를 저장했습니다.'
+        );
+        onClose();
+      },
+      error => {
+        if (error instanceof AdminApiError) {
+          if (error.code === 'duplicate') return duplicate();
+          if (error.code === 'stale' || error.status === 404) return stale();
+        }
+        methods.setError('root', {
+          message: server
+            ? '저장하지 못했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.'
+            : '저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.',
+        });
+      }
+    );
+  }
 
   return (
     <Dialog
@@ -74,7 +91,9 @@ export function MemberDialog({
         missing
           ? '목록에서 회원을 다시 선택해 주세요.'
           : creating
-            ? '가상 회원 정보를 입력하세요. 이 브라우저에만 저장됩니다.'
+            ? server
+              ? '가상 회원 정보를 입력하세요. 서버를 다시 시작하면 변경 사항이 사라집니다.'
+              : '가상 회원 정보를 입력하세요. 이 브라우저에만 저장됩니다.'
             : `회원 번호 ${member?.id} · 가입일 ${member?.joinedAt}`
       }
     >

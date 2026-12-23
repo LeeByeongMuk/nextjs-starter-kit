@@ -34,13 +34,18 @@ function cellClass({
 export default function DataList<T extends { id: string }>(
   props: DataListProps<T>
 ) {
-  const { title, noun, items, columns, action, searchPlaceholder } = props;
+  const { title, noun, columns, action, searchPlaceholder } = props;
   const {
     query,
+    maxSearchLength,
     more,
     page,
     pages,
     count,
+    loading,
+    failed,
+    retry,
+    filtered,
     rows,
     activeFilters,
     sortKey,
@@ -67,6 +72,7 @@ export default function DataList<T extends { id: string }>(
         <ListSearchForm
           noun={noun}
           placeholder={searchPlaceholder}
+          maxLength={maxSearchLength}
           filters={activeFilters}
           change={change}
           onReset={reset}
@@ -85,18 +91,26 @@ export default function DataList<T extends { id: string }>(
       )}
       <div className="mt-5 mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted tabular-nums">
-          {count === items.length ? '전체 ' : '검색 결과 '}
-          <strong className="font-semibold text-ink">
-            {count.toLocaleString('ko-KR')}
-          </strong>
-          건
-          {count > 0 && (
-            <span className="sr-only">
-              {more
-                ? `, ${rows.length}건 표시`
-                : `, ${pages}페이지 중 ${page}페이지`}
-            </span>
-          )}
+          {loading
+            ? rows.length
+              ? '추가 항목을 불러오는 중입니다.'
+              : '목록을 불러오는 중입니다.'
+            : (!failed || count > 0) && (
+                <>
+                  {filtered ? '검색 결과 ' : '전체 '}
+                  <strong className="font-semibold text-ink">
+                    {count.toLocaleString('ko-KR')}
+                  </strong>
+                  건
+                  {count > 0 && (
+                    <span className="sr-only">
+                      {more
+                        ? `, ${rows.length}건 표시`
+                        : `, ${pages}페이지 중 ${page}페이지`}
+                    </span>
+                  )}
+                </>
+              )}
         </p>
         <div role="group" aria-label="목록 표시 방식" className="flex gap-1">
           {modes.map(({ label, value, Icon }) => (
@@ -116,7 +130,7 @@ export default function DataList<T extends { id: string }>(
         </div>
       </div>
       <div className="rounded-lg border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table aria-busy={loading} className="w-full text-sm">
           <caption className="sr-only">{noun} 목록</caption>
           <thead className="border-b border-line bg-paper/70 text-muted">
             <tr>
@@ -177,15 +191,29 @@ export default function DataList<T extends { id: string }>(
             ))}
           </tbody>
         </table>
-        {count === 0 && (
+        {failed && (
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line px-4 py-5 text-sm">
+            <p role="alert" className="text-danger">
+              목록을 불러오지 못했습니다.
+            </p>
+            <button
+              type="button"
+              onClick={retry}
+              className="min-h-11 rounded px-2 font-semibold text-accent underline underline-offset-4"
+            >
+              다시 시도
+            </button>
+          </div>
+        )}
+        {!failed && !loading && count === 0 && (
           <div className="grid justify-items-center gap-2 px-4 py-16 text-center">
             <SearchX aria-hidden className="mb-1 text-muted" size={26} />
             <p className="font-semibold">
-              {items.length
+              {filtered
                 ? '검색 결과가 없습니다.'
                 : `등록된 ${noun}이 없습니다.`}
             </p>
-            {items.length > 0 && (
+            {filtered && (
               <button
                 type="button"
                 onClick={reset}
@@ -209,6 +237,7 @@ export default function DataList<T extends { id: string }>(
             pages={pages}
             more={more}
             setPage={setPage}
+            disabled={loading || failed}
           />
         </footer>
       )}

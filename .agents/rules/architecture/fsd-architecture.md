@@ -27,7 +27,7 @@ paths:
 <!-- kit-only:start -->
 
 - NextAuth 설정은 `src/app/auth/config.ts` (§6)
-- Admin의 `src/app/main.tsx`는 React 루트를 만들고 `src/app/routes.tsx`는 React Router의 라우트와 공통 레이아웃을 연결한다. 회원·게시글 화면은 `views` 공개 API에서 지연 로드한다. 위 6번과 §7의 라우팅 기준은 Admin의 진입점과 라우트에도 적용한다. 도메인에 의존하지 않는 표와 편집기는 `shared/ui/`에 둔다.
+- Admin의 `src/app/main.tsx`는 React 루트를 만들고 `src/app/routes.tsx`는 React Router의 라우트와 공통 레이아웃을 연결한다. 회원·게시글 화면은 `views` 공개 API에서 지연 로드한다. 위 6번과 §7의 라우팅 기준은 Admin의 진입점과 라우트에도 적용한다. 도메인에 의존하지 않는 표와 편집기는 `shared/ui/`에 둔다. Admin의 선택형 HTTP 경계는 `src/app/api/`에 두고 Vite 개발 서버와 미리보기에서만 연결한다. 브라우저 코드는 서버 모듈을 가져오지 않는다. 스키마와 가상 데이터는 각 도메인의 공개 API를 사용한다.
 
 <!-- kit-only:end -->
 

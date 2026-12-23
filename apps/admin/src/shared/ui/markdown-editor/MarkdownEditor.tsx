@@ -30,6 +30,7 @@ interface MarkdownEditorProps {
   name?: string;
   ref?: Ref<HTMLTextAreaElement>;
   errorId?: string;
+  readOnly?: boolean;
 }
 
 /** 문자열을 주고받는 마크다운 편집기. 외부 폼의 ref는 본문 입력에 연결한다. */
@@ -41,6 +42,7 @@ export default function MarkdownEditor({
   name,
   ref,
   errorId,
+  readOnly,
 }: MarkdownEditorProps) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -79,6 +81,7 @@ export default function MarkdownEditor({
               type="button"
               title={title}
               aria-label={title}
+              disabled={readOnly}
               className="grid size-11 place-items-center rounded text-muted hover:bg-accent-soft hover:text-accent focus-visible:-outline-offset-2"
               onClick={() => {
                 const input = textarea.current;
@@ -96,6 +99,7 @@ export default function MarkdownEditor({
           <textarea
             id={id}
             name={name}
+            readOnly={readOnly}
             ref={node => {
               textarea.current = node;
               if (typeof ref === 'function') return ref(node);

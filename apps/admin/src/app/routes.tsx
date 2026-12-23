@@ -1,7 +1,8 @@
 import { Spinner, Toaster } from '@frontend-kit/ui';
+import { isApiMode } from '@shared/api/admin';
 import { CollectionReadError } from '@shared/lib/collection';
 import { AdminNavigation, ResetSamples } from '@widgets/admin-navigation';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   Link,
   Navigate,
@@ -11,6 +12,22 @@ import {
   useNavigation,
   useRouteError,
 } from 'react-router';
+
+const SessionGate = lazy(async () => ({
+  default: (await import('@features/session-access')).SessionGate,
+}));
+
+function AdminRoot() {
+  return isApiMode() ? (
+    <Suspense fallback={<Spinner />}>
+      <SessionGate>
+        <Layout />
+      </SessionGate>
+    </Suspense>
+  ) : (
+    <Layout />
+  );
+}
 
 function Layout() {
   const { pathname } = useLocation();
@@ -78,7 +95,7 @@ function NotFound() {
 
 function ErrorPage() {
   const error = useRouteError();
-  const storageError = error instanceof CollectionReadError;
+  const storageError = !isApiMode() && error instanceof CollectionReadError;
   return (
     <main className="mx-auto max-w-lg space-y-4 px-5 pt-24">
       <h1 className="text-2xl font-bold">
@@ -120,7 +137,7 @@ const loadPostEditor = async () => ({
 export const routes: RouteObject[] = [
   {
     path: '/',
-    Component: Layout,
+    Component: AdminRoot,
     ErrorBoundary: ErrorPage,
     HydrateFallback: Spinner,
     children: [

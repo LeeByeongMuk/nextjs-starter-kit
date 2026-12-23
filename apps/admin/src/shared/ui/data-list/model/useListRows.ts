@@ -1,3 +1,4 @@
+import { MAX_SEARCH_LENGTH, PAGE_SIZE } from '@shared/config/pagination';
 import {
   type ColumnDef,
   createPaginatedRowModel,
@@ -11,8 +12,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DataListProps } from './types';
+import useServerRows from './useServerRows';
 
-const PAGE_SIZE = 8;
 const features = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -24,11 +25,29 @@ const collator = new Intl.Collator('ko', {
   sensitivity: 'base',
 });
 
+function serverSearch(
+  query: string,
+  filters: { key: string; value: string }[],
+  sort: string
+) {
+  const search = new URLSearchParams();
+  if (query) search.set('q', query);
+  for (const filter of filters) {
+    if (filter.value) search.set(filter.key, filter.value);
+  }
+  const filtered = search.size > 0;
+  if (sort) search.set('sort', sort);
+  return { search: search.toString(), filtered };
+}
+
 export default function useListRows<T extends { id: string }>({
   items,
   columns,
   filters,
   searchText,
+  loadPage,
+  refreshKey,
+  onRowsReady,
 }: DataListProps<T>) {
   const [params, setParams] = useSearchParams();
   // 주소 변경이 렌더링되기 전 연달아 고른 필터도 직전 변경에 이어서 적용한다.
@@ -36,7 +55,8 @@ export default function useListRows<T extends { id: string }>({
   useLayoutEffect(() => {
     pending.current = params;
   }, [params]);
-  const query = params.get('q')?.trim() ?? '';
+  const term = params.get('q')?.trim() ?? '';
+  const query = loadPage ? term.slice(0, MAX_SEARCH_LENGTH) : term;
   const more = params.get('mode') === 'more';
   const sort = params.get('sort') ?? '';
   const desc = sort.startsWith('-');
@@ -57,6 +77,7 @@ export default function useListRows<T extends { id: string }>({
   );
 
   const data = useMemo(() => {
+    if (loadPage) return [];
     const term = query.toLowerCase();
     return items.filter(
       item =>
@@ -65,13 +86,25 @@ export default function useListRows<T extends { id: string }>({
           filter => !filter.value || filter.getValue(item) === filter.value
         )
     );
-  }, [items, searchText, query, activeFilters]);
+  }, [items, searchText, query, activeFilters, loadPage]);
 
   const pages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
   const pageParam = params.get('page') ?? '';
-  const page = /^[1-9]\d*$/.test(pageParam)
-    ? Math.min(Number(pageParam), pages)
-    : 1;
+  const requested = /^[1-9]\d*$/.test(pageParam) ? Number(pageParam) : 1;
+  const page = Math.min(requested, pages);
+  const { search, filtered } = serverSearch(
+    query,
+    activeFilters,
+    activeSort ? sort : ''
+  );
+  const server = useServerRows({
+    loadPage,
+    refreshKey,
+    onRowsReady,
+    search,
+    page: Number.isSafeInteger(requested) ? requested : 1,
+    more,
+  });
 
   const tableColumns = useMemo<ColumnDef<typeof features, T>[]>(
     () =>
@@ -118,12 +151,19 @@ export default function useListRows<T extends { id: string }>({
 
   return {
     query,
+    maxSearchLength: loadPage ? MAX_SEARCH_LENGTH : undefined,
     more,
-    page,
-    pages,
     activeFilters,
-    count: data.length,
-    rows: table.getRowModel().rows.map(row => row.original),
+    filtered: loadPage ? filtered : data.length !== items.length,
+    ...(server ?? {
+      page,
+      pages,
+      count: data.length,
+      rows: table.getRowModel().rows.map(row => row.original),
+      loading: false,
+      failed: false,
+      retry: undefined,
+    }),
     sortKey: activeSort?.key,
     desc,
     change,

@@ -37,7 +37,8 @@ export const MemberFieldsSchema = z.object({
   status,
 });
 
-const MemberSchema = MemberFieldsSchema.extend({
+/** 상세 조회와 저장소가 공유하는 회원 레코드 */
+export const MemberSchema = MemberFieldsSchema.extend({
   id: z
     .string()
     .regex(/^[1-9]\d*$/)

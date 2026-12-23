@@ -60,6 +60,13 @@ describe.each([
         expect.arrayContaining([
           'index.html',
           'vite.config.ts',
+          'playwright.config.ts',
+          'e2e/admin.e2e.ts',
+          'src/app/api/index.ts',
+          'src/app/api/index.spec.tsx',
+          'src/features/session-access/index.ts',
+          'src/shared/api/resource.ts',
+          'src/shared/ui/data-list/model/useServerRows.ts',
           'scripts/jest.mjs',
           'src/app/main.tsx',
           'src/app/routes.spec.tsx',
@@ -160,6 +167,12 @@ describe.each([
       expect(manifest.scripts.test).toBe(
         'node --experimental-vm-modules scripts/jest.mjs'
       );
+      expect(manifest.scripts['dev:api']).toBe('vite --mode api');
+      expect(manifest.scripts['start:api']).toBe('vite preview --mode api');
+      expect(manifest.scripts['build:api']).toContain('vite build --mode api');
+      expect(manifest.devDependencies).toHaveProperty('@jest/globals');
+      expect(manifest.devDependencies).toHaveProperty('playwright');
+      expect(lock.packages['node_modules/playwright'].dev).toBe(true);
       expect(paths).toContain('node_modules/vite');
       expect(paths).toContain('node_modules/react-router');
       expect(

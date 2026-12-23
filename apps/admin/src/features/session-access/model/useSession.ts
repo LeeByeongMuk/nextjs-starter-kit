@@ -1,0 +1,177 @@
+import { toast } from '@frontend-kit/ui';
+import { requestAdmin, watchUnauthorized } from '@shared/api/admin';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+
+import { type SessionRes, SessionResSchema } from '../api/types';
+
+export const LogoutContext = createContext<(() => Promise<void>) | null>(null);
+
+type SessionState =
+  | 'checking'
+  | 'suspended'
+  | 'failed'
+  | 'anonymous'
+  | 'expired'
+  | 'signedOut'
+  | number;
+
+async function session(options: RequestInit): Promise<SessionRes> {
+  return SessionResSchema.parse(await requestAdmin('/session', options));
+}
+
+export function useSession() {
+  const [state, setState] = useState<SessionState>('checking');
+  const pending = useRef<AbortController | null>(null);
+  const active = useRef<number | null>(null);
+  const revokedThrough = useRef(0);
+  const channel = useRef<BroadcastChannel | null>(null);
+
+  const close = useCallback((reason: 'expired' | 'signedOut') => {
+    active.current = null;
+    pending.current?.abort();
+    toast.dismiss();
+    setState(reason);
+  }, []);
+
+  const accept = useCallback(
+    (expiresAt: number) => {
+      if (expiresAt <= revokedThrough.current) return close('signedOut');
+      if (expiresAt <= Date.now()) return close('expired');
+      active.current = expiresAt;
+      setState(expiresAt);
+    },
+    [close]
+  );
+
+  useEffect(() => {
+    if (state !== 'checking') return;
+    const controller = new AbortController();
+    revokedThrough.current = 0;
+    pending.current = controller;
+    const { signal } = controller;
+    session({ signal }).then(
+      result => {
+        if (signal.aborted) return;
+        if (!result.authenticated) setState('anonymous');
+        else accept(result.expiresAt);
+      },
+      () => {
+        if (!signal.aborted) setState('failed');
+      }
+    );
+    return () => controller.abort();
+  }, [state, accept]);
+
+  useLayoutEffect(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel.current = new BroadcastChannel('frontend-kit.admin.session');
+      channel.current.onmessage = event => {
+        const message = event.data;
+        if (
+          message?.type !== 'logout' ||
+          !Number.isSafeInteger(message.expiresAt)
+        )
+          return;
+        if (active.current !== null && active.current <= message.expiresAt)
+          close('signedOut');
+        // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
+        else if (
+          active.current === null &&
+          pending.current &&
+          !pending.current.signal.aborted
+        ) {
+          revokedThrough.current = Math.max(
+            revokedThrough.current,
+            message.expiresAt
+          );
+        }
+      };
+    }
+    function suspend(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      active.current = null;
+      pending.current?.abort();
+      // 뒤로 가기 캐시에 보호된 화면이나 입력값이 남지 않게 한다.
+      flushSync(() => setState('suspended'));
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setState('checking');
+      }
+    }
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      pending.current?.abort();
+      channel.current?.close();
+      window.removeEventListener('pagehide', suspend);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [close]);
+
+  useLayoutEffect(() => {
+    if (typeof state !== 'number') return;
+    const expiresAt = state;
+    const expire = () => close('expired');
+    const unsubscribe = watchUnauthorized(expire);
+    let timer: number;
+    function schedule() {
+      window.clearTimeout(timer);
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) expire();
+      else timer = window.setTimeout(schedule, Math.min(remaining, 2147483647));
+    }
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [state, close]);
+
+  async function login(password: string) {
+    const controller = new AbortController();
+    revokedThrough.current = 0;
+    pending.current = controller;
+    const result = await session({
+      method: 'POST',
+      body: JSON.stringify({ password }),
+      signal: controller.signal,
+    });
+    if (!result.authenticated || result.expiresAt <= Date.now())
+      throw new Error('로그인 실패');
+    if (!controller.signal.aborted) accept(result.expiresAt);
+  }
+
+  async function logout() {
+    if (typeof state !== 'number' || active.current !== state) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    try {
+      const result = await session({ method: 'DELETE', signal });
+      if (signal.aborted || active.current !== state) return;
+      if (result.authenticated) throw new Error('로그아웃 실패');
+    } catch (error) {
+      if (signal.aborted) return;
+      throw error;
+    }
+    close('signedOut');
+    channel.current?.postMessage({ type: 'logout', expiresAt: state });
+  }
+
+  function retry() {
+    setState('checking');
+  }
+
+  return { state, retry, login, logout };
+}

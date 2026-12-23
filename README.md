@@ -1,6 +1,6 @@
 # Frontend Kit
 
-Next.js로 새 서비스를 시작하거나 회원과 게시글을 관리하는 React 백오피스를 독립 프로젝트로 생성할 수 있습니다. Starter와 Admin은 인증이나 API 서버 없이 실행됩니다. 로그인과 계정 관리, Mock API가 필요한 예제는 Playground에서 확인하세요.
+Next.js로 새 서비스를 시작하거나 회원과 게시글을 관리하는 React 백오피스를 독립 프로젝트로 생성할 수 있습니다. Starter와 Admin은 기본 설정으로 바로 실행됩니다. Admin은 비밀번호로 로그인해 서버에서 목록을 조회하는 예제도 제공합니다. 계정 관리와 Mock API는 Playground에서 확인하세요.
 
 ## 실행 환경과 설치
 
@@ -31,11 +31,30 @@ npm run dev:admin
 | 필터와 정렬 | 검색어를 입력하고 Enter를 누르세요. 필터는 즉시 적용됩니다. 열 제목을 눌러 오름차순·내림차순·기본 순서를 전환합니다. | `shared/ui/data-list`의 `DataList`와 `model/useListRows.ts` |
 | 페이지 이동과 지연 표시 | 한 페이지에 8행을 보여 줍니다. [더 보기](http://localhost:5173/posts?mode=more)에서는 스크롤로 끝에 도달하면 다음 8행을 붙입니다. 자동 감지를 지원하지 않는 브라우저에서는 버튼을 누르세요. | `shared/ui/data-list/ui/PageControls.tsx` |
 
-다른 목록을 만들 때는 `DataList`에 데이터, 검색할 문자열을 반환하는 함수, 필터 선택지와 표의 열을 전달하세요. 검색어·필터·정렬·페이지·선택한 항목은 URL에 남습니다. 회원과 게시글의 변경 내용은 브라우저의 같은 출처와 패키지 이름을 기준으로 `localStorage`에 저장됩니다. **예제 초기화**는 이 앱에서 변경한 두 목록을 지웁니다. 실제 개인정보나 비밀값은 입력하지 마세요.
+다른 목록을 만들 때는 `DataList`에 데이터, 검색할 문자열을 반환하는 함수, 필터 선택지와 표의 열을 전달하세요. 검색어·필터·정렬·페이지·선택한 항목은 URL에 남습니다. 기본 모드에서 회원과 게시글의 변경 내용은 브라우저의 같은 출처와 패키지 이름을 기준으로 `localStorage`에 저장됩니다. **예제 초기화**는 이 앱에서 변경한 두 목록을 지웁니다. 실제 개인정보나 비밀값은 입력하지 마세요.
 
-새 서비스에서 API를 연동하려면 두 도메인의 읽기·저장 함수가 사용하는 `shared/lib/collection.ts` 경계를 확인하세요. 예제는 로컬 데이터를 가져와 필요한 행만 표시합니다. 서버에서 페이지별로 가져오려면 API에서 검색·정렬·페이지 처리를 맡고, 인증과 권한도 서버에서 검증하세요. 편집 화면과 마크다운 모듈은 필요한 시점에 내려받습니다.
+편집 화면과 마크다운 모듈은 필요한 시점에 내려받습니다. 로컬 저장소를 교체하려면 `shared/lib/collection.ts`와 두 도메인의 읽기·저장 함수를 확인하세요.
 
 `npm run build` 후 `npm run start:admin`으로 미리 볼 수 있습니다. 정적 호스팅에는 `apps/admin/build/`를 배포하세요. `/posts/new`처럼 하위 경로를 직접 열어도 동작하도록 실제 파일 이외의 앱 경로를 `index.html`로 연결하세요.
+
+### 로그인과 서버 페이지네이션 사용하기
+
+같은 관리자 앱을 로컬 API와 함께 실행할 수 있습니다. Bash나 Zsh에서 아래 블록을 실행하고 테스트 전용 비밀번호를 12~128자로 입력하세요. 입력한 값은 화면에 표시되지 않습니다.
+
+```bash
+(
+  printf '테스트 전용 비밀번호를 입력하세요\n'
+  read -rs ADMIN_PASSWORD
+  ADMIN_PASSWORD="$ADMIN_PASSWORD" npm run dev:admin:api
+)
+```
+
+터미널에 표시된 `127.0.0.1` 주소를 열고 방금 입력한 비밀번호로 로그인하세요. 다른 브라우저에서 같은 주소로 로그인한 뒤 회원을 추가하고 첫 화면을 새로고침하면 두 창에서 같은 변경을 볼 수 있습니다. `/posts?mode=more&page=2`를 열면 두 번의 요청으로 최대 16건을 표시합니다.
+
+- **예제 서버**는 운영자 한 명을 가정합니다. 비밀번호가 없거나 형식이 맞지 않으면 시작하지 않습니다. 세션은 로그인 후 30분 동안 유효하며, 로그아웃하면 같은 세션을 쓰는 탭에서도 관리 화면이 닫힙니다.
+- **데이터**는 실행 중인 서버의 메모리에만 보관합니다. 서버를 재시작하면 세션과 변경 사항이 초기화됩니다. 브라우저 모드의 예제는 그대로 남습니다.
+- **연동 위치**는 `src/app/api`의 서버, `src/features/session-access`의 인증 화면과 `src/entities/*/api`의 요청 함수입니다. [목록·상세·저장 API 계약](packages/cli/template-assets/admin/rules/architecture/data-fetching.md)을 참고하세요. 빌드 결과로 확인하려면 `npm run build:admin:api` 후 위 블록의 명령을 `npm run start:admin:api`로 바꾸세요.
+- **사용 범위**는 신뢰하는 로컬 환경의 개발과 미리보기입니다. 외부에 공개하거나 실제 계정·개인정보를 넣지 마세요. 실서비스에서는 별도 인증과 권한 검사, HTTPS, 영구 저장소를 구성하세요.
 
 ## Starter 실행
 
@@ -47,7 +66,7 @@ npm run dev
 
 ## 새 서비스 생성
 
-루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다.
+루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다. 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
 
 ### 회원·게시글 백오피스
 
@@ -57,6 +76,8 @@ cd ../my-admin
 npm ci
 npm run dev
 ```
+
+독립 앱의 서버 모드는 [관리자 프로젝트 안내](packages/cli/template-assets/admin/README.md)에 따라 `npm run dev:api`로 실행하세요.
 
 ### Next.js 서비스
 
@@ -132,7 +153,7 @@ docker compose --env-file apps/playground/.env up --build
 | --- | --- |
 | `apps/starter` | Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4, TanStack Query, React Hook Form 7 · Zod 4, Jest 30 · RTL · MSW |
 | `apps/playground` | 위 공통 스택과 NextAuth 5 beta · Toast UI Editor · Express Mock API |
-| `apps/admin` | React 19 · Vite 8 · React Router 8 · Tailwind CSS 4 · Lucide · TanStack Table 9 · React Hook Form 7 · Zod 4 · React Markdown · remark-gfm · Jest 30 · RTL |
+| `apps/admin` | React 19 · Vite 8 · React Router 8 · Tailwind CSS 4 · Lucide · TanStack Table 9 · React Hook Form 7 · Zod 4 · React Markdown · remark-gfm · Jest 30 · RTL · Playwright |
 | `packages/ui` | `@frontend-kit/ui` Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
 | `packages/eslint-config` | 기본·웹 React·Next.js·FSD 및 워크스페이스 경계 설정 |
 | `packages/typescript-config` | 기본·웹 React·Next.js·Node TypeScript 설정 |
@@ -188,7 +209,7 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 ## CI 계약
 
-GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 같은 검사를 실행합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
+GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. Admin의 두 모드를 Chromium에서 확인합니다. 로컬 CLI와 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 파일 일치 여부와 독립 앱의 품질 검사를 확인합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
 
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 
@@ -203,6 +224,14 @@ npm run lint
 npm run prettier
 npm test -- --coverage --runInBand
 npm run build
+```
+
+기본 빌드를 마친 뒤 Admin의 로그인과 서버 목록까지 브라우저로 검사하려면 아래 순서로 실행하세요. 테스트가 임시 서버를 직접 시작하고 종료합니다. CI에서 실행하는 Chromium 검사만 필요하면 브라우저 설치는 `npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium`, 테스트는 `npm run test:admin:browser -- --project=chromium`으로 실행하세요.
+
+```bash
+npm run build:admin:api
+npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
+npm run test:admin:browser
 ```
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.

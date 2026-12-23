@@ -15,7 +15,10 @@ const { compilerOptions } = require('./tsconfig.json');
 export default {
   rootDir,
   roots,
-  globals: { __ADMIN_PACKAGE_NAME__: require('./package.json').name },
+  globals: {
+    __ADMIN_API__: false,
+    __ADMIN_PACKAGE_NAME__: require('./package.json').name,
+  },
   testEnvironment: 'jest-fixed-jsdom',
   setupFilesAfterEnv: [resolve(appRoot, 'jest.setup.ts')],
   extensionsToTreatAsEsm: ['.ts', '.tsx'],

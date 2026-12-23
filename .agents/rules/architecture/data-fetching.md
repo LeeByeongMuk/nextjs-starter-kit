@@ -14,11 +14,15 @@ paths:
 
 <!-- kit-only:start -->
 
-## Admin의 로컬 예제
+## Admin의 두 가지 저장 방식
 
-Admin은 브라우저에서 실행한다. 목록 조건과 상세 대상은 React Router의 URL에 둔다. `src/shared/ui/data-list/`가 입력 데이터에서 조건을 적용하고 TanStack Table로 정렬과 페이지를 계산한다. 더 보기는 화면에 표시할 행을 누적한다.
+목록 조건과 상세 대상은 React Router의 URL에 둔다. 기본 모드에서는 `src/shared/ui/data-list/`가 입력 데이터에서 조건을 적용하고 TanStack Table로 정렬과 페이지를 계산한다. 더 보기는 화면에 표시할 행을 누적한다.
 
-`entities/member`와 `entities/post`가 `shared/lib/collection.ts`로 같은 출처의 패키지별 `localStorage`에 접근한다. Zod로 읽기와 쓰기 형식을 검사하고 저장 직전에 최신 값을 읽는다. 손상된 값은 자동으로 덮어쓰지 않는다. 이후의 서버 액션·Query 규칙은 Next.js 앱에 적용한다.
+`entities/member`와 `entities/post`가 `shared/lib/collection.ts`로 같은 출처의 패키지별 `localStorage`에 접근한다. Zod로 읽기와 쓰기 형식을 검사하고 저장 직전에 최신 값을 읽는다. 손상된 값은 자동으로 덮어쓰지 않는다.
+
+API 모드에서는 `src/features/session-access`가 세션을 확인한 뒤 관리 화면을 연다. `src/shared/api/admin.ts`에서 같은 출처로 요청한다. `src/entities/*/api`는 도메인 스키마를 지정하고, `src/shared/api/resource.ts`는 서버의 응답과 행 버전을 검증한다. 목록 조건이나 화면이 바뀌면 이전 조회를 취소한다. 변경이 성공하면 해당 목록에 알려 새로 조회한다. 상세 화면을 이미 닫았어도 목록은 갱신한다.
+
+서버가 검색과 정렬을 마친 뒤 한 페이지를 반환하며, `DataList`는 해당 행을 다시 자르지 않는다. `src/app/api/`의 옵션과 오류 처리는 [독립 앱에 포함하는 API 계약](../../../packages/cli/template-assets/admin/rules/architecture/data-fetching.md)에 정리한다. 아래의 서버 액션·Query 규칙은 Next.js 앱에 적용한다.
 
 <!-- kit-only:end -->
 

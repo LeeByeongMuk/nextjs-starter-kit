@@ -11,6 +11,7 @@ import {
 interface SearchProps {
   noun: string;
   placeholder: string;
+  maxLength?: number;
   filters: {
     key: string;
     label: string;
@@ -24,6 +25,7 @@ interface SearchProps {
 export default function ListSearchForm({
   noun,
   placeholder,
+  maxLength,
   filters,
   change,
   onReset,
@@ -42,6 +44,7 @@ export default function ListSearchForm({
           <span className="sr-only">{noun} 검색어</span>
           <Input
             type="search"
+            maxLength={maxLength}
             placeholder={placeholder}
             autoComplete="off"
             className="pr-14"

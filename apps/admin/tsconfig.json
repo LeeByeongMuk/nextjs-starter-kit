@@ -14,6 +14,12 @@
       "@public/*": ["./public/*"]
     }
   },
-  "include": ["src", "jest.setup.ts", "vite.config.ts"],
+  "include": [
+    "src",
+    "e2e",
+    "jest.setup.ts",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ],
   "exclude": ["build", "node_modules", "vendor"]
 }

@@ -34,6 +34,7 @@ export default function PostForm({ onSave, onCancel }: PostFormProps) {
         </label>
         <Input
           id="title"
+          readOnly={isSubmitting}
           autoComplete="off"
           {...register('title')}
           aria-invalid={!!errors.title}
@@ -53,6 +54,7 @@ export default function PostForm({ onSave, onCancel }: PostFormProps) {
               {label}
             </label>
             <select
+              disabled={isSubmitting}
               {...register(name)}
               id={name}
               className="min-h-12 w-full rounded border border-line bg-surface px-3 py-2 text-ink"
@@ -81,6 +83,7 @@ export default function PostForm({ onSave, onCancel }: PostFormProps) {
             <MarkdownEditor
               {...field}
               label="본문"
+              readOnly={isSubmitting}
               errorId={errors.body && 'body-error'}
             />
           )}
@@ -101,7 +104,7 @@ export default function PostForm({ onSave, onCancel }: PostFormProps) {
           취소
         </Button>
         <Button type="submit" disabled={isSubmitting}>
-          저장
+          {isSubmitting ? '저장 중…' : '저장'}
         </Button>
       </div>
     </form>

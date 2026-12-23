@@ -14,7 +14,7 @@ function Field({ name, label }: FieldProps) {
   const id = useId();
   const {
     register,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useFormContext<MemberFormInput>();
   const error = errors[name];
   const field = {
@@ -30,6 +30,7 @@ function Field({ name, label }: FieldProps) {
       </label>
       {name === 'name' || name === 'email' ? (
         <Input
+          readOnly={isSubmitting}
           {...field}
           type={name === 'email' ? 'email' : 'text'}
           spellCheck={false}
@@ -37,6 +38,7 @@ function Field({ name, label }: FieldProps) {
         />
       ) : (
         <select
+          disabled={isSubmitting}
           {...field}
           className="min-h-12 w-full rounded border border-line bg-surface pl-3 pr-9 text-ink"
         >
@@ -100,11 +102,11 @@ export default function MemberForm({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" disabled={isSubmitting} onClick={onClose}>
           취소
         </Button>
         <Button type="submit" disabled={isSubmitting}>
-          {creating ? '등록' : '저장'}
+          {isSubmitting ? '저장 중…' : creating ? '등록' : '저장'}
         </Button>
       </div>
     </form>
