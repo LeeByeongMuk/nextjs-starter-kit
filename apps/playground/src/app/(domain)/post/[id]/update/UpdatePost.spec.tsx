@@ -1,3 +1,4 @@
+import PostDetail from '@app/(domain)/post/[id]/(detail)/page';
 import UpdatePost from '@app/(domain)/post/[id]/update/page';
 import { useUpdatePost } from '@features/post-update';
 import { useUpdatePostResource } from '@features/post-update';
@@ -7,7 +8,7 @@ import { server } from '@shared/api/mocks/testServer';
 import { getQueryClient } from '@shared/api/tanstack-query/client';
 import { spyOnToast } from '@shared/lib/testing/toast';
 import { getHandlerURI } from '@shared/lib/url';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -95,6 +96,22 @@ describe('게시글 수정 테스트', () => {
     });
 
     render(<Toaster />);
+  });
+
+  test('오프라인에서 수정 화면을 열면 연결 대기를 알리고 재연결 후 글을 불러온다', async () => {
+    onlineManager.setOnline(false);
+    try {
+      render(<UpdatePost />, { wrapper });
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '네트워크에 연결되면'
+      );
+      expect(screen.queryByRole('textbox', { name: '제목' })).toBeNull();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(await screen.findByRole('textbox', { name: '제목' })).toHaveValue(
+      postData.getEdit.data.title
+    );
   });
 
   test('계정이 바뀌면 이전 초안을 버리고 새 계정으로 편집 권한을 조회한다', async () => {
@@ -544,6 +561,63 @@ describe('게시글 수정 테스트', () => {
   });
 
   describe('게시글 수정 API 호출', () => {
+    test('수정 중 상세로 돌아오면 수정한 글을 다시 불러오고 목록 캐시를 무효화한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.put(getHandlerURI('/api/posts/1'), () => save()));
+      const listKey = ['posts', { type: 'free', q: '', page: 2, userId: null }];
+      const otherKey = ['post', { id: 2, userId: '1' }];
+      queryClient.setQueryData(listKey, postData.getAll);
+      queryClient.setQueryData(otherKey, postData.getById);
+      const view = render(<UpdatePost />, { wrapper });
+      fireEvent.change(await screen.findByLabelText('제목'), {
+        target: { value: '수정한 제목' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      view.rerender(<PostDetail />);
+      await screen.findByRole('heading', { name: postData.getById.data.title });
+      server.use(
+        http.get(getHandlerURI('/api/posts/1'), () =>
+          HttpResponse.json({
+            data: { ...postData.getById.data, title: '수정한 제목' },
+          })
+        )
+      );
+      response.resolve(new HttpResponse(null, { status: 204 }));
+
+      expect(await screen.findByText('게시글을 수정했습니다.')).toBeVisible();
+      expect(
+        await screen.findByRole('heading', { name: '수정한 제목' })
+      ).toBeVisible();
+      expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    test('저장 중 다른 글을 편집하면 이전 글의 수정 완료 알림만 표시한다', async () => {
+      const response = Promise.withResolvers<Response>();
+      const save = jest.fn(() => response.promise);
+      server.use(http.put(getHandlerURI('/api/posts/:id'), () => save()));
+      const view = render(<UpdatePost />, { wrapper });
+      fireEvent.click(await screen.findByRole('button', { name: '저장' }));
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+      (useParams as jest.Mock).mockReturnValue({ id: '2' });
+      view.rerender(<UpdatePost />);
+      const title = await screen.findByLabelText('제목');
+      fireEvent.change(title, { target: { value: '다른 글의 초안' } });
+      const reload = jest.fn(() => HttpResponse.json(postData.getEdit));
+      server.use(http.get(getHandlerURI('/api/posts/2/edit'), () => reload()));
+      response.resolve(HttpResponse.json(postData.update));
+
+      expect(await screen.findByText('게시글을 수정했습니다.')).toBeVisible();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(title).toHaveValue('다른 글의 초안');
+    });
+
     test('수정 요청 중과 성공 후 상세 화면으로 이동할 때까지 재제출을 막는다', async () => {
       const response = Promise.withResolvers<Response>();
       const save = jest.fn(() => response.promise);
@@ -586,6 +660,7 @@ describe('게시글 수정 테스트', () => {
       expect(button).toHaveAccessibleName('저장 중…');
       expect(button).toBeDisabled();
       fireEvent.submit(form);
+      expect(mockPush).not.toHaveBeenCalled();
       response.resolve(HttpResponse.json(postData.update));
 
       expect(
@@ -617,6 +692,7 @@ describe('게시글 수정 테스트', () => {
       act(() => {
         result.current.mutate({
           id: 1,
+          user_id: '1',
           title: '제목',
           contents: '내용',
           type: 'notice',

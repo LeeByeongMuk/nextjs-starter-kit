@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import { fetchPost } from '../api/postDetailServices';
 
 /** 상세 데이터와 조회 상태를 화면에 제공한다. */
-export default function usePost() {
+export default function usePost({ refetchOnReconnect = true } = {}) {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
 
@@ -16,5 +16,6 @@ export default function usePost() {
     queryKey: ['post', { id, userId }],
     queryFn: () => fetchPost({ id }),
     enabled: userId !== undefined,
+    refetchOnReconnect,
   });
 }

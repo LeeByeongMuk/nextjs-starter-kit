@@ -224,6 +224,8 @@ function generateLock(root, manifest, vendors) {
         '--package-lock-only',
         '--ignore-scripts',
         '--offline',
+        '--cache',
+        join(directory, '.npm-cache'),
         '--no-audit',
         '--no-fund',
       ],
@@ -279,9 +281,17 @@ function standardFiles(files, root) {
       .join('\n');
     files.set(file, Buffer.from(content));
   }
-  for (const file of ['README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md']) {
+  for (const file of ['README.md', 'CLAUDE.md', 'GEMINI.md']) {
     files.set(file, readFile(root, `packages/cli/template-assets/${file}`));
   }
+  files.set(
+    'AGENTS.md',
+    Buffer.concat([
+      readFile(root, 'packages/cli/template-assets/AGENTS.md'),
+      Buffer.from('\n'),
+      readFile(root, 'apps/starter/AGENTS.md'),
+    ])
+  );
   for (const rule of rules) {
     const path = `.agents/rules/${rule}`;
     const content = readFile(root, path)

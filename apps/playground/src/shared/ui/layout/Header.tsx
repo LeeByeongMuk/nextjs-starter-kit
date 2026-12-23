@@ -1,18 +1,35 @@
 'use client';
 
+import { toast } from '@frontend-kit/ui';
+import { SITE_NAME } from '@shared/config/site';
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
+import { useRef, useState } from 'react';
 
 /** 세션에 맞는 주요 탐색과 인증 동작을 제공한다. */
 export default function Header() {
+  const [brand, ...suffix] = SITE_NAME.split(' / ');
   const { status } = useSession();
   const pathname = usePathname();
+  const signingOut = useRef(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const onSignOut = async () => {
-    await deleteAccessToken();
-    await signOut();
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setIsSigningOut(true);
+    toast.dismiss();
+    try {
+      await deleteAccessToken();
+      await signOut();
+    } catch {
+      toast.error('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      signingOut.current = false;
+      setIsSigningOut(false);
+    }
   };
 
   return (
@@ -22,7 +39,13 @@ export default function Header() {
           href="/post"
           className="flex min-h-11 items-center text-lg font-bold tracking-tight text-ink"
         >
-          next<span className="text-accent"> / </span>starter
+          {brand}
+          {suffix.length > 0 && (
+            <>
+              <span className="text-accent"> / </span>
+              {suffix.join(' / ')}
+            </>
+          )}
         </Link>
         <nav
           aria-label="주요 메뉴"
@@ -52,6 +75,7 @@ export default function Header() {
             <button
               type="button"
               onClick={onSignOut}
+              disabled={isSigningOut}
               className="min-h-11 px-2 text-muted hover:text-ink"
             >
               로그아웃

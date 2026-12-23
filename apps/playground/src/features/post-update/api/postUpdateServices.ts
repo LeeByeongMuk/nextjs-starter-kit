@@ -1,6 +1,7 @@
 'use server';
 
 import { getPostPath, getPostRequestBody } from '@entities/post';
+import { getAccountAuth } from '@shared/lib/accountAuth';
 import { fetchApi } from '@shared/lib/api';
 
 import {
@@ -15,8 +16,8 @@ import {
 export const fetchUpdatePost = async (req: UpdatePostReq) => {
   return fetchApi(getPostPath(req.id), {
     method: 'PUT',
-    auth: 'required',
     body: getPostRequestBody(req),
+    auth: await getAccountAuth(req.user_id),
     schema: UpdatePostResSchema,
   });
 };

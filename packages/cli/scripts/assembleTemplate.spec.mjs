@@ -21,6 +21,10 @@ beforeAll(() => {
 
 test('템플릿에 필요한 소스·테스트·공개 UI·공통 규칙을 포함한다', () => {
   const paths = Object.keys(template.files);
+  const guide = Buffer.from(template.files['AGENTS.md'], 'base64').toString();
+  expect(guide).toContain('.agents/rules/');
+  expect(guide).toContain('<!-- BEGIN:nextjs-agent-rules -->');
+  expect(guide).toContain('<!-- BEGIN:nextjs-agent-upgrade -->');
   expect(paths).toEqual(
     expect.arrayContaining([
       'src/app/page.tsx',
@@ -72,6 +76,7 @@ test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존�
   const manifest = readJson('package.json');
   const lock = readJson('package-lock.json');
   expect(manifest.workspaces).toBeUndefined();
+  expect(lock.packages['node_modules/ws'].version).toBe(manifest.overrides.ws);
   expect(lock.packages[''].dependencies).toEqual(manifest.dependencies);
   expect(lock.packages[''].devDependencies).toEqual(manifest.devDependencies);
   expect(lock.packages['node_modules/@frontend-kit/ui']).toEqual({

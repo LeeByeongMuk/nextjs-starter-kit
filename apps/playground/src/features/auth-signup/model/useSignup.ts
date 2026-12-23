@@ -1,7 +1,7 @@
+import { signInCredentials } from '@entities/auth';
 import { toast } from '@frontend-kit/ui';
 import { documentNavigation } from '@shared/lib/url';
 import { useMutation } from '@tanstack/react-query';
-import { signIn } from 'next-auth/react';
 
 import { fetchSignUp } from '../api/signupServices';
 
@@ -15,13 +15,8 @@ export default function useSignup() {
         survivesNavigation: true,
       });
 
-      const result = await signIn('credentials', {
-        email: data.email,
-        password: data.password,
-        redirect: false,
-        redirectTo: '/',
-      }).catch(() => undefined);
-      if (result?.ok && !result.error && result.url) {
+      const result = await signInCredentials(data).catch(() => 'unavailable');
+      if (result === 'success') {
         documentNavigation.assign('/');
       } else {
         toast.error(

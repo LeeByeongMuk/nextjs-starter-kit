@@ -57,6 +57,7 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/package-lock.json",
         "$TURBO_ROOT$/apps/starter/package.json",
+        "$TURBO_ROOT$/apps/starter/AGENTS.md",
         "$TURBO_ROOT$/apps/starter/src/**",
         "$TURBO_ROOT$/apps/starter/public/**",
         "$TURBO_ROOT$/apps/starter/*.mjs",
@@ -80,6 +81,15 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/jest.mjs",
         "$TURBO_ROOT$/packages/typescript-config/*.json"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "@frontend-kit/playground#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/jest.mjs",
+        "$TURBO_ROOT$/scripts/setup.mjs"
       ],
       "outputs": ["coverage/**"]
     }

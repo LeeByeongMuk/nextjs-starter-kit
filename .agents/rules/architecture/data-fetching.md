@@ -58,28 +58,38 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 
 <!-- kit-only:start -->
 
-게시글 목록과 상세는 세션 확인 후 조회한다. 비로그인은 `userId: null`을 쓰며, 계정을 바꾸면 새 계정의 조회 키로 전환한다. 캐시가 없는 상태에서 오프라인이면 연결 대기를 표시한다.
+게시글 목록과 상세는 세션 확인 후 조회한다. 비로그인은 `userId: null`을 쓰며, 계정을 바꾸면 새 계정의 조회 키로 전환한다. 목록이나 상세 조회가 오프라인으로 일시 중지되면 캐시에 이전 응답이 남아 있어도 글과 편집 동작을 숨기고 연결 대기를 표시한다.
 <!-- kit-only:end -->
 
 ---
 
 ## 5. Mutation 콜백
 
-- `onSuccess`: `toast.success(...)` 완료 알림 + 라우팅. 이동하지 않고 같은 화면에 남는 변경은 `queryClient.invalidateQueries({ queryKey: [entity] })`로 표시 중인 데이터를 다시 불러온다
-- 실패 알림은 훅에 두지 않는다. `meta.errorMessage`에 문구를 지정하면 `QueryClient`의 `MutationCache`가 `toast.error`로 알린다. 문구를 지정하지 않으면 기본 문구로 알린다
-- `MutationCache`는 변경 요청을 시작할 때 표시 중인 알림을 닫는다. 알림 규칙은 `.agents/rules/code-style/code-conventions.md` §3
+- 훅의 `onSuccess`에서 `toast.success(...)`로 완료를 알리고 변경된 목록과 상세 캐시를 무효화한다. 사용자가 요청 화면을 떠난 뒤에도 현재 보고 있는 데이터가 갱신된다.
+- 화면 이동은 `mutate` 또는 `mutateAsync`를 호출할 때 넘기는 `onSuccess`에서 처리한다. 훅에 라우팅을 두면 늦게 끝난 요청 때문에 다른 화면으로 이동할 수 있다.
+- 실패 알림은 훅에 두지 않는다. `meta.errorMessage`에 문구를 지정하면 `QueryClient`의 `MutationCache`가 `toast.error`로 알린다. 문구를 지정하지 않으면 기본 문구로 알린다.
+- `MutationCache`는 변경 요청을 시작할 때 표시 중인 알림을 닫는다. 알림 규칙은 `.agents/rules/code-style/code-conventions.md` §3을 따른다.
+
+<!-- kit-only:start -->
+
+Playground의 게시글 변경은 `@entities/post`의 `invalidatePostQueries`를 사용한다. 삭제 시에는 `deleted: true`를 전달해 사라진 글의 상세를 다시 요청하지 않는다.
 
 ```ts
 // src/features/post-create/model/useCreatePost.ts
 useMutation({
   mutationFn: (req: CreatePostReq) => fetchCreatePost(req),
   meta: { errorMessage: '게시글을 등록하지 못했습니다.' },
-  onSuccess: res => {
+  onSuccess: (res, _req, _result, { client }) => {
+    invalidatePostQueries(client, res.data.id);
     toast.success('게시글을 등록했습니다.');
-    router.push(`/post/${res.data.id}`);
   },
 });
+
+// src/views/post-create/PostCreateView.tsx
+mutateAsync(input, { onSuccess: res => router.push(`/post/${res.data.id}`) });
 ```
+
+<!-- kit-only:end -->
 
 ---
 
@@ -98,6 +108,7 @@ useMutation({
 <!-- kit-only:start -->
 
 - Playground의 인증이 필요한 작업에는 서버 쿠키에서 읽은 API 토큰을 전달한다.
+- Playground의 `GET` 요청은 응답 본문 수신까지 15초로 제한한다. 호출자가 보낸 취소 신호와 시간 제한 중 먼저 발생한 사유로 중단한다. 변경 요청은 중단해도 API가 처리할 수 있으므로 중복 저장을 막기 위해 시간 제한과 자동 재시도를 두지 않는다.
 
 <!-- kit-only:end -->
 
@@ -120,7 +131,7 @@ useMutation({
 - 목록에는 제목과 페이지 정보가, 상세에는 제목과 본문이 필요하다. 목록 행과 등록 응답의 게시글 식별자는 상세 경로와 같은 `PostIdSchema`로 확인한다. 현재 페이지는 양의 정수, 마지막 페이지와 전체 개수는 0 이상의 정수로 받는다.
 - 화면에 대체 표시가 있는 값은 비어 있어도 받는다 (분류, 작성자 이름, 닉네임, 작성일, 편집 가능 여부).
 - 화면이 쓰지 않는 값은 `@shared/api/types`의 `lenient()`로 선언한다. 형식이 맞으면 전달하고, 없거나 달라도 요청을 막지 않는다 (공통 필드 `ok`·`message`, 조회수, 수정·가입 응답의 식별자). 변경 요청은 API가 이미 처리한 뒤에 응답을 검증하므로, 쓰지 않는 값 때문에 실패로 알리지 않는다.
-- 되돌릴 수 없는 변경이 화면에서 확인한 대상을 향하는지는 서버 액션이 다시 확인한다. 프로필 수정과 회원 탈퇴는 화면에서 확인한 계정과 API 토큰의 계정이 같을 때만 요청한다 ([`auth.md`](./auth.md) §5).
+- 되돌릴 수 없는 변경이 화면에서 확인한 대상을 향하는지는 서버 액션이 다시 확인한다. 프로필 수정·회원 탈퇴와 게시글 등록·수정·삭제는 제출한 계정과 API 토큰의 계정이 같을 때만 요청한다 ([`auth.md`](./auth.md) §5).
 
 <!-- kit-only:end -->
 

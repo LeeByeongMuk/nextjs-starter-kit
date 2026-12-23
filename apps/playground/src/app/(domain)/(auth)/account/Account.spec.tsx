@@ -328,19 +328,22 @@ describe('마이페이지 페이지 테스트', () => {
       expect(within(dialog).getByLabelText('탈퇴 사유')).toHaveFocus();
     });
 
-    test('탈퇴 사유를 입력하지 않으면 오류를 알리고 탈퇴를 요청하지 않는다', async () => {
-      const dialog = openDialog();
-      fireEvent.click(
-        within(dialog).getByRole('button', { name: '회원 탈퇴' })
-      );
+    test.each(['', '  \u3000'])(
+      '탈퇴 사유가 %p이면 오류를 알리고 탈퇴를 요청하지 않는다',
+      async value => {
+        const dialog = openDialog();
+        submitReason(dialog, value);
 
-      const reason = within(dialog).getByLabelText('탈퇴 사유');
-      await waitFor(() =>
-        expect(reason).toHaveAccessibleDescription('탈퇴 사유를 입력해 주세요.')
-      );
-      expect(dialog).toBeVisible();
-      expect(deleteRequest).not.toHaveBeenCalled();
-    });
+        const reason = within(dialog).getByLabelText('탈퇴 사유');
+        await waitFor(() =>
+          expect(reason).toHaveAccessibleDescription(
+            '탈퇴 사유를 입력해 주세요.'
+          )
+        );
+        expect(dialog).toBeVisible();
+        expect(deleteRequest).not.toHaveBeenCalled();
+      }
+    );
 
     test('취소하면 입력한 사유를 비우고 탈퇴를 요청하지 않는다', async () => {
       const dialog = openDialog();

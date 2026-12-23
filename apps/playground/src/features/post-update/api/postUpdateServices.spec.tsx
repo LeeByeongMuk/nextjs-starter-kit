@@ -11,6 +11,7 @@ jest.mock('next/headers', () => ({ cookies: jest.fn() }));
 
 const post = {
   id: 42,
+  user_id: '1',
   type: 'free',
   title: '제목',
   contents: '<p>본문</p>',
@@ -59,6 +60,11 @@ describe('게시글 수정 서버 액션', () => {
     );
   });
 
+  test('편집하던 계정과 현재 계정이 다르면 글을 수정하지 않는다', async () => {
+    await expect(fetchUpdatePost({ ...post, user_id: '2' })).rejects.toThrow();
+    expect(updateRequest).not.toHaveBeenCalled();
+  });
+
   test('응답에 식별자가 없어도 수정 결과를 실패로 만들지 않는다', async () => {
     server.use(
       http.put(getHandlerURI('/api/posts/42'), () =>
@@ -70,7 +76,7 @@ describe('게시글 수정 서버 액션', () => {
   });
 
   test('편집용 데이터에 분류가 없어도 폼에서 다시 고를 수 있게 전달한다', async () => {
-    const { type: _type, id: _id, ...resource } = post;
+    const { type: _type, id: _id, user_id: _userId, ...resource } = post;
     server.use(
       http.get(getHandlerURI('/api/posts/42/edit'), () =>
         HttpResponse.json({ data: resource })

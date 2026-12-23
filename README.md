@@ -42,15 +42,31 @@ CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-k
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next
 ```
 
-## Playground 실행
+## Playground 데모
 
-기존 인증·계정·게시판 예제를 확인하려면 로컬 환경 파일을 준비합니다. `/`는 `/post`로 이동합니다.
+설치 후 루트에서 다음 명령을 실행하면 Playground와 mock API가 함께 시작됩니다. 환경 파일 없이 실행할 수 있습니다.
 
 ```bash
-cp .env.example apps/playground/.env
+npm run demo
 ```
 
-`apps/playground/.env`의 빈 `AUTH_SECRET`에 안전하게 생성한 난수를 설정하세요. 실제 인증값은 커밋하지 않습니다. 로컬 API 주소는 `APP_API_URL=http://127.0.0.1:9090`, 앱 주소는 `AUTH_URL=http://localhost:3000`입니다.
+[게시판](http://127.0.0.1:3000/post)에서 두 번째 페이지로 이동하거나 FAQ를 선택하고 `로그인`을 검색해 보세요. 임의의 이메일 주소와 대문자·소문자·숫자·특수문자(`#?!@$%^&*-`)를 각각 포함한 8~20자 비밀번호로 로그인할 수 있습니다. **실제 계정 정보나 민감한 글은 입력하지 마세요.** 모든 데모 사용자가 한 계정을 공유하므로 비공개 글도 로그인한 다른 사용자에게 보입니다.
+
+글을 작성·수정·삭제하면 목록과 상세에 반영됩니다. 예제 5건을 포함해 최대 30건까지 저장할 수 있습니다. 실행할 때마다 로컬 API 포트를 자동으로 배정하고 인증용 난수와 API 토큰을 새로 만듭니다. **데모를 종료하면 게시글 변경 사항이 사라집니다.** 다시 시작하면 재로그인이 필요합니다.
+
+같은 작업 폴더에서 `npm run dev:playground`가 실행 중이라면 먼저 종료하세요. Starter 등에서 3000 포트를 사용 중이면 `npm run demo -- --port 3100`으로 실행하고 [3100 포트의 게시판](http://127.0.0.1:3100/post)을 여세요. Ctrl+C로 두 서버를 함께 종료합니다. mock 코드 변경은 데모를 재시작해야 반영됩니다.
+
+## Playground 개별 실행
+
+Playground의 `/`는 `/post`로 이동합니다. 개발 서버와 API를 따로 실행할 때는 Playground의 환경 파일을 준비하세요.
+
+```bash
+npm run setup
+```
+
+`npm run setup`은 `npm ci`를 실행합니다. `apps/playground/` 안에 `.env`, `.env.local`, `.env.development`, `.env.development.local`이 모두 없으면 루트 `.env.example`을 복사해 `apps/playground/.env`를 만듭니다. 기존 설정은 덮어쓰지 않습니다. 이미 설치했다면 환경 파일이 없을 때만 `cp .env.example apps/playground/.env`로 직접 준비해도 됩니다.
+
+Playground 환경 파일의 빈 `AUTH_SECRET`에 안전하게 생성한 난수를 설정하세요. 실제 인증값은 커밋하지 않습니다. 로컬 API 주소는 `APP_API_URL=http://127.0.0.1:9090`, 앱 주소는 `AUTH_URL=http://localhost:3000`입니다.
 
 첫 번째 터미널에서 mock API를 실행합니다.
 
@@ -64,9 +80,11 @@ npm run mock
 npm run dev:playground
 ```
 
-기본 접속 주소는 `http://localhost:3000`입니다. 빌드한 Playground는 `npm run start:playground`로 실행합니다.
+기본 접속 주소는 `http://localhost:3000`입니다. 앱 포트를 바꿀 때는 `npm run dev:playground -- --port 3100`처럼 지정하고 `AUTH_URL`에도 같은 포트를 사용하세요. mock 포트를 바꿀 때는 `APP_API_PORT`와 `APP_API_URL`의 포트를 함께 바꾸세요. `npm run mock`은 셸 환경 변수, Playground의 `.env.development.local`, `.env.local`, `.env.development`, `.env` 순서로 포트를 확인합니다. 빌드한 Playground는 `npm run start:playground`로 실행합니다.
 
-Docker는 선택 사항입니다. 로컬 mock/dev 프로세스를 종료하고 아래 명령으로 Playground와 Mock API를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. `.env`의 `APP_PORT`를 변경하면 `AUTH_URL`도 브라우저 접속 주소에 맞춰야 합니다.
+[Playground 사이트 설정](apps/playground/src/shared/config/site.ts)의 `SITE_NAME`을 바꾸면 헤더, 푸터, 브라우저 탭에 함께 반영됩니다. `SITE_DESCRIPTION`은 기본 페이지 설명입니다. 각 화면의 탭 제목은 해당 `page.tsx`의 `metadata.title`에서 정합니다.
+
+Docker는 선택 사항입니다. `apps/playground/.env`를 준비하고 로컬 데모와 mock/dev 프로세스를 종료한 뒤 아래 명령으로 Playground와 Mock API를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. `.env`의 `APP_PORT`를 변경하면 `AUTH_URL`도 브라우저 접속 주소에 맞춰야 합니다.
 
 ```bash
 docker compose --env-file apps/playground/.env up --build
@@ -91,15 +109,32 @@ TypeScript 7·ESLint 10의 일괄 도입은 호환성과 마이그레이션 비�
 
 ## Playground mock과 실제 API의 계약
 
-Express 개발 서버와 Jest는 같은 MSW 핸들러를 사용합니다. 브라우저 Service Worker는 사용하지 않습니다. Query Devtools는 개발 환경에서만 로드합니다.
+Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합니다. 브라우저 Service Worker는 사용하지 않습니다. Query Devtools는 개발 환경에서만 로드합니다.
 
-mock의 계정·토큰·게시글은 모두 **데모 데이터**입니다. 핸들러는 미리 정한 응답을 반환하므로 실제 비밀번호 인증·작성자 권한·검색·페이지네이션·데이터 영속성을 검증하지 않습니다. 가입·작성·수정·삭제 결과도 서버에 저장되지 않습니다. 실제 서비스에서는 API 서버가 인증·인가·입력 검증을 수행해야 합니다.
+개발 서버는 예제 글 5건을 한 페이지에 3건씩 표시합니다. 분류와 제목·본문 검색을 함께 적용하며 상세와 편집 화면에서는 선택한 글을 조회합니다.
 
-실제 API에 연결하려면 서버에서 접근 가능한 `APP_API_URL`을 설정합니다. 브라우저의 TanStack Query는 기능별 서버 액션을 호출합니다. 각 액션은 API 경로와 메서드를 고정하고 허용된 입력과 화면에 필요한 응답 필드만 전달합니다. 응답은 Zod 스키마로 검증하므로 선언한 형식과 다른 응답은 오류로 처리합니다. 요청의 성공 여부는 HTTP 상태로 판정하며, 분류나 작성자 이름처럼 화면에 대체 표시가 있는 값과 화면이 쓰지 않는 값은 비어 있어도 받습니다. 프로필 수정과 회원 탈퇴는 `GET /api/users`로 현재 계정이 폼을 열었던 계정과 일치하는지 확인한 뒤 요청합니다. 서버 전용 `fetchApi`와 API 토큰 전달 방식은 [데이터 페칭 규칙](.agents/rules/architecture/data-fetching.md)을 따릅니다.
+| 실행 방식 | 인증과 게시글 변경 |
+| --- | --- |
+| `npm run demo` | 실행 시 만든 토큰을 로그인할 때 발급하고 그 토큰만 인정합니다. 게시글 변경을 메모리에 저장합니다. |
+| `npm run mock` 또는 Docker | 인증 헤더 유무로 편집 가능 여부를 표시합니다. 변경 요청에는 고정 응답을 반환하고 게시글을 저장하지 않습니다. |
 
-로그인에 성공하면 같은 출처의 복귀 주소로 이동합니다. Auth.js 세션과 API 토큰 쿠키는 로그인 시점부터 최대 30일간 유효합니다. API 토큰 쿠키 이름이 바뀌었으므로 기존 로그인 세션은 한 번 다시 로그인해야 합니다. 계정 변경을 저장하면 Auth.js가 API에서 프로필을 다시 읽어 세션에 반영합니다. 쿠키와 로그아웃 처리는 [인증 규칙](.agents/rules/architecture/auth.md)을 따릅니다.
+두 방식 모두 계정 변경을 저장하지 않으며 실제 비밀번호나 작성자 권한을 검증하지 않습니다. 실제 서비스에서는 API 서버가 인증·인가·입력 검증을 수행해야 합니다.
 
-게시글 본문은 HTML로 저장하며 상세 화면은 API가 반환한 HTML을 렌더링합니다. **API 서버는 저장하거나 반환하는 HTML을 정제하고 허용 태그·속성·URL 정책을 보장해야 합니다.** 새로 첨부하는 본문 이미지는 파일 한 개당 256 KiB까지 허용합니다. 작성·수정 요청은 제목·분류·공개 설정·본문을 포함한 UTF-8 JSON 전체가 384 KiB 이하여야 합니다.
+### API 요청과 로그인
+
+서버에서 접근 가능한 `APP_API_URL`을 설정합니다. 브라우저의 TanStack Query는 기능별 서버 액션을 호출합니다. 각 액션은 API 경로와 메서드를 고정하고 허용된 입력과 화면에 필요한 응답 필드만 전달합니다. 요청의 성공 여부는 HTTP 상태로 판단하고, 필요한 응답 필드는 Zod 스키마로 검증합니다. 분류나 작성자 이름처럼 화면에 대체 표시가 있는 값은 비어 있어도 받습니다. Playground의 `fetchApi`는 GET 응답 본문을 받기까지 최대 15초를 기다립니다. 변경 요청에는 시간 제한과 자동 재시도를 두지 않습니다.
+
+이메일 로그인과 가입 직후 자동 로그인은 같은 절차를 사용합니다. 로그인 응답과 새 API 토큰으로 조회한 프로필의 회원 식별자가 일치해야 로그인에 성공합니다. 로그인 후 같은 출처의 복귀 주소로 이동합니다. Auth.js 세션과 API 토큰 쿠키는 로그인 시점부터 최대 30일간 유효합니다. 이전 이름의 API 토큰 쿠키를 쓰던 사용자는 다시 로그인해야 합니다. 프로필 갱신 시 계정이 달라지거나 API가 401·403을 반환하면 세션을 종료합니다. 일시적인 조회 실패는 다음 세션 요청에서 재시도합니다. 쿠키와 로그아웃 처리는 [인증 규칙](.agents/rules/architecture/auth.md)을 따릅니다.
+
+프로필 수정·회원 탈퇴와 게시글 등록·수정·삭제 전에 서버 액션이 `GET /api/users`로 제출한 계정과 현재 API 토큰의 계정을 대조합니다. 다른 탭에서 계정을 바꾸거나 오프라인 요청이 재개될 때 다른 계정으로 변경하는 일을 막습니다. 게시글별 권한은 API 서버에서 확인해야 합니다. 자세한 요청 정책은 [데이터 페칭 규칙](.agents/rules/architecture/data-fetching.md)을 따릅니다.
+
+### 게시글 저장과 표시
+
+게시글 변경 요청을 보낸 화면을 떠나도 성공 알림은 표시되며 현재 화면을 유지합니다. 게시판으로 돌아와 있으면 목록을, 등록·수정한 글을 보고 있으면 상세 내용을 다시 불러옵니다. 삭제한 글의 상세는 다시 요청하지 않습니다. 저장 시 글의 버전을 확인하지 않으므로 같은 글을 여러 사람이 수정하면 공개 범위까지 마지막으로 저장한 값이 반영됩니다.
+
+게시글 본문은 HTML로 저장합니다. **API 서버는 저장하거나 반환하는 HTML을 정제하고 허용 태그·속성·URL 정책을 보장해야 합니다.** 폼 검증과 상세 화면에서는 DOMPurify로 이벤트 속성, 스타일, `hidden` 속성, `iframe` 등을 제거합니다. 정제 후 표시할 내용이 없는 글은 저장할 수 없고 기존 글에는 안내를 표시합니다.
+
+새로 첨부하는 본문 이미지는 파일 한 개당 256 KiB까지 허용합니다. 작성·수정 요청은 제목·분류·공개 설정·본문을 포함한 UTF-8 JSON 전체가 384 KiB 이하여야 합니다.
 
 ## 디자인과 접근성
 
@@ -148,6 +183,6 @@ Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 �
 
 ### Docker 첫 실행
 
-새 체크아웃에서 [실행 환경과 설치](#playground-실행)에 따라 `apps/playground/.env`를 준비하고 `docker compose --env-file apps/playground/.env up --build`를 실행합니다. `docker compose --env-file apps/playground/.env ps`에서 `mock-api`가 `healthy`이고 `next-js`가 실행 중인지 확인합니다. 기본 포트에서는 `http://localhost:9090/api/posts`의 게시글 제목이 `http://localhost:3000/post` 목록에도 표시돼야 합니다.
+새 체크아웃에서 [Playground 개별 실행](#playground-개별-실행)에 따라 `apps/playground/.env`를 준비하고 `docker compose --env-file apps/playground/.env up --build`를 실행합니다. `docker compose --env-file apps/playground/.env ps`에서 `mock-api`가 `healthy`이고 `next-js`가 실행 중인지 확인합니다. 기본 포트에서는 `http://localhost:9090/api/posts`의 게시글 제목이 `http://localhost:3000/post` 목록에도 표시돼야 합니다.
 
 프로젝트 규칙의 원본은 [`.agents/rules/`](.agents/rules)이며 에이전트 진입점은 [`AGENTS.md`](AGENTS.md)입니다. `CLAUDE.md`·`GEMINI.md`는 이 파일을 가리킵니다.

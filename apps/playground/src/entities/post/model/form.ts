@@ -3,16 +3,8 @@ import { z } from 'zod';
 
 import { serializePostBody } from '../api/serializePostBody';
 import { PostBodySchema } from '../api/types';
+import { getPostMarkup } from '../lib/postHtml';
 import { type PostType, PostTypeSchema } from './types';
-
-const hasVisibleContents = (contents: string) => {
-  const template = document.createElement('template');
-  template.innerHTML = contents;
-  return !!(
-    template.content.textContent?.trim() ||
-    template.content.querySelector('img, video, iframe, audio, hr')
-  );
-};
 
 const TextFieldsSchema = PostBodySchema.pick({ title: true, contents: true });
 
@@ -25,7 +17,7 @@ const required = {
 const sizeLimit = `글 전체가 ${POST_REQUEST_MAX_BYTES / 1024} KiB를 넘습니다. 이미지나 본문을 줄인 뒤 다시 저장해 주세요.`;
 
 const PostFieldsSchema = z.object({
-  title: z.string(required.title).min(1, required.title),
+  title: z.string(required.title).regex(/\S/, required.title),
   type: z
     .enum(['', ...PostTypeSchema.options], required.type)
     .refine((type): type is PostType => type !== '', required.type),
@@ -48,7 +40,7 @@ export const PostFormSchema = PostFieldsSchema.superRefine(
     const message =
       new TextEncoder().encode(body).byteLength > POST_REQUEST_MAX_BYTES
         ? sizeLimit
-        : !hasVisibleContents(contents) && required.contents;
+        : !getPostMarkup(contents) && required.contents;
 
     if (message) {
       context.addIssue({ code: 'custom', path: ['contents'], message });

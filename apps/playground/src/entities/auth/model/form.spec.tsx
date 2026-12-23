@@ -21,6 +21,7 @@ describe('인증 폼 공용 필드 규칙', () => {
     const message = await shownMessage(schema, undefined);
 
     expect(message).toBe(await shownMessage(schema, ''));
+    expect(message).toBe(await shownMessage(schema, '  \t\u3000'));
     expect(message).toMatch(/입력해 주세요\.$/);
   });
 

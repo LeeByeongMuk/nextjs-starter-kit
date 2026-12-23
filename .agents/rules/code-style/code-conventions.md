@@ -92,7 +92,7 @@ export type CreateItemRes = z.infer<typeof CreateItemResSchema>;
 
 - 요청 스키마는 서버 액션이 받는 값의 형식을, 응답 스키마는 화면이 쓰는 필드를 선언한다 — [`data-fetching.md`](../architecture/data-fetching.md) §7
 - 사용자 입력 규칙은 요청 스키마가 아니라 폼 스키마에 둔다 — [`form-patterns.md`](./form-patterns.md) §4
-- 스키마로 검증하지 않는 요청 형태(식별자만 받는 `DeletePostReq` 등)는 `interface`로 선언한다. 쓰이지 않는 스키마는 만들지 않는다
+- 별도 스키마가 없는 요청 형태는 `interface`로 선언한다. 쓰이지 않는 스키마는 만들지 않는다
 
 <!-- kit-only:start -->
 
@@ -107,7 +107,7 @@ Playground 근거 파일: `src/features/auth-signup/api/types.ts`, `src/features
 ### 1.3 단순 별칭 / 유니온: `type`
 
 ```ts
-export type CreatePostReq = PostBody;
+export type CreatePostFormOutput = PostFormOutput;
 type SignInResult = 'success' | 'invalid-credentials' | 'unavailable';
 ```
 

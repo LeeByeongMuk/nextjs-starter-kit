@@ -1,5 +1,6 @@
 'use client';
 
+import { useSessionUserId } from '@entities/auth';
 import { useDeletePost } from '@entities/post';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
@@ -11,19 +12,21 @@ export default function usePostDetail() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const userId = useSessionUserId();
 
+  const { mutate, isPending, isSuccess } = useDeletePost();
+  // 재연결하면 대기하던 삭제가 먼저 끝난다. 이어서 다시 조회하면 화면을 옮기기 전에 오류가 보인다.
   const {
     data,
     isError,
     isPending: isPostPending,
     isPaused,
     isFetching,
-  } = usePost();
-  const { mutate, isPending, isSuccess } = useDeletePost();
+  } = usePost({ refetchOnReconnect: !isPending && !isSuccess });
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
-  const canDelete = !isError && !!data?.data.is_editable;
-  const isDeleteConfirmOpen = deleteTarget === id && canDelete;
+  const canEdit = !!userId && !isError && !isPaused && !!data?.data.is_editable;
+  const isDeleteConfirmOpen = deleteTarget === id && canEdit;
   if (deleteTarget !== undefined && !isDeleteConfirmOpen) {
     setDeleteTarget(undefined);
   }
@@ -33,32 +36,37 @@ export default function usePostDetail() {
   }, [router]);
 
   const handleDeletePost = useCallback(() => {
-    if (canDelete && !deleteStarted.current) setDeleteTarget(id);
-  }, [canDelete, id]);
+    if (canEdit && !deleteStarted.current) setDeleteTarget(id);
+  }, [canEdit, id]);
 
   const handleCancelDeletePost = useCallback(() => {
     setDeleteTarget(undefined);
   }, []);
 
   const handleConfirmDeletePost = useCallback(() => {
-    if (!isDeleteConfirmOpen || deleteStarted.current) return;
+    if (!isDeleteConfirmOpen || !userId || deleteStarted.current) return;
 
     deleteStarted.current = true;
     setDeleteTarget(undefined);
-    mutate(undefined, {
-      onError: () => {
-        deleteStarted.current = false;
-      },
-    });
-  }, [isDeleteConfirmOpen, mutate]);
+    mutate(
+      { id, user_id: userId },
+      {
+        onSuccess: () => router.push('/'),
+        onError: () => {
+          deleteStarted.current = false;
+        },
+      }
+    );
+  }, [id, isDeleteConfirmOpen, mutate, router, userId]);
 
   return {
     id,
     post: data?.data,
     isError,
-    isLoading: isPostPending,
-    isOffline: isPostPending && isPaused,
+    isLoading: isPostPending || isPaused,
+    isOffline: isPaused,
     isFetching,
+    canEdit,
     isDeleteDisabled: isPending || isSuccess,
     isDeleteConfirmOpen,
     handleRedirectBack,

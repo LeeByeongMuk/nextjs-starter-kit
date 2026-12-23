@@ -87,12 +87,18 @@ describe('Toast UI 설치 패치의 검증 경계', () => {
     expect(() => run('--check')).toThrow('DOMPurify 0.0.0 대신');
   });
 
-  test('에디터가 다른 중첩 DOMPurify를 해석하면 거부한다', () => {
+  test.each([
+    ['앱', 'purify.es.mjs'],
+    ['앱', 'purify.cjs.js'],
+    ['에디터', 'purify.es.mjs'],
+    ['에디터', 'purify.cjs.js'],
+  ])('%s에서 사용하는 DOMPurify 변경을 거부한다: %s', (consumer, file) => {
+    const root = join(directory, 'node_modules/dompurify');
     const nested = editorPath('node_modules/dompurify');
-    cpSync(join(directory, 'node_modules/dompurify'), nested, {
-      recursive: true,
-    });
-    appendFileSync(join(nested, 'dist/purify.cjs.js'), '\n');
+    cpSync(root, nested, { recursive: true });
+    run('--check');
+    appendFileSync(join(consumer === '앱' ? root : nested, 'dist', file), '\n');
+    expect(() => run()).toThrow('DOMPurify 배포물이 변경되었습니다');
     expect(() => run('--check')).toThrow('DOMPurify 배포물이 변경되었습니다');
   });
 });

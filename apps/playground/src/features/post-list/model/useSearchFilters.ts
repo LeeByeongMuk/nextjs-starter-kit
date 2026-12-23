@@ -24,10 +24,12 @@ export default function useSearchFilters() {
       const nextFilters =
         typeof action === 'function' ? action(baseFilters) : action;
       if (nextFilters === baseFilters) return;
-      pendingFilters.current = nextFilters;
-      router.replace(`?${stringifySearchFilters(nextFilters)}`);
+      const nextSearch = stringifySearchFilters(nextFilters);
+      // 같은 URL을 다시 선택하면 search가 바뀌지 않아 대기 상태를 해제하는 효과가 실행되지 않는다.
+      pendingFilters.current = nextSearch === search ? null : nextFilters;
+      router.replace(`?${nextSearch}`);
     },
-    [router, searchFilters]
+    [router, search, searchFilters]
   );
 
   return { searchFilters, setSearchFilters };

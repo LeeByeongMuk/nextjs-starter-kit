@@ -1,12 +1,12 @@
 'use client';
 
+import { signInCredentials } from '@entities/auth';
 import { toast } from '@frontend-kit/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { documentNavigation } from '@shared/lib/url';
 import { type FormEvent, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { signInCredentials } from '../api/signInCredentials';
 import { resolveCallbackUrl } from '../lib/resolveCallbackUrl';
 import {
   SIGN_IN_DEFAULT_VALUES,
@@ -38,7 +38,7 @@ export function useSignInForm() {
         setIsBusy(true);
         const { origin, search } = window.location;
         const callbackUrl = new URLSearchParams(search).get('callbackUrl');
-        const result = await signInCredentials(data, origin);
+        const result = await signInCredentials(data);
         if (result === 'success') {
           documentNavigation.assign(resolveCallbackUrl(callbackUrl, origin));
           navigating = true;

@@ -22,6 +22,7 @@ paths:
 
 <!-- kit-only:start -->
 
+- Playground는 날짜만 받은 값이 하루 앞당겨지는 오류를 확인하기 위해 `jest.config.ts`에서 시간대를 `America/Los_Angeles`로 고정한다.
 - `next-auth/react` 모킹: `jest.config.ts`의 `moduleNameMapper`가 `src/shared/lib/testing/nextAuthReact.tsx`로 연결한다
 
 <!-- kit-only:end -->
@@ -56,8 +57,10 @@ const extraTransformPkgs = [
 `msw` 3은 ESM 전용이고 의존성 `@msw/url`, `@mswjs/interceptors`, `@open-draft/until`, `rettime`, `until-async`, `cookie` 2도 ESM 전용이다. Jest는 CommonJS로 실행하므로 모두 예외 목록에 두어 변환하며, 하나라도 빠지면 전체 suite가 `Must use import to load ES Module`로 실패한다. 변환 예외는 경로의 `node_modules/` 구간마다 판정한다. `cookie` 2가 중첩 설치되더라도 바깥 패키지 `msw`와 안쪽 패키지 `cookie`가 모두 목록에 있어야 한다. `transpilePackages`가 추가되어도 기존 Next 변환 목록과 ESM 예외를 유지한다.
 <!-- kit-only:start -->
 
-Playground는 NextAuth/Auth.js의 `next-auth`, `@auth`도 ESM 변환 예외에 포함한다. `cookie` 2는 Express의 0.7과 함께 설치되어 `msw/node_modules` 아래에 중첩될 수 있다.
-<!-- kit-only:end --> **테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
+Playground는 NextAuth/Auth.js의 `next-auth`, `@auth`와 데모 본문 검색에 쓰는 `parse5` 8 및 의존성 `entities`도 ESM 변환 예외에 포함한다. `cookie` 2는 Express의 0.7과 함께 설치되어 `msw/node_modules` 아래에 중첩될 수 있다.
+<!-- kit-only:end -->
+
+**테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
 
 ---
 
@@ -125,9 +128,13 @@ server.use(
 
 <!-- kit-only:start -->
 
-### 5.3 개발 서버용 MSW
+### 5.3 Playground 개발 서버용 MSW
 
-`src/shared/api/mocks/server.ts`는 Express 기반 독립 mock 서버다. `@msw/serve/express`의 `createMiddleware`가 테스트와 같은 핸들러로 응답하고, 핸들러가 없는 요청은 Express가 404로 응답한다. CORS와 요청 본문 크기 제한은 그 앞의 Express 미들웨어가 처리한다. `npm run mock`은 잠금 파일에 포함된 `tsx`로 실행하며 테스트의 `setupServer`와 분리된다. 브라우저 Service Worker는 사용하지 않는다.
+개발용 Express 앱은 `src/shared/api/mocks/app.ts`에서 구성한다. `npm run mock`은 `server.ts`에서 지정 포트로 실행하고, `npm run demo`는 `apps/playground/scripts/demo.mjs`에서 로컬 임시 포트를 배정한다. CORS와 요청 본문 크기 제한은 Express 미들웨어가 처리하고, 핸들러가 없는 요청은 404로 응답한다. 브라우저 Service Worker는 사용하지 않는다.
+
+- 세 환경 모두 `createUserHandlers()`로 계정 핸들러를 구성한다. Jest의 기본 `handlers`는 고정 응답을 사용한다.
+- `npm run mock`의 `mockHandlers`는 `data/demoPosts.json`의 예제를 바탕으로 목록 필터와 페이지, 상세·편집 조회를 처리한다. 변경 요청에는 고정 응답을 반환한다. 테스트에서 이 동작이 필요하면 `server.use(...mockHandlers)`로 해당 테스트에만 적용한다.
+- `npm run demo`는 `createDemoApp()`으로 실행마다 독립적인 메모리 저장소와 API 토큰을 만든다. 본문 검색은 `parse5`로 HTML을 파싱해 텍스트만 비교한다. 글 변경과 공개 범위에 따른 조회를 검증하는 테스트는 매번 새 `createDemoHandlers()`를 사용한다.
 
 ---
 

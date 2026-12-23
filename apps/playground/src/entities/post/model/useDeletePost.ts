@@ -2,22 +2,18 @@
 
 import { toast } from '@frontend-kit/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
 
 import { fetchDeletePost } from '../api/postDeleteServices';
+import { invalidatePostQueries } from './invalidatePostQueries';
 
-/** 현재 경로의 게시글을 삭제하고 성공하면 홈으로 이동한다. */
+/** 게시글을 삭제하고 완료를 알린다. */
 export default function useDeletePost() {
-  const router = useRouter();
-  const params = useParams<{ id: string }>();
-  const id = Number(params.id);
-
   return useMutation({
-    mutationFn: () => fetchDeletePost({ id }),
+    mutationFn: fetchDeletePost,
     meta: { errorMessage: '게시글을 삭제하지 못했습니다.' },
-    onSuccess: () => {
+    onSuccess: (_res, { id }, _result, { client }) => {
+      invalidatePostQueries(client, id, { deleted: true });
       toast.success('게시글을 삭제했습니다.');
-      router.push('/');
     },
   });
 }

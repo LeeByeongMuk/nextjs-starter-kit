@@ -98,7 +98,7 @@ const { handleSubmit } = useFormContext<ProjectNameFormInput>();
 
 ```ts
 // 문자열 길이 검증 예시
-const required = (message: string) => z.string(message).min(1, message);
+const required = (message: string) => z.string(message).regex(/\S/, message);
 
 const minLength = (length: number) => (value: string) => value.length >= length;
 const maxLength = (length: number) => (value: string) => value.length <= length;
@@ -110,7 +110,7 @@ export const NameSchema = required('이름을 입력해 주세요.')
 
 - 화면에는 필드마다 **첫 오류**만 표시한다. 한 필드의 규칙은 빈 값 → 길이 → 형식처럼 안내할 순서대로 선언한다.
 - Zod의 기본 오류 문구는 영어다. 필수 입력은 값이 없을 때(타입 오류)와 빈 값일 때 같은 문구가 나오도록 `z.string(message)`에도 문구를 준다.
-- 문자열 길이는 `.refine()`에서 `value.length`로 비교한다. Zod의 `.min()`·`.max()`는 코드 포인트를 세므로 이모지처럼 UTF-16 두 단위를 쓰는 문자가 있으면 정규식 수량자(`.{8,}`)와 결과가 달라진다. 비어 있는지만 확인하는 `.min(1)`은 그대로 쓴다.
+- 문자열 길이는 `.refine()`에서 `value.length`로 비교한다. Zod의 `.min()`·`.max()`는 코드 포인트를 세므로 이모지처럼 UTF-16 두 단위를 쓰는 문자가 있으면 정규식 수량자(`.{8,}`)와 결과가 달라진다. 공백만 입력한 값도 거절하는 필드는 `.regex(/\S/, message)`로 확인하고 유효한 입력의 공백은 유지한다.
 - 선택지는 `z.union()`으로 묶지 않고 `z.enum()` 하나로 선언한다. resolver는 union 오류에서 union에 지정한 문구 대신 분기 안쪽 오류의 문구를 표시한다.
 - 한 필드에 순서가 있는 객체 수준 규칙이 여럿이면 `.superRefine()` 하나에서 차례로 확인해 첫 오류만 남긴다. 앞선 규칙에서 결정되면 뒤의 비싼 확인을 건너뛴다.
 - 필드 사이의 규칙은 객체 스키마의 `.refine()`에 `path`를 지정해 오류를 표시할 필드를 정한다.
@@ -127,6 +127,8 @@ export type ItemFormOutput = z.output<typeof ItemFormSchema>;
 ```
 
 <!-- kit-only:start -->
+
+Playground의 `PostFormSchema`는 빈 본문, 직렬화한 요청 크기, 정제 후 남는 내용 순서로 검사한다. `src/entities/post/lib/postHtml.ts`의 `getPostMarkup`을 상세 화면과 공유한다. 본문에 표시할 텍스트나 이미지·영상·오디오·가로선이 남지 않으면 저장을 막는다.
 
 ### 4.3 스키마로 표현할 수 없는 조건
 
@@ -150,20 +152,30 @@ export type ItemFormOutput = z.output<typeof ItemFormSchema>;
 
 mutation 호출을 감싸는 함수는 `handle<Action>`으로 이름 붙이고 내부 컴포넌트에 prop으로 내린다. view에 두거나, 화면 상태를 묶는 feature 훅(`useUpdatePostManager`, `useAccountManager`)에 둔다.
 
+<!-- kit-only:start -->
+
+Playground의 게시글 등록 폼은 제출 시점의 계정을 전달한다. 서버 액션에서 계정을 검증한 뒤 API 본문에서 `user_id`를 제외한다.
+
 ```tsx
-// 변경 요청을 연결하는 예시
-const { mutateAsync, isPending } = useCreatePost();
+// src/views/post-create/PostCreateView.tsx
+const router = useRouter();
+const userId = useSessionUserId();
+const { mutateAsync } = useCreatePost();
 
 const handleCreatePost = (data: CreatePostFormOutput) =>
-  mutateAsync({
-    title: data.title,
-    type: data.type,
-    contents: data.contents,
-    is_open: data.isOpen === '1',
-  });
-
-return <CreatePostForm handleCreatePost={handleCreatePost} />;
+  mutateAsync(
+    {
+      user_id: userId ?? '',
+      title: data.title,
+      type: data.type,
+      contents: data.contents,
+      is_open: data.isOpen === '1',
+    },
+    { onSuccess: res => router.push(`/post/${res.data.id}`) }
+  );
 ```
+
+<!-- kit-only:end -->
 
 form → API 형식 변환은 이 `handle*` 함수에서 수행한다.
 

@@ -87,4 +87,11 @@ npm run build   # 두 Next.js production build
 - `.claude/agents/` — 서브에이전트 정의 (fsd-architect, feature-dev, test-writer, code-reviewer)
 - `CLAUDE.md` / `GEMINI.md` — 이 파일로 향하는 심볼릭 링크
 
-처음 클론했다면 `nvm install && nvm use` 후 루트에서 `npm ci` 또는 `npm run setup`으로 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않다. `npm run dev`로 Starter, `npm run dev:playground` 및 `npm run mock`으로 Playground를 실행한다. 독립 앱은 `npm run create -- <경로> --template next`로 생성한다. 자세한 절차는 `README.md`를 따른다.
+Next.js 코드를 작성하기 전에 해당 앱에서 해석되는 `next` 패키지의 `dist/docs/`에서 관련 API와 사용 중단 안내를 확인한다.
+
+처음 클론했다면 `nvm install && nvm use` 후 루트에서 `npm ci` 또는 `npm run setup`으로 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않다.
+
+- `npm run dev`로 Starter를 실행한다.
+- `npm run demo`로 환경 파일 없이 Playground와 임시 API를 함께 실행한다. 포트를 지정하려면 `npm run demo -- --port 3100`을 쓴다. 종료하면 게시글 변경 사항이 사라진다.
+- Playground와 mock을 따로 실행하려면 `npm run dev:playground`와 `npm run mock`을 쓴다. `npm run setup`은 Playground 개발 환경 파일이 없을 때만 `apps/playground/.env`를 만든다. 개별 실행 전에 `AUTH_SECRET`을 설정한다.
+- 독립 앱은 `npm run create -- <경로> --template next`로 생성한다. 자세한 절차는 `README.md`를 따른다.

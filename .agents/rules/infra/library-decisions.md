@@ -42,8 +42,8 @@ paths:
 
 | 보류 대상    | 현재 선택과 근거                                                                                                             | 재검토 조건                        |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| TypeScript 7 | 6.0.3 유지. typescript-eslint 8.73.0의 TypeScript 지원 범위는 `>=4.8.4 <6.1.0`                                               | parser와 Next 도구 체인이 7 지원   |
-| ESLint 10    | 9.39.5 유지. ESLint 9는 지원이 끝났지만 eslint-config-next 16.4.6이 쓰는 eslint-plugin-react 7.37.5 peer가 `^9.7`까지만 지원 | React 플러그인 및 커스텀 규칙 호환 |
+| TypeScript 7 | 6.0.3 유지. typescript-eslint 8.75.0의 TypeScript 지원 범위는 `>=4.8.4 <6.1.0`                                               | parser와 Next 도구 체인이 7 지원   |
+| ESLint 10    | 9.39.5 유지. ESLint 9는 지원이 끝났지만 eslint-config-next 16.5.1이 쓰는 eslint-plugin-react 7.37.5 peer가 `^9.7`까지만 지원 | React 플러그인 및 커스텀 규칙 호환 |
 | npm 12       | Node LTS에 동봉된 npm 11.20.0으로 설치 정책 통일                                                                             | 별도 메이저 전환 검증              |
 
 근거: [Node LTS](https://nodejs.org/en/blog/release/v26.13.1), [Next registry](https://registry.npmjs.org/next/latest), [React registry](https://registry.npmjs.org/react/latest), [TypeScript ESLint 지원](https://typescript-eslint.io/users/dependency-versions/), [React ESLint peer](https://registry.npmjs.org/eslint-plugin-react/latest), [Next Jest 구성](https://nextjs.org/docs/app/guides/testing/jest), [ESLint 지원 정책](https://eslint.org/version-support).
@@ -56,14 +56,16 @@ paths:
 
 - Toast UI Editor 3.2.3과 React wrapper 3.2.4는 보안 패치 대상 배포물을 고정하기 위해 정확한 버전으로 설치한다. 두 버전은 업스트림의 마지막 릴리스다. wrapper도 같은 에디터를 사용하도록 override한다. DOMPurify는 직접 의존성 3.5.0으로 고정하고 에디터의 전이 의존성에도 같은 버전을 적용한다.
 - `apps/playground/scripts/patch-toast-ui.mjs`는 전체 설치와 운영 의존성만 설치할 때 모두 `postinstall`에서 실행된다. 에디터·뷰어의 ESM·UMD 네 파일에 내장된 DOMPurify 2.3.3을 제거한다. ESM은 설치된 DOMPurify를 import하고, UMD는 해당 버전의 CJS 구현과 라이선스를 포함한다. `customHTMLSanitizer`와 관계없이 에디터 자체의 정제 호출에도 패치가 적용된다.
+- Playground의 폼 검증과 상세 화면은 `src/entities/post/lib/postHtml.ts`의 `getPostMarkup`으로 본문을 정제한다. DOMPurify의 HTML 프로필에 `style`·`form` 태그와 `style`·`hidden` 속성 금지를 추가한다. 저장·응답 시의 HTML 정제는 API 서버에서도 수행해야 한다.
 - 저장된 본문은 `src/entities/post/ui/Editor.tsx`가 설치된 DOMPurify로 정제한 뒤 `setHTML`로 편집기에 넣는다. Toast UI의 `setHTML`은 정제하기 전에 현재 문서의 DOM을 만들어 본문의 이벤트 핸들러가 실행될 수 있다. `initialValue`는 Markdown으로 해석되어 코드 블록에 빈 줄이 있으면 예외를 내므로 본문 전달에 쓰지 않는다. 같은 파일이 Toast UI의 다음 동작도 보완한다.
   - 편집기가 만들 태그 이름을 정하는 `data-raw-html` 속성은 본문에서 받지 않는다.
   - `setHTML`은 `<br>`마다 블록을 새로 만든다. 편집기가 빈 블록, 이미지, 줄바꿈으로 끝나는 코드 뒤에 붙여 내보내는 블록 끝의 `<br>`은 지우고, 블록 안의 `<br>`은 공백(코드에서는 줄바꿈)으로 바꿔 넣는다.
   - 편집기가 내보낸 HTML은 링크 주소가 한 겹 더 이스케이프되어 있어 폼에 넘기기 전에 되돌린다.
   - 편집기가 처음 채우는 내용, 폼에서 넣는 본문, 모드 전환이 만드는 변환은 플러그인으로 실행 취소 이력에서 뺀다.
   - React 래퍼는 편집기 인스턴스를 해제하지 않는다. `Editor`가 마운트 시 인스턴스를 보관하고 레이아웃 효과의 정리 단계에서 `destroy()`를 호출해 문서 이벤트 리스너를 제거한다.
-- 패치는 Playground와 React Editor의 실제 에디터 해석 위치가 같은지, 설치된 DOMPurify가 `apps/playground/package.json`의 버전인지 확인하고 원본·결과와 DOMPurify 배포물의 SHA-256을 검증하며, 예상하지 못한 파일에서는 실패한다. 반복 실행은 안전하다. Playground의 `predev`·`prebuild`와 키트 루트의 `prebuild`도 적용 상태를 검사한다. 루트 검증은 Turbo cache hit에서도 실행된다. `--ignore-scripts`로 설치했다면 `npm run postinstall`을 실행해야 한다. Docker는 설치 전에 패치 스크립트를 복사한다.
+- 패치는 Playground와 React Editor의 실제 에디터 해석 위치가 같은지, 설치된 DOMPurify가 `apps/playground/package.json`의 버전인지 확인하고 패치 전후의 에디터·뷰어와 앱·에디터가 각각 사용하는 DOMPurify의 ESM·CJS 배포물 SHA-256을 검증한다. 예상하지 못한 파일에서는 실패한다. 반복 실행은 안전하다. Playground의 `predemo`·`predev`·`prebuild`와 키트 루트의 `prebuild`도 적용 상태를 검사한다. 루트 검증은 Turbo cache hit에서도 실행된다. `--ignore-scripts`로 설치했다면 `npm run postinstall`을 실행해야 한다. Docker는 설치 전에 패치 스크립트를 복사한다.
 - Toast UI 또는 DOMPurify 버전을 올릴 때는 루트 `package.json`의 `overrides`를 같은 버전으로 바꾸고 패치의 해시와 정제 동작을 함께 검증한다. `npm test`의 에디터 보안·HTML 왕복 테스트, 실제 브라우저의 작성·수정·저장, 타입·lint·production build를 통과해야 한다. CI는 `npm audit`으로 운영 및 개발 의존성을 검사한다.
+- Playground의 개발 의존성 `parse5` 8.1.1은 데모와 mock의 게시글 본문 검색에서 HTML을 텍스트로 변환한다. HTML 정제 용도로 사용하지 않는다.
 - 설치 패치가 해시를 고정한 `@toast-ui/editor`와 `dompurify`, 에디터와 함께 올리는 `@toast-ui/react-editor`는 Dependabot의 버전·보안 묶음에서 제외해 개별 PR로 받는다(`.github/dependabot.yml`). 에디터나 DOMPurify의 새 버전에서는 설치 패치가 실패하므로 그 PR은 해시를 다시 고정하기 전까지 CI를 통과하지 못하고, 다른 의존성의 묶음 업데이트는 막지 않는다.
 
 <!-- kit-only:end -->
@@ -71,7 +73,7 @@ paths:
 ## 공통 의존성 보안
 
 - [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249) 및 [추가 취약점](https://github.com/advisories/GHSA-3924-r96c-gp9w)은 `>=7 <11.0.10`의 override로 11.0.10을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에 14.0.6을 적용한다.
-- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.0을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
+- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.2을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
 - `npm audit`으로 운영 및 개발 의존성을 확인한다.
 
 ## 결정 요약
@@ -153,7 +155,7 @@ paths:
 
 ## Toast UI Editor → TipTap/Lexical
 
-- **현황**: `@toast-ui/editor` + `@toast-ui/react-editor`. 작성·수정의 공용 `PostForm`에서 `ContentsEditor`가 `Editor`를 클라이언트 전용으로 로드한다. 게시글 상세는 저장된 HTML을 표시한다. React 19 override를 적용한다. 업스트림 저장소(nhn/tui.editor)는 2026-11-15에 유지보수 종료를 공지하고 보관되었다. 마지막 릴리스인 에디터 3.2.3과 React wrapper 3.2.4를 사용하며 내장 DOMPurify는 2.3.3 그대로다. npm 레지스트리는 두 패키지의 모든 버전을 지원 종료(deprecated)로 표시해 설치할 때 경고를 출력한다.
+- **현황**: `@toast-ui/editor` + `@toast-ui/react-editor`. 작성·수정의 공용 `PostForm`에서 `ContentsEditor`가 `Editor`를 클라이언트 전용으로 로드한다. 게시글 상세는 정제한 HTML을 표시한다. React 19 override를 적용한다. 업스트림 저장소(nhn/tui.editor)는 2026-11-15에 유지보수 종료를 공지하고 보관되었다. 마지막 릴리스인 에디터 3.2.3과 React wrapper 3.2.4를 사용하며 내장 DOMPurify는 2.3.3 그대로다. npm 레지스트리는 두 패키지의 모든 버전을 지원 종료(deprecated)로 표시해 설치할 때 경고를 출력한다.
 - **교체 찬**:
   - Toast UI 배포물의 오래된 DOMPurify는 [의존성 보안 패치](#의존성-보안-패치)로 교체한다. 상위 패키지가 수정된 정제기를 배포하기 전까지 설치 패치와 HTML 왕복 검증을 직접 유지해야 한다.
   - 번들 크기(Toast UI 3.2MB+) 큼
@@ -213,7 +215,7 @@ paths:
 - **교체 찬**: ky/ofetch는 재시도(retry), 타임아웃, 인터셉터, 훅을 제공 → 공통 에러 처리 일원화
 - **교체 반**:
   - 교체 시 서버 전용 모듈과 기능별 서버 액션의 동작을 함께 검증해야 함
-  - 재시도/타임아웃 현재 요구 없음
+  - 자동 재시도는 사용하지 않는다. 조회의 시간 제한은 내장 `AbortSignal`로 처리할 수 있다.
   - 현재 요청 정책을 구현하는 데 추가 의존성이 필요하지 않음
 - **비용**: Small (래퍼 교체 자체는 쉽지만 서버 액션 동작 검증 필요)
 - **결정**: **유지 (자체 `fetchApi`)**

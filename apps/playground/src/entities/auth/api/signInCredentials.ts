@@ -1,11 +1,6 @@
-import { z } from 'zod';
-
-import { type SignInReq } from './types';
+import { CallbackResSchema, type CredentialsReq, CsrfResSchema } from './types';
 
 type SignInResult = 'success' | 'invalid-credentials' | 'unavailable';
-
-const CsrfResSchema = z.object({ csrfToken: z.string().min(1) });
-const CallbackResSchema = z.object({ url: z.string() });
 
 const requestOptions = {
   cache: 'no-store',
@@ -14,10 +9,11 @@ const requestOptions = {
 } satisfies RequestInit;
 
 /** Auth.js의 CSRF 검증과 이메일 인증 결과를 페이지 이동 없이 처리한다. */
-export async function signInCredentials(
-  { email, password }: SignInReq,
-  origin: string
-): Promise<SignInResult> {
+export async function signInCredentials({
+  email,
+  password,
+}: CredentialsReq): Promise<SignInResult> {
+  const { origin } = window.location;
   const csrf = await fetch(new URL('/api/auth/csrf', origin), requestOptions);
   if (!csrf.ok) return 'unavailable';
 
