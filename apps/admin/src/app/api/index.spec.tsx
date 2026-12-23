@@ -41,7 +41,7 @@ let server: Server;
 let origin: string;
 
 beforeEach(async () => {
-  const api = createAdminApi(password);
+  const api = await createAdminApi(password);
   server = createServer((req, res) =>
     api(req, res, () => {
       res.statusCode = 418;
@@ -134,7 +134,7 @@ it('잘못된 운영자 설정을 시작 전에 거절하고 일반 경로를 �
     password.slice(0, 11),
     password.repeat(4),
   ]) {
-    expect(() => createAdminApi(value)).toThrow(/ADMIN_PASSWORD/);
+    await expect(createAdminApi(value)).rejects.toThrow(/ADMIN_PASSWORD/);
   }
   expect((await send('/members')).status).toBe(418);
 });
@@ -241,6 +241,17 @@ it('로그인 실패 횟수를 제한하고 대기 시간이 지나면 다시 �
   expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
   jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
   await login();
+
+  const attempts = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      send('/api/session', {
+        method: 'POST',
+        body: { password: randomUUID() },
+      })
+    )
+  );
+  expect(attempts.filter(attempt => attempt.status === 401)).toHaveLength(5);
+  expect(attempts.filter(attempt => attempt.status === 429)).toHaveLength(1);
 });
 
 it('과도한 본문, 깨진 JSON, 추가 필드와 허용되지 않은 메서드를 거절한다', async () => {

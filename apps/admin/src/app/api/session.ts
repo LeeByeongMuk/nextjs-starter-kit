@@ -1,5 +1,6 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { promisify } from 'node:util';
 
 import { ApiError, checkOrigin, readJson } from './http';
 import { LoginReqSchema, parse } from './types';
@@ -9,16 +10,27 @@ const MAX_SESSIONS = 64;
 const FAILURE_WINDOW = 60_000;
 const MAX_FAILURES = 5;
 
-function digest(value: string) {
-  return createHash('sha256').update(value).digest();
+const deriveKey = promisify(argon2);
+
+function hashPassword(message: string, salt: Buffer) {
+  return deriveKey('argon2id', {
+    message,
+    nonce: salt,
+    memory: 19 * 1024,
+    passes: 2,
+    parallelism: 1,
+    tagLength: 32,
+  });
 }
 
 /** 운영자 한 명의 브라우저별 세션과 실패 횟수를 서버 인스턴스에 격리한다. */
-export function createSessions(password: string) {
+export async function createSessions(password: string) {
   if (password.trim().length < 12 || password.length > 128) {
     throw new Error('ADMIN_PASSWORD는 12~128자로 설정해 주세요.');
   }
-  const expected = digest(password);
+  const salt = randomBytes(16);
+  const expected = await hashPassword(password, salt);
+  let verifying = 0;
   const sessions = new Map<string, number>();
   let failures: number[] = [];
   let lastExpiry = 0;
@@ -48,21 +60,29 @@ export function createSessions(password: string) {
       return { authenticated: false, expiresAt: null };
     }
 
-    function login(body: unknown) {
-      const now = Date.now();
-      failures = failures.filter(at => at + FAILURE_WINDOW > now);
-      if (failures.length >= MAX_FAILURES) {
-        res.setHeader(
-          'Retry-After',
-          Math.ceil((failures[0] + FAILURE_WINDOW - now) / 1000)
-        );
+    async function login(body: unknown) {
+      const started = Date.now();
+      failures = failures.filter(at => at + FAILURE_WINDOW > started);
+      // 비동기 검증 중인 시도도 포함해 동시 요청의 메모리 사용량을 제한한다.
+      if (failures.length + verifying >= MAX_FAILURES) {
+        const seconds = failures.length
+          ? Math.ceil((failures[0] + FAILURE_WINDOW - started) / 1000)
+          : 1;
+        res.setHeader('Retry-After', seconds);
         throw new ApiError(429, 'rate_limited');
       }
       const input = parse(LoginReqSchema, body);
-      if (!timingSafeEqual(expected, digest(input.password))) {
-        failures.push(now);
-        throw new ApiError(401, 'unauthorized');
+      verifying++;
+      try {
+        const actual = await hashPassword(input.password, salt);
+        if (!timingSafeEqual(expected, actual)) {
+          failures.push(Date.now());
+          throw new ApiError(401, 'unauthorized');
+        }
+      } finally {
+        verifying--;
       }
+      const now = Date.now();
       failures = [];
       sessions.delete(token);
       for (const [key, expiry] of sessions) {

@@ -46,6 +46,7 @@
 - 2차 관리자 앱과 3차 CLI를 각각 `11d228f`, `e519185`로 기록했다.
 - 서버, 공통 목록, 인증 화면을 별도 작업 트리에서 병렬로 구현했다. 회원과 게시글은 각 모드에서 같은 화면을 쓰며 생성 프로젝트에도 [서버 계약](../../../packages/cli/template-assets/admin/rules/architecture/data-fetching.md)과 실행 안내가 포함된다.
 - 독립 검토에서 재현한 저장 도중 입력 유실, 이전 로그아웃의 늦은 응답, 뒤로 가기 뒤 삭제된 행 잔류, 재조회 후 검색 초점 이동을 보완했다. WebKit에서 편집 후 목록으로 돌아올 때 초점이 사라지는 사례도 수정했다.
+- [첫 CodeQL 검사](https://github.com/LeeByeongMuk/nextjs-starter-kit/runs/158696827069)에서 지적한 비밀번호 검증을 [Node.js 내장 Argon2id](https://nodejs.org/api/crypto.html#cryptoargon2algorithm-parameters-callback)로 변경했다. 서버마다 16바이트 솔트를 만들고 [OWASP 설정](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id) 중 메모리 19MiB, 반복 2회와 병렬도 1을 사용한다. 비동기 검증 중인 요청도 시도 제한에 포함한다.
 - `playwright/test` 진입점을 사용해 Next.js의 선택적 의존성 때문에 운영 설치에 브라우저 도구가 들어오는 문제를 해결했다.
 
 ### Model Fit
@@ -61,10 +62,10 @@
 | 기존 작업           | `git diff --cached --check`, lint-staged와 commitlint                                                                                            | 두 커밋 모두 통과                                                                                                                                                                                   |
 | AC-01, AC-05        | 원본 `npm run test:admin:browser`, 생성 앱 `npm run test:browser`                                                                                | 각각 종료 코드 0. Chromium 161, Firefox 162, WebKit 27.2에서 각 8개씩 총 48개 통과. 기본 모드는 인증·API 요청 없이 저장·새로고침·초기화 성공                                                        |
 | AC-01, AC-02, AC-05 | 원본 `npm run dev:admin:api`, 생성 앱 `npm run start:api`와 Chromium                                                                             | 설정 누락 시 시작 거절. 임시 비밀번호로 직접 편집 주소에 진입해 로그인·수정·로그아웃 성공. 손상된 로컬 저장값 보존. 회원과 게시글을 320~1440px의 9개 너비에서 검사하고 밝은 화면과 어두운 화면 확인 |
-| AC-02, AC-03        | `src/app/api/index.spec.tsx`, `src/app/session.spec.tsx`, `DataList.spec.tsx`와 브라우저 테스트                                                  | 미인증 401, 출처 위반 403, 로그인 제한 429, 만료·탭 간 로그아웃 확인. 24건 중 8건씩 조회, 검색·필터·정렬, 추가 조회 실패 후 재시도와 URL 복원 성공                                                  |
+| AC-02, AC-03        | `src/app/api/index.spec.tsx`, `src/app/session.spec.tsx`, `DataList.spec.tsx`와 브라우저 테스트                                                  | 미인증 401, 출처 위반 403, 동시 로그인 6건 중 1건은 429로 제한, 만료·탭 간 로그아웃 확인. 24건 중 8건씩 조회, 검색·필터·정렬, 추가 조회 실패 후 재시도와 URL 복원 성공                              |
 | AC-04, AC-05        | `e2e/admin.e2e.ts`에서 독립 세션과 여러 탭 사용                                                                                                  | 회원 등록·수정, 게시글 작성·수정·삭제 및 키보드 초점 복귀 성공. 중복 이메일과 오래된 수정·삭제는 409로 거절하고 작성 중 값 유지                                                                     |
 | AC-06               | `npm pack -w @frontend-kit/cli --offline` 후 템플릿별 빈 캐시에서 `npm exec --offline` 실행, `npm run create` 결과와 `diff -qr` 비교             | 종료 코드 0. 배포 파일 4개 확인. next·admin 생성 경로별 차이 없음. 두 앱을 빌드한 뒤 브라우저에서 확인                                                                                              |
-| AC-06               | 루트와 생성 앱에서 `npm ci --no-audit`, `npm run tsc`, `npm run lint`, `npm run prettier`, `npm test -- --coverage --runInBand`, `npm run build` | 모두 종료 코드 0. 루트 580개, 독립 Admin 68개·Next 17개 통과. 네 지표 모두 기준 통과. Admin은 구문 94.74%, 분기 91.36%, 함수 85.77%, 행 94.74%                                                      |
+| AC-06               | 루트와 생성 앱에서 `npm ci --no-audit`, `npm run tsc`, `npm run lint`, `npm run prettier`, `npm test -- --coverage --runInBand`, `npm run build` | 모두 종료 코드 0. 루트 580개, 독립 Admin 68개·Next 17개 통과. 네 지표 모두 기준 통과. Admin은 구문 94.76%, 분기 91.40%, 함수 85.77%, 행 94.76%                                                      |
 | AC-06               | 원본 `npm run build:admin:api`, 생성 앱 `npm run build:api`, 분리한 운영 환경에서 `npm ci --omit=dev --no-audit`                                 | 모두 종료 코드 0. API 빌드 성공. 운영 설치에서 Playwright, Vite, TypeScript와 ESLint 제외 확인                                                                                                      |
 
 ## 남은 위험

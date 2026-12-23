@@ -6,8 +6,8 @@ import { ApiError, readJson } from './http';
 import { createSessions } from './session';
 
 /** 로컬 개발과 미리보기가 공유하는 동일 출처 관리자 API */
-export function createAdminApi(password: string) {
-  const sessions = createSessions(password);
+export async function createAdminApi(password: string) {
+  const sessions = await createSessions(password);
   const collections = createCollections();
 
   async function route(req: IncomingMessage, res: ServerResponse) {
