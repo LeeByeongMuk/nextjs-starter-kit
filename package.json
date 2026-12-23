@@ -40,14 +40,14 @@
     "parse5@>=7 <8.1.1": "8.1.1"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.4",
     "@frontend-kit/eslint-config": "1.0.0",
     "eslint": "^9.39.5",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "lint-staged": "^17.6.2",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
     "turbo": "2.11.17",
     "typescript": "^6.0.3"
   },
