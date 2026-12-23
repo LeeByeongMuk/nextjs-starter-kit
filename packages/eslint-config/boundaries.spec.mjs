@@ -32,7 +32,7 @@ function fixture() {
     name: 'fixture',
     workspaces: ['apps/*', 'packages/*'],
   });
-  for (const name of ['one', 'two']) {
+  for (const name of ['one', 'two', 'admin']) {
     write(`apps/${name}/package.json`, { name: `@frontend-kit/${name}` });
     write(`apps/${name}/tsconfig.json`, {
       compilerOptions: {
@@ -58,6 +58,10 @@ function fixture() {
     );
     write(`apps/${name}/src/views/home/index.ts`, 'export const home = 1;\n');
   }
+  write(
+    'apps/one/src/app/page.tsx',
+    'export default function Page() { return null; }\n'
+  );
   write('packages/ui/package.json', {
     name: '@frontend-kit/ui',
     exports: { '.': './src/index.ts' },
@@ -85,6 +89,29 @@ async function lintAt(consumer, file, source, config) {
 }
 
 const fsdOnly = app => [...base, fsdConfig(app), workspaceConfig(app)];
+const adminConfig = app => [...reactConfig(app), fsdConfig(app)];
+
+test.each(['@views/home', '@frontend-kit/ui'])(
+  'Admin 진입점에서 공개 API %s를 허용한다',
+  async source => {
+    fixture();
+    expect(
+      await lintAt('apps/admin', 'src/app/main.tsx', code(source), adminConfig)
+    ).toEqual([]);
+  }
+);
+
+test.each([
+  ['src/shared/lib/value.ts', '@views/home', 'boundaries/dependencies'],
+  ['src/app/main.tsx', '@features/item/model/item', 'boundaries/dependencies'],
+  ['src/app/main.tsx', '@frontend-kit/one', 'workspace/imports'],
+  ['vite.config.ts', '../two/src/shared/lib/value', 'workspace/imports'],
+])('Admin에서 잘못된 참조를 차단한다 (%s, %s)', async (file, source, rule) => {
+  fixture();
+  expect(await lintAt('apps/admin', file, code(source), adminConfig)).toContain(
+    rule
+  );
+});
 
 test('FSD 공개 API의 정상 참조는 허용한다', async () => {
   fixture();
@@ -191,6 +218,9 @@ test('React, Next 조합에서도 기존 주석 및 훅 규칙을 적용한다',
   expect(
     await lintAt('packages/ui', 'src/Button.tsx', brokenHook, reactConfig)
   ).toContain('react-hooks/rules-of-hooks');
+  expect(
+    await lintAt('apps/admin', 'src/app/main.tsx', brokenHook, adminConfig)
+  ).toContain('react-hooks/rules-of-hooks');
 });
 
 test.each([
@@ -270,6 +300,10 @@ test('구성 파일의 별칭 경계 이탈과 독립 앱의 vendor deep import�
   ).toContain('workspace/imports');
   mkdirSync(join(root, 'standalone'), { recursive: true });
   write('standalone/package.json', { name: 'next' });
+  write(
+    'standalone/src/app/page.tsx',
+    'export default function Page() { return null; }\n'
+  );
   write('standalone/vendor/ui/package.json', {
     name: '@frontend-kit/ui',
     exports: { '.': './src/index.ts' },

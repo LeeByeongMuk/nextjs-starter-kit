@@ -1,0 +1,59 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+
+import MarkdownEditor from './MarkdownEditor';
+
+function Field({ initial }: { initial: string }) {
+  const [value, setValue] = useState(initial);
+  return <MarkdownEditor label="문서" value={value} onChange={setValue} />;
+}
+
+it('선택한 문구에만 서식을 입히고 같은 문구를 계속 선택한다', () => {
+  render(<Field initial="첫 줄과 다음 줄" />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(4, 8);
+  fireEvent.click(screen.getByRole('button', { name: '굵게' }));
+  expect(editor).toHaveValue('첫 줄과 **다음** 줄');
+  expect(editor).toHaveFocus();
+  expect(editor.selectionStart).toBe(7);
+  expect(editor.selectionEnd).toBe(9);
+});
+
+it('줄 단위 서식은 선택 시작 줄부터 적용하고 끝에 걸친 빈 선택은 제외한다', () => {
+  render(<Field initial={'목차\n첫 항목\n둘째 항목\n예외'} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(4, editor.value.indexOf('예외'));
+  fireEvent.click(screen.getByRole('button', { name: '목록' }));
+  expect(editor).toHaveValue('목차\n- 첫 항목\n- 둘째 항목\n예외');
+});
+
+it('빈 편집기에서 미리보기를 열고 마크다운을 입력하면 표를 표시한다', () => {
+  render(<Field initial="" />);
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(
+    screen.getByText('본문을 입력하면 여기에 표시됩니다.')
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '| 이름 |\n| --- |\n| 민수 |' },
+  });
+  expect(screen.getByRole('cell', { name: '민수' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '미리보기 닫기' }));
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('미리보기에서 HTML, 외부 이미지, 스크립트 링크를 활성화하지 않는다', () => {
+  const { container } = render(
+    <Field
+      initial={
+        '<img src="https://example.com/x">\n\n![사진](https://example.com/y)\n\n[위험](javascript:alert) [안내](https://example.com)'
+      }
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('img')).toBeNull();
+  expect(screen.getByText('사진')).toBeInTheDocument();
+  expect(screen.getByRole('link')).toHaveAttribute(
+    'href',
+    'https://example.com'
+  );
+});

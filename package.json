@@ -10,11 +10,13 @@
   "scripts": {
     "dev": "npm run dev -w @frontend-kit/starter --",
     "dev:playground": "npm run dev -w @frontend-kit/playground --",
+    "dev:admin": "npm run dev -w @frontend-kit/admin --",
     "mock": "npm run mock -w @frontend-kit/playground --",
     "prebuild": "node apps/playground/scripts/patch-toast-ui.mjs --check",
     "build": "turbo run build",
     "start": "npm run start -w @frontend-kit/starter --",
     "start:playground": "npm run start -w @frontend-kit/playground --",
+    "start:admin": "npm run start -w @frontend-kit/admin --",
     "lint": "turbo run lint lint:root",
     "lint:root": "eslint eslint.config.mjs .lintstagedrc.mjs commitlint.config.mjs scripts",
     "lint:fix": "eslint . --fix",

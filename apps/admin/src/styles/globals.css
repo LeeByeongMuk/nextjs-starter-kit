@@ -1,0 +1,26 @@
+@import 'tailwindcss';
+@import '@frontend-kit/ui/styles.css';
+@plugin '@tailwindcss/forms';
+
+@layer base {
+  :root {
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--line) var(--paper);
+    caret-color: var(--accent);
+  }
+
+  :where(th, td) {
+    text-align: start;
+  }
+
+  :where(a, button, input, textarea, select) {
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  :where(input, select, textarea):focus {
+    border-color: var(--accent);
+    --tw-ring-color: var(--accent);
+  }
+}

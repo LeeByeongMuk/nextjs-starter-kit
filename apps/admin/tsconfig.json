@@ -1,0 +1,19 @@
+{
+  "extends": "@frontend-kit/typescript-config/react.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": ["node", "jest", "vite/client"],
+    "paths": {
+      "@app/*": ["./src/app/*"],
+      "@views/*": ["./src/views/*"],
+      "@widgets/*": ["./src/widgets/*"],
+      "@features/*": ["./src/features/*"],
+      "@entities/*": ["./src/entities/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@styles/*": ["./src/styles/*"],
+      "@public/*": ["./public/*"]
+    }
+  },
+  "include": ["src", "jest.setup.ts", "vite.config.ts"],
+  "exclude": ["build", "node_modules", "vendor"]
+}

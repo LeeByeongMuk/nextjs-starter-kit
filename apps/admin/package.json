@@ -1,0 +1,58 @@
+{
+  "name": "@frontend-kit/admin",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "26.x",
+    "npm": "11.20.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --incremental false && vite build",
+    "start": "vite preview",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --check src *.ts *.mjs *.js *.json index.html",
+    "prettier:fix": "prettier --write src *.ts *.mjs *.js *.json index.html",
+    "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
+    "tsc": "tsc --incremental false"
+  },
+  "dependencies": {
+    "@frontend-kit/ui": "1.0.0",
+    "@hookform/resolvers": "^7.0.14",
+    "@tanstack/react-table": "^9.3.7",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-markdown": "^10.1.0",
+    "react-router": "^8.5.5",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@frontend-kit/eslint-config": "1.0.0",
+    "@frontend-kit/typescript-config": "1.0.0",
+    "@tailwindcss/forms": "^0.5.11",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "jest-fixed-jsdom": "^0.0.11",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.2",
+    "tailwindcss": "^4.3.5",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5"
+  },
+  "type": "module"
+}
