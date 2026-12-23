@@ -3,7 +3,7 @@
 | 항목    | 내용                                                                             |
 | ------- | -------------------------------------------------------------------------------- |
 | 실행 ID | `admin-integration`                                                              |
-| 상태    | `VERIFYING`                                                                      |
+| 상태    | `COMPLETE`                                                                       |
 | 갱신일  | 2026-12-24                                                                       |
 | 기준    | [제품 범위](../../../PRODUCT.md), [관리자 원본과 CLI](../admin-starter/brief.md) |
 
@@ -25,7 +25,7 @@
 - [x] `AC-03` 회원과 게시글은 서버에서 검색·필터·정렬 후 한 요청에 최대 8건과 전체 결과 수를 돌려준다. 페이지와 더 보기는 주소 복원, 추가 조회, 조건 변경, 늦은 응답과 실패 후 재시도를 처리한다.
 - [x] `AC-04` 상세 직접 진입, 회원 등록·수정, 글 작성·수정·삭제가 다른 브라우저에 반영된다. 서버는 입력과 중복 이메일을 검사하고 오래된 수정과 삭제를 거절한다.
 - [x] `AC-05` Chromium·Firefox·WebKit에서 로그인과 실제 목록 및 편집 흐름을 확인한다. 좁은 화면, 키보드, 오류 복구를 포함한다.
-- [ ] `AC-06` 독립 앱과 저장소의 실행 안내를 갱신하고, 두 CLI 경로의 파일 일치와 루트·두 생성 앱의 품질 게이트를 확인한다.
+- [x] `AC-06` 독립 앱과 저장소의 실행 안내를 갱신하고, 두 CLI 경로의 파일 일치와 루트·두 생성 앱의 품질 게이트를 확인한다.
 
 ## 결정 기록
 
@@ -48,26 +48,29 @@
 - 독립 검토에서 재현한 저장 도중 입력 유실, 이전 로그아웃의 늦은 응답, 뒤로 가기 뒤 삭제된 행 잔류, 재조회 후 검색 초점 이동을 보완했다. WebKit에서 편집 후 목록으로 돌아올 때 초점이 사라지는 사례도 수정했다.
 - [첫 CodeQL 검사](https://github.com/LeeByeongMuk/nextjs-starter-kit/runs/158696827069)에서 지적한 비밀번호 검증을 [Node.js 내장 Argon2id](https://nodejs.org/api/crypto.html#cryptoargon2algorithm-parameters-callback)로 변경했다. 서버마다 16바이트 솔트를 만들고 [OWASP 설정](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id) 중 메모리 19MiB, 반복 2회와 병렬도 1을 사용한다. 비동기 검증 중인 요청도 시도 제한에 포함한다.
 - `playwright/test` 진입점을 사용해 Next.js의 선택적 의존성 때문에 운영 설치에 브라우저 도구가 들어오는 문제를 해결했다.
+- `feat/admin-starter`를 푸시하고 담당자를 지정해 [PR #210](https://github.com/LeeByeongMuk/nextjs-starter-kit/pull/210)을 열었다. 기능 변경의 마지막 커밋 `da8d9ea`에서 GitHub 검사 6개가 통과했다. 새 PR과 #209의 병합은 범위에서 제외했다.
 
 ### Model Fit
 
-- 결정은 `stay`이며 주 모델은 `openai/gpt-6.3-astra`, 노력 수준은 호스트 기본값으로 유지한다. 다음 실행에 대한 모델 변경 권고와 별도 공급자 사용은 없다.
+- 결정은 `stay`다. 주 세션과 호스트의 기본 추론 설정을 유지한다. 호스트가 제공하는 병렬 작업 모델 중 `openai/gpt-6.3-astra`를 선택했다. 다음 실행에 대한 모델 변경 권고와 별도 공급자 사용은 없다.
 - 호스트의 모델 목록에서 도구와 병렬 작업을 지원하는 동일 모델을 확인했다. 이전 단계에서 이 모델로 두 템플릿을 검증했다. 인증 경계와 교차 검증에 높은 노력을, 범위가 좁은 화면 변경에는 기본 노력을 배정한다. 필수 기능으로 제외한 다른 모델은 없다.
 - 비교 평가가 없어 신뢰도는 낮다. 외부 모델 전환으로 기존 작업 맥락을 잃을 이점이 확인되지 않았다. 현재 모델에서 계속 실행하고 수용 조건을 충족하지 못하거나 호스트 지원이 바뀌면 재검토한다.
 
 ## 검증 증거
 
-| 대상                | 방법                                                                                                                                             | 결과                                                                                                                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 기존 작업           | `git diff --cached --check`, lint-staged와 commitlint                                                                                            | 두 커밋 모두 통과                                                                                                                                                                                   |
-| AC-01, AC-05        | 원본 `npm run test:admin:browser`, 생성 앱 `npm run test:browser`                                                                                | 각각 종료 코드 0. Chromium 161, Firefox 162, WebKit 27.2에서 각 8개씩 총 48개 통과. 기본 모드는 인증·API 요청 없이 저장·새로고침·초기화 성공                                                        |
-| AC-01, AC-02, AC-05 | 원본 `npm run dev:admin:api`, 생성 앱 `npm run start:api`와 Chromium                                                                             | 설정 누락 시 시작 거절. 임시 비밀번호로 직접 편집 주소에 진입해 로그인·수정·로그아웃 성공. 손상된 로컬 저장값 보존. 회원과 게시글을 320~1440px의 9개 너비에서 검사하고 밝은 화면과 어두운 화면 확인 |
-| AC-02, AC-03        | `src/app/api/index.spec.tsx`, `src/app/session.spec.tsx`, `DataList.spec.tsx`와 브라우저 테스트                                                  | 미인증 401, 출처 위반 403, 동시 로그인 6건 중 1건은 429로 제한, 만료·탭 간 로그아웃 확인. 24건 중 8건씩 조회, 검색·필터·정렬, 추가 조회 실패 후 재시도와 URL 복원 성공                              |
-| AC-04, AC-05        | `e2e/admin.e2e.ts`에서 독립 세션과 여러 탭 사용                                                                                                  | 회원 등록·수정, 게시글 작성·수정·삭제 및 키보드 초점 복귀 성공. 중복 이메일과 오래된 수정·삭제는 409로 거절하고 작성 중 값 유지                                                                     |
-| AC-06               | `npm pack -w @frontend-kit/cli --offline` 후 템플릿별 빈 캐시에서 `npm exec --offline` 실행, `npm run create` 결과와 `diff -qr` 비교             | 종료 코드 0. 배포 파일 4개 확인. next·admin 생성 경로별 차이 없음. 두 앱을 빌드한 뒤 브라우저에서 확인                                                                                              |
-| AC-06               | 루트와 생성 앱에서 `npm ci --no-audit`, `npm run tsc`, `npm run lint`, `npm run prettier`, `npm test -- --coverage --runInBand`, `npm run build` | 모두 종료 코드 0. 루트 580개, 독립 Admin 68개·Next 17개 통과. 네 지표 모두 기준 통과. Admin은 구문 94.76%, 분기 91.40%, 함수 85.77%, 행 94.76%                                                      |
-| AC-06               | 원본 `npm run build:admin:api`, 생성 앱 `npm run build:api`, 분리한 운영 환경에서 `npm ci --omit=dev --no-audit`                                 | 모두 종료 코드 0. API 빌드 성공. 운영 설치에서 Playwright, Vite, TypeScript와 ESLint 제외 확인                                                                                                      |
+| 대상                | 방법                                                                                                                                                                                   | 결과                                                                                                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 기존 작업           | `git diff --cached --check`, lint-staged와 commitlint                                                                                                                                  | 두 커밋 모두 통과                                                                                                                                                                                   |
+| AC-01, AC-05        | 원본 `npm run test:admin:browser`, 생성 앱 `npm run test:browser`                                                                                                                      | 각각 종료 코드 0. Chromium 161, Firefox 162, WebKit 27.2에서 각 8개씩 총 48개 통과. 기본 모드는 인증·API 요청 없이 저장·새로고침·초기화 성공                                                        |
+| AC-01, AC-02, AC-05 | 원본 `npm run dev:admin:api`, 생성 앱 `npm run start:api`와 Chromium                                                                                                                   | 설정 누락 시 시작 거절. 임시 비밀번호로 직접 편집 주소에 진입해 로그인·수정·로그아웃 성공. 손상된 로컬 저장값 보존. 회원과 게시글을 320~1440px의 9개 너비에서 검사하고 밝은 화면과 어두운 화면 확인 |
+| AC-02, AC-03        | `src/app/api/index.spec.tsx`, `src/app/session.spec.tsx`, `DataList.spec.tsx`와 브라우저 테스트                                                                                        | 미인증 401, 출처 위반 403, 동시 로그인 6건 중 1건은 429로 제한, 만료·탭 간 로그아웃 확인. 24건 중 8건씩 조회, 검색·필터·정렬, 추가 조회 실패 후 재시도와 URL 복원 성공                              |
+| AC-04, AC-05        | `e2e/admin.e2e.ts`에서 독립 세션과 여러 탭 사용                                                                                                                                        | 회원 등록·수정, 게시글 작성·수정·삭제 및 키보드 초점 복귀 성공. 중복 이메일과 오래된 수정·삭제는 409로 거절하고 작성 중 값 유지                                                                     |
+| AC-06               | `npm pack -w @frontend-kit/cli --offline` 후 템플릿별 빈 캐시에서 `npm exec --offline` 실행, `npm run create` 결과와 `diff -qr` 비교                                                   | 종료 코드 0. 배포 파일 4개 확인. next·admin 생성 경로별 차이 없음. 두 앱을 빌드한 뒤 브라우저에서 확인                                                                                              |
+| AC-06               | 루트와 생성 앱에서 `npm ci --no-audit`, `npm run tsc`, `npm run lint`, `npm run prettier`, `npm test -- --coverage --runInBand`, `npm run build`                                       | 모두 종료 코드 0. 루트 580개, 독립 Admin 68개·Next 17개 통과. 네 지표 모두 기준 통과. Admin은 구문 94.76%, 분기 91.40%, 함수 85.77%, 행 94.76%                                                      |
+| AC-06               | 원본 `npm run build:admin:api`, 생성 앱 `npm run build:api`, 분리한 운영 환경에서 `npm ci --omit=dev --no-audit`                                                                       | 모두 종료 코드 0. API 빌드 성공. 운영 설치에서 Playwright, Vite, TypeScript와 ESLint 제외 확인                                                                                                      |
+| AC-02               | [CodeQL 재검사](https://github.com/LeeByeongMuk/nextjs-starter-kit/runs/158700399105)                                                                                                  | `da8d9ea`에서 JavaScript·TypeScript와 Actions 분석 통과. PR 변경 코드에 새 경고 0건                                                                                                                 |
+| AC-06               | [GitHub CI](https://github.com/LeeByeongMuk/nextjs-starter-kit/actions/runs/51366512905)와 [PR 정책 검사](https://github.com/LeeByeongMuk/nextjs-starter-kit/actions/runs/51366512746) | 루트·독립 Next·독립 Admin에서 `npm audit`이 각각 취약점 0건을 보고했다. 테스트 580개·17개·68개, Chromium 8개, 기본·API 빌드와 CLI 비교 통과. 로컬 감사는 생략했다.                                  |
 
 ## 남은 위험
 
-서버 재시작 시 가상 데이터가 초기화된다. 운영 환경의 계정·권한·영구 저장소, 실제 모바일 기기와 공개 호스팅은 검증 범위 밖이다.
+서버 재시작 시 가상 데이터가 초기화된다. 의존성 업데이트 [#209](https://github.com/LeeByeongMuk/nextjs-starter-kit/pull/209)는 별도 검토가 필요하다. 운영 환경의 계정·권한·영구 저장소, 실제 모바일 기기와 공개 호스팅은 검증 범위 밖이다.
