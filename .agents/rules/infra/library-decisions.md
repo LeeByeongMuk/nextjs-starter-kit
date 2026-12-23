@@ -73,7 +73,7 @@ paths:
 ## 공통 의존성 보안
 
 - [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249) 및 [추가 취약점](https://github.com/advisories/GHSA-3924-r96c-gp9w)은 `>=7 <11.0.10`의 override로 11.0.10을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에 14.0.6을 적용한다.
-- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.0을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
+- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.2을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
 - `npm audit`으로 운영 및 개발 의존성을 확인한다.
 
 ## 결정 요약

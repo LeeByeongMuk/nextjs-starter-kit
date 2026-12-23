@@ -76,6 +76,7 @@ test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존�
   const manifest = readJson('package.json');
   const lock = readJson('package-lock.json');
   expect(manifest.workspaces).toBeUndefined();
+  expect(lock.packages['node_modules/ws'].version).toBe(manifest.overrides.ws);
   expect(lock.packages[''].dependencies).toEqual(manifest.dependencies);
   expect(lock.packages[''].devDependencies).toEqual(manifest.devDependencies);
   expect(lock.packages['node_modules/@frontend-kit/ui']).toEqual({

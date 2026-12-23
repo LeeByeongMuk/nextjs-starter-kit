@@ -224,6 +224,8 @@ function generateLock(root, manifest, vendors) {
         '--package-lock-only',
         '--ignore-scripts',
         '--offline',
+        '--cache',
+        join(directory, '.npm-cache'),
         '--no-audit',
         '--no-fund',
       ],
