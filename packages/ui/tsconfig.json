@@ -1,0 +1,8 @@
+{
+  "extends": "@frontend-kit/typescript-config/react.json",
+  "compilerOptions": {
+    "types": ["react", "react-dom"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
+}

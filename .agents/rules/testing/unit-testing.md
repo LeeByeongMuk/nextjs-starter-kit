@@ -1,12 +1,15 @@
 ---
 paths:
   - '**/*.spec.tsx'
-  - 'jest.config.ts'
-  - 'jest.setup.ts'
-  - 'src/shared/api/mocks/**'
+  - 'packages/*/**/*.spec.mjs'
+  - 'apps/*/jest.config.ts'
+  - 'apps/*/jest.setup.ts'
+  - 'apps/*/src/shared/api/mocks/**'
 ---
 
 # Testing Guide
+
+경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
 > 대상: **Jest 30 + Testing Library + MSW 3**
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
@@ -16,9 +19,15 @@ paths:
 - 러너: Jest 30 — `jest.config.ts`
 - DOM: `jest-fixed-jsdom` (MSW 호환 fork)
 - Setup: `jest.setup.ts` — MSW `testServer` 부트와 핸들러 초기화, `console.error` 억제, 알림·`sessionStorage` 비우기, `<dialog>` 보완
+
+<!-- kit-only:start -->
+
 - `next-auth/react` 모킹: `jest.config.ts`의 `moduleNameMapper`가 `src/shared/lib/testing/nextAuthReact.tsx`로 연결한다
+
+<!-- kit-only:end -->
+
 - 알림·대화상자: 앱이 네이티브 `alert`·`confirm`·`prompt`를 쓰지 않으므로 mock하지 않고, 화면에 렌더된 결과를 단언한다.
-  - 알림을 확인하는 테스트는 `render(<Toaster />)`로 알림 영역(`@shared/ui/toast/Toaster`)을 함께 렌더하고 `findByText`로 문구를 찾는다. 떠 있는 알림은 `@shared/lib/testing/toast`의 `queryToasts()`로 센다. 알림은 한 박자 늦게 렌더되므로, 알림이 뜨지 않아야 하는 흐름은 화면 조회 대신 같은 모듈의 `spyOnToast()`로 알림 요청이 없었는지 확인한다. 화면과 `renderHook`의 wrapper에 넣으면 알림이 중복 렌더되므로 `Toaster`는 별도로 한 번만 렌더한다.
+  - 알림을 확인하는 테스트는 `render(<Toaster />)`로 알림 영역(`@frontend-kit/ui`의 `Toaster`)을 함께 렌더하고 `findByText`로 문구를 찾는다. 떠 있는 알림은 `@shared/lib/testing/toast`의 `queryToasts()`로 센다. 알림은 한 박자 늦게 렌더되므로, 알림이 뜨지 않아야 하는 흐름은 화면 조회 대신 같은 모듈의 `spyOnToast()`로 알림 요청이 없었는지 확인한다. 화면과 `renderHook`의 wrapper에 넣으면 알림이 중복 렌더되므로 `Toaster`는 별도로 한 번만 렌더한다.
   - 변경 요청(mutation)의 실패 알림은 `getQueryClient()`가 만든 클라이언트에서만 표시된다. 직접 만든 `QueryClient`로 감싼 테스트에서는 나타나지 않는다.
   - 알림 상태는 전역이다. `jest.setup.ts`의 `afterEach`가 `toast.dismiss()`와 `sessionStorage.clear()`로 테스트마다 비운다.
   - 대화상자는 `getByRole('dialog' | 'alertdialog', { name })`로 찾고 안쪽 요소는 `within(dialog)`로 고른다. 닫힌 대화상자의 내용은 역할 조회에 잡히지 않는다.
@@ -36,8 +45,6 @@ paths:
 const extraTransformPkgs = [
   'rettime',
   'until-async',
-  'next-auth',
-  '@auth',
   'msw',
   '@msw',
   '@mswjs',
@@ -46,14 +53,18 @@ const extraTransformPkgs = [
 ];
 ```
 
-NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 의존성 `@msw/url`, `@mswjs/interceptors`, `@open-draft/until`, `rettime`, `until-async`, `cookie` 2도 ESM 전용이다. Jest는 CommonJS로 실행하므로 모두 예외 목록에 두어 변환하며, 하나라도 빠지면 전체 suite가 `Must use import to load ES Module`로 실패한다. 변환 예외는 경로의 `node_modules/` 구간마다 판정한다. `cookie` 2는 Express가 쓰는 0.7과 함께 설치되어 `node_modules/msw/node_modules` 아래에 중첩되므로 바깥 패키지 `msw`와 안쪽 패키지 `cookie`가 모두 목록에 있어야 한다. **테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
+`msw` 3은 ESM 전용이고 의존성 `@msw/url`, `@mswjs/interceptors`, `@open-draft/until`, `rettime`, `until-async`, `cookie` 2도 ESM 전용이다. Jest는 CommonJS로 실행하므로 모두 예외 목록에 두어 변환하며, 하나라도 빠지면 전체 suite가 `Must use import to load ES Module`로 실패한다. 변환 예외는 경로의 `node_modules/` 구간마다 판정한다. `cookie` 2가 중첩 설치되더라도 바깥 패키지 `msw`와 안쪽 패키지 `cookie`가 모두 목록에 있어야 한다. `transpilePackages`가 추가되어도 기존 Next 변환 목록과 ESM 예외를 유지한다.
+<!-- kit-only:start -->
+
+Playground는 NextAuth/Auth.js의 `next-auth`, `@auth`도 ESM 변환 예외에 포함한다. `cookie` 2는 Express의 0.7과 함께 설치되어 `msw/node_modules` 아래에 중첩될 수 있다.
+<!-- kit-only:end --> **테스트가 갑자기 깨지면 여기를 먼저 확인**. 예외 추가 시 `npm test` 전체 재실행 필수.
 
 ---
 
 ## 3. 커버리지 기준
 
 - 기준: **60%** (branches / functions / lines / statements)
-- `collectCoverageFrom: ['src/**/*.{js,jsx,ts,tsx}']` — 전 소스
+- `collectCoverageFrom`은 앱의 `src/**/*.{js,jsx,ts,tsx}` 및 실제로 해석된 공통 UI 패키지의 소스를 포함한다. V8 커버리지의 `rootDir`은 앱과 UI 소스를 모두 포함해야 한다.
 - 신규 슬라이스 기여가 이 기준을 낮추면 CI 실패
 
 ---
@@ -66,11 +77,19 @@ NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 �
 | 훅 / 서비스 단위 테스트 (권장) | 슬라이스 내부 (`model/` 또는 `api/`) | `<file>.spec.tsx` |
 | 컴포넌트 테스트                | 컴포넌트 옆 (`ui/`)                  | `<file>.spec.tsx` |
 
-화면에 그려지는 결과는 페이지 통합 테스트로 확인한다. 컴포넌트 테스트는 화면 흐름으로 만들기 어려운 상태를 가진 공용 컴포넌트(대화상자, 알림 영역, 편집기, 게시글 폼의 이미지 읽기)에만 둔다. UI 컴포넌트 단위 snapshot 테스트는 지양 — 렌더 구조 변경에 취약하고 가치 낮음.
+화면에 그려지는 결과는 페이지 통합 테스트로 확인한다. 컴포넌트 테스트는 화면 흐름으로 만들기 어려운 상태를 가진 공용 컴포넌트(대화상자, 알림 영역)에만 둔다. UI 컴포넌트 단위 snapshot 테스트는 지양 — 렌더 구조 변경에 취약하고 가치 낮음.
+
+<!-- kit-only:start -->
 
 폼 스키마의 오류 문구는 `@shared/lib/testing/form`의 `resolveFormErrors(schema, values)`로 단언한다. 화면과 같은 `zodResolver`가 고른 필드별 오류를 돌려주며, 이 값은 `safeParse`의 `issues[0]`과 다를 수 있다. 필드 하나의 규칙은 `z.object({ value: schema })`로 감싸 확인한다.
+<!-- kit-only:end -->
 
-테스트 파일 확장자는 `.spec.tsx` 고정. `.test.tsx` 사용 금지.
+앱의 테스트 파일 확장자는 `.spec.tsx`로 고정한다. `.test.tsx`는 사용하지 않는다.
+
+<!-- kit-only:start -->
+
+순수 JavaScript ESLint 설정 및 CLI 패키지는 Jest Node ESM 환경에서 `*.spec.mjs`로 테스트하며 동일한 네 지표의 60% 커버리지 기준을 적용한다. 특정 앱·패키지 테스트는 `npm test -w <패키지명> -- --runTestsByPath <경로>`로 실행한다.
+<!-- kit-only:end -->
 
 ---
 
@@ -78,15 +97,15 @@ NextAuth / Auth.js 계열은 ESM 전환이 잦다. `msw` 3은 ESM 전용이고 �
 
 ### 5.1 기본 핸들러
 
-도메인별로 `src/shared/api/mocks/handlers/*.ts`에 분리하고 `handlers/index.ts`에서 합친다. `http`와 `HttpResponse`는 `msw/http`에서 가져오고 경로는 `getHandlerURI()`로 만든다:
+필요한 요청만 `server.use()`로 등록한다. 공용 도메인 핸들러는 `src/shared/api/mocks/handlers/*.ts`에 분리해 `handlers/index.ts`에서 합칠 수 있다. `http`와 `HttpResponse`는 `msw/http`에서 가져온다:
 
 ```ts
-// src/shared/api/mocks/handlers/userHandler.ts
+// src/shared/api/mocks/handlers/itemHandler.ts
 import { http, HttpResponse } from 'msw/http';
 
-export const userHandler = [
-  http.post(getHandlerURI('/api/users/signin'), () =>
-    HttpResponse.json(userData.signin)
+export const itemHandler = [
+  http.post('http://localhost:9090/api/items', () =>
+    HttpResponse.json({ data: [] })
   ),
 ];
 ```
@@ -96,7 +115,7 @@ export const userHandler = [
 ```ts
 server.use(
   http.post(
-    getHandlerURI('/api/users/signin'),
+    'http://localhost:9090/api/items',
     () => new HttpResponse(null, { status: 401 })
   )
 );
@@ -104,11 +123,15 @@ server.use(
 
 `server.resetHandlers()`는 `jest.setup.ts`의 `afterEach`가 자동 수행.
 
+<!-- kit-only:start -->
+
 ### 5.3 개발 서버용 MSW
 
 `src/shared/api/mocks/server.ts`는 Express 기반 독립 mock 서버다. `@msw/serve/express`의 `createMiddleware`가 테스트와 같은 핸들러로 응답하고, 핸들러가 없는 요청은 Express가 404로 응답한다. CORS와 요청 본문 크기 제한은 그 앞의 Express 미들웨어가 처리한다. `npm run mock`은 잠금 파일에 포함된 `tsx`로 실행하며 테스트의 `setupServer`와 분리된다. 브라우저 Service Worker는 사용하지 않는다.
 
 ---
+
+<!-- kit-only:end -->
 
 ## 6. TanStack Query 테스트 팁
 
@@ -116,6 +139,7 @@ server.use(
 - 조회만 검증하는 테스트는 `new QueryClient()`를 만들어 캐시를 격리한다
 - 변경 요청의 실패 알림까지 검증하는 테스트는 앱의 `getQueryClient()`를 쓴다 (§1)
 - `retry: false` 옵션으로 실패 테스트의 지연 방지
+- MSW 3에서는 `server.listen({ onUnhandledFrame: 'error' })`로 처리하지 않은 요청을 막을 수 있다.
 
 ```ts
 const createTestQueryClient = () =>

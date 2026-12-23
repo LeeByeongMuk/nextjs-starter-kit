@@ -7,6 +7,8 @@ model: sonnet
 
 ## Core Responsibility
 
+먼저 대상 앱 또는 패키지를 확인한다. 아래의 `src/` 경로는 선택한 앱의 루트 기준이다. 패키지와 앱의 경계는 공개 API로 유지한다.
+
 변경된 코드가 FSD 규칙과 Next.js 베스트 프랙티스를 준수하는지 검증한다. 코드를 수정하지 않는다 — 위반 사항을 보고하고 수정 방향을 제시한다.
 
 ## Checklist
@@ -18,6 +20,7 @@ model: sonnet
 - 역방향 import 없는지 확인
 - 동일 레이어 슬라이스 간 직접 import 없는지 확인
 - 공유 필요 시 하위 레이어로 내렸는지 확인
+- 앱 간 import, 패키지의 앱 참조, 공개 API 밖의 패키지 참조가 없는지 확인
 
 ### 2. Public API (index.ts)
 
@@ -65,4 +68,4 @@ npm run build     # 프로덕션 빌드
 ## References
 
 - `.agents/rules/architecture/fsd-architecture.md` — FSD 정본 스펙 + 배치 프리플라이트
-- `eslint.config.mjs` — boundaries 설정
+- `packages/eslint-config/fsd.mjs` — boundaries 설정

@@ -1,11 +1,13 @@
 ---
 paths:
-  - 'src/**/*'
-  - 'eslint.config.mjs'
-  - 'tsconfig.json'
+  - 'apps/*/src/**/*'
+  - 'apps/*/eslint.config.mjs'
+  - 'apps/*/tsconfig.json'
 ---
 
 # Feature-Sliced Design (FSD) Guide
+
+경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
 ## 프리플라이트 (새 파일 배치 결정 — 순서대로 걷다가 첫 매치에서 멈춘다)
 
@@ -14,22 +16,25 @@ paths:
 3. 사용자 행동 플로우 (sign-in form, post-create mutation, list filter) → `src/features/<domain>-<action>/<segment>/...`
 4. 여러 features/entities를 한 UI 블록으로 조합 → `src/widgets/<widget-name>/<segment>/...`
 5. 한 라우트의 전체 화면 조합 → `src/views/<route-name>/`
-6. Next.js 라우팅/라이프사이클 산물 (`src/app/**`의 `page/layout/loading/error/route`, `src/proxy.ts`) → 얇게 유지, `views`/`widgets`만 import
+6. Next.js 라우팅/라이프사이클 산물 (`src/app/**`의 `page/layout/loading/error/route`, `src/proxy.ts`) → 얇게 유지, 화면 합성은 `views`/`widgets`, 루트 공급자와 UI는 하위 공개 API 사용
 
 **워크플로 규칙.**
 
 - 새 슬라이스 = 같은 편집에서 `index.ts` 생성 (빈 파일도 의도적이면 OK)
 - §5의 `@<layer>/*` alias만 사용. 슬라이스를 가로지르는 상대 import 금지 (슬라이스 내부 상대 import는 OK)
 - 역방향 import · 같은 레이어 형제 슬라이스 import · deep import는 ESLint가 잡는다 — 룰과 싸우지 말고 배치를 고친다 (§1, §4)
+
+<!-- kit-only:start -->
+
 - NextAuth 설정은 `src/app/auth/config.ts` (§6)
+
+<!-- kit-only:end -->
 
 의심스러우면 파일을 만들기 전에 사용자에게 묻는다. 상세 근거와 엣지 케이스는 §7.
 
 ---
 
-> 작성일: 2026-04-13
-> 대상 브랜치: `develop`
-> 참고: 본 프로젝트는 Next.js 16 App Router 기반이며, FSD 표준의 `pages` 레이어는 **`views`** 로 네이밍한다 (라우팅 계층인 `src/app`과 명확히 구분).
+> 참고: 각 웹 앱은 Next.js 16 App Router 기반이며, FSD 표준의 `pages` 레이어는 **`views`** 로 네이밍한다 (라우팅 계층인 `src/app`과 명확히 구분).
 
 ## 개요
 
@@ -118,7 +123,7 @@ ESLint `boundaries/dependencies`(Public API policy) + `fsd/relative-imports`가 
 
 ## 5. Path Alias 규칙
 
-`tsconfig.json`에 정의된 alias만 사용. 상대경로(`../../../`)는 슬라이스 내부로만 허용.
+`tsconfig.json`에 정의된 alias만 사용한다. 상대경로(`../../../`)는 슬라이스 내부로만 허용하며 alias에 `.` 또는 `..` 경로 세그먼트를 사용하지 않는다.
 
 | Alias         | 매핑             |
 | ------------- | ---------------- |
@@ -141,18 +146,22 @@ ESLint `boundaries/dependencies`(Public API policy) + `fsd/relative-imports`가 
   export { PostListView as default } from '@views/post-list';
   ```
 - 메타데이터(`export const metadata`, `generateMetadata`)는 `page.tsx` 또는 `layout.tsx`에 둔다(Next.js가 이 두 파일에서만 인식).
-- `layout.tsx`도 `page.tsx`와 동일 원칙: 얇게 유지, 합성 로직이 자라면 view 또는 widget으로 추출하고 import만 한다.
+- `layout.tsx`도 얇게 유지한다. 공급자와 공통 UI는 하위 레이어·패키지 공개 API로 연결하고, 합성 로직이 자라면 view 또는 widget으로 추출한다. `loading`·`error`·`not-found`도 공통 UI를 사용해 상태만 표시한다.
 - 클라이언트/서버 컴포넌트 분기(`'use client'`)는 view 또는 widget에서 결정.
 - 서버 액션이 스키마나 함수를 가져오는 슬라이스(`@entities/auth`, `@entities/post`)의 barrel은 서버 모듈 그래프에도 포함된다. 이 barrel이 내보내는 컴포넌트 가운데 hook을 쓰는 것은 파일에 `'use client'`를 직접 선언한다 — 빠지면 production build가 실패한다.
-- `src/proxy.ts`는 Next.js 16의 Node.js 런타임 인증 경계다. Next.js가 위치를 `src/` 루트로 강제하므로 옮기지 않는다(`src/app/` 안에 두지 못함). app 레이어 멤버이며, 다른 routing 파일과 동일하게 얇게 유지한다.
+- `src/proxy.ts`는 Next.js 16에서 필요에 따라 사용하는 Node.js 런타임 요청 경계다. Next.js가 위치를 `src/` 루트로 강제하므로 옮기지 않는다(`src/app/` 안에 두지 못함). app 레이어 멤버이며, 다른 routing 파일과 동일하게 얇게 유지한다.
 - `src/app/api/**/route.ts`는 라우트 핸들러로서 app 레이어 멤버. 비즈니스 로직은 features/entities/shared로 위임한다.
 - Route Group(`(domain)`, `(auth)` 등) 네이밍은 라우팅 표현이며 FSD 슬라이스와 1:1 매핑하지 않는다.
+
+<!-- kit-only:start -->
 
 ### NextAuth 설정 위치
 
 NextAuth v5는 `auth.ts`의 위치를 강제하지 않는다. 본 프로젝트는 NextAuth 설정을 **app 레이어 (`src/app/auth/config.ts`)에 둔다**. 이유: 이 파일은 인증 플로우(`fetchSignIn`, `fetchUser`)를 오케스트레이션하므로 features/entities를 호출할 권한이 필요하고, 이는 app 레이어에서만 허용되기 때문. proxy와 route handler는 `@app/auth/config`로 import.
 
 ---
+
+<!-- kit-only:end -->
 
 ## 7. 결정 가이드 — "이 코드는 어디에 둬야 하나"
 
@@ -171,7 +180,7 @@ NextAuth v5는 `auth.ts`의 위치를 강제하지 않는다. 본 프로젝트�
 
 ## 8. ESLint 강제 규칙
 
-`eslint-plugin-boundaries`로 다음을 차단한다:
+`eslint-plugin-boundaries`로 다음을 차단한다. `@frontend-kit/eslint-config/fsd`는 소비 앱 루트와 `tsconfig.json`을 기준으로 경계를 계산한다:
 
 - 레이어 방향 위반 (`shared`가 `features` import 등) — `boundaries/dependencies` (레이어 방향 policy)
 - 동일 레이어 슬라이스 간 직접 import (`features/post-list`가 `features/post-detail` import) — `boundaries/dependencies` (같은 레이어 disallow policy)
@@ -179,7 +188,14 @@ NextAuth v5는 `auth.ts`의 위치를 강제하지 않는다. 본 프로젝트�
 - 슬라이스나 레이어를 가로지르는 상대 경로 및 같은 슬라이스 내 alias — `fsd/relative-imports`
 - 어느 레이어에도 속하지 않는 디렉터리 추가 — `boundaries/no-unknown-files`
 
-모든 FSD boundaries 위반은 `error`로 처리하며 CI를 차단한다.
+모든 FSD boundaries 위반은 `error`로 처리하며 CI를 차단한다. 패키지는 `package.json`의 `exports`에 선언한 공개 경로만 사용하고 경계 밖의 상대 경로로 접근하지 않는다.
+
+<!-- kit-only:start -->
+
+## 워크스페이스 경계
+
+`apps/starter`와 `apps/playground`는 각각 독립 FSD 루트를 갖는다. 앱 간 직접 import 및 패키지의 앱 참조를 금지한다. UI·ESLint·TypeScript 공통 패키지는 `packages/`에 위치하고 `@frontend-kit/*` 이름의 공개 API를 사용한다. `workspace/imports` 규칙이 소스와 설정 파일의 경계를 모두 강제한다.
+<!-- kit-only:end -->
 
 ---
 

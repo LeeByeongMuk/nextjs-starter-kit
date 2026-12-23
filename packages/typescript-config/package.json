@@ -1,0 +1,22 @@
+{
+  "name": "@frontend-kit/typescript-config",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "26.x",
+    "npm": "11.20.x"
+  },
+  "exports": {
+    "./base.json": "./base.json",
+    "./react.json": "./react.json",
+    "./next.json": "./next.json",
+    "./node.json": "./node.json"
+  },
+  "scripts": {
+    "prettier": "prettier --check *.json",
+    "prettier:fix": "prettier --write *.json"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}

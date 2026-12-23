@@ -16,12 +16,18 @@ user-invocable: true
 2. **마크업 동결** — className·레이아웃·라벨·텍스트(placeholder·button label·에러 메시지)는 손대지 않는다. 컴포넌트 분리 시에도 JSX 내용은 그대로 옮긴다. 표시 텍스트 변경이 필요해 보이면 멈추고 사용자에게 확인.
 3. **URL 불변** — API endpoint path·쿼리 키 값은 바꾸지 않는다.
 4. **grep 재검증** — 위반 인벤토리는 grep으로 만들되, 패턴 grep은 변칙 포맷을 놓친다. 교정 후 다시 grep으로 0건을 확인하고, 변칙은 수동 정독으로 보완한다. "전부 고쳤다" 선언 전 재스캔 필수.
-5. **git mv 필수** — 파일 이동·이름 변경은 `git mv`로 히스토리를 보존한다. 삭제+신규 작성으로 우회 금지.
+5. **파일 이동** — Git 스테이징도 사용자의 권한 범위에 맞춘다. 스테이징이 허용된 작업에서는 `git mv`를 사용하고, 파일 이동만 요청받았다면 일반 파일 이동으로 처리한다.
 
 ## Phase 1 — Setup + 위반 인벤토리
 
-1. 룰 선독 — `.agents/rules/architecture/fsd-architecture.md`, `.agents/rules/code-style/code-conventions.md`, 대상에 따라 `data-fetching.md` / `form-patterns.md` / `auth.md` / `styling.md`.
-2. `git fetch origin develop && git switch develop && git merge --ff-only origin/develop` 후 브랜치: `refactor/<scope>` (PR Policy의 브랜치 이름 패턴: 소문자·슬래시 구분).
+`src/`와 앱 설정 파일은 작업 앱 루트 기준이다.
+<!-- kit-only:start -->
+
+키트에서는 먼저 `apps/starter` 또는 `apps/playground`를 선택한다. 해당 앱과 영향을 받는 패키지 범위만 수정하며 전체 품질 검사는 키트 루트에서 실행한다. Playground 인증 작업에서는 `.agents/rules/architecture/auth.md`를 먼저 읽는다.
+<!-- kit-only:end -->
+
+1. 룰 선독 — `.agents/rules/architecture/fsd-architecture.md`, `.agents/rules/code-style/code-conventions.md`, 대상에 따라 `data-fetching.md` / `form-patterns.md` / `styling.md`.
+2. 현재 작업 트리와 브랜치를 확인한다. Git 이력·원격 변경은 사용자가 요청한 경우에만 실행한다.
 3. **위반 인벤토리 grep 스윕** — 카테고리별 후보 수집 (재검증 전제, false positive 허용):
 
    | 카테고리                            | 탐지                                                                                                                                                     |
@@ -42,16 +48,16 @@ user-invocable: true
 ## Phase 2 — 분류 · 계획
 
 1. 인벤토리를 **즉시 교정 / 손댈 때 전환(레거시) / 범위 밖** 으로 분류.
-2. 교정 방식 결정 — 단순 삭제(주석·dead) / 형식 치환(네이밍·async) / `git mv` 재배치 / 분리.
+2. 교정 방식 결정 — 단순 삭제(주석·dead) / 형식 치환(네이밍·async) / 파일 이동 / 분리.
 3. **레이어 재배치 판단** — 분할 ≠ 승격. 같은 슬라이스 내 분할은 그 자리에, 다른 슬라이스 재사용이 _실제로_ 있을 때만 entities 승격 (fsd-architecture.md §7). 임의 승격 금지.
-4. **확인 포인트**: 교정 계획(특히 `git mv` 대상·승격 판단)을 사용자와 합의 후 Phase 3.
+4. **확인 포인트**: 교정 계획(특히 파일 이동 대상·승격 판단)을 사용자와 합의 후 Phase 3.
 
 ## Phase 3 — 리팩토링 실행
 
-순서: **dead 삭제 → 레이어 재배치(git mv) → 네이밍 전환 → 형식 정리**. 각 단계 후 import 경로를 갱신한다.
+순서: **dead 삭제 → 레이어 재배치 → 네이밍 전환 → 형식 정리**. 각 단계 후 import 경로를 갱신한다.
 
 1. **dead / orphan 삭제** — 기존 dead code는 삭제 전 사용자에게 보고 (내가 만든 orphan만 즉시 정리).
-2. **레이어 재배치 (`git mv`)** — 금지 폴더 → FSD 세그먼트 (`components/`→`ui/`, `hooks/`→`model/`, `services/`→`api/`, `utils/`→`lib/`, `constants/`→`config/`). 이동 후 Public API `index.ts` 정비, 소비처 import 갱신.
+2. **레이어 재배치** — 금지 폴더 → FSD 세그먼트 (`components/`→`ui/`, `hooks/`→`model/`, `services/`→`api/`, `utils/`→`lib/`, `constants/`→`config/`). 이동 후 Public API `index.ts` 정비, 소비처 import 갱신.
 3. **네이밍 전환** — `I*`/`T*` 접두 제거, API 경계 타입은 `Req`/`Res` suffix (code-conventions.md §1.1).
 4. **형식 정리 (본문 무변경 범위)** — 구분선·이력 주석 제거, `.then().catch()` → async/await (`Promise.all` 병렬 combinator는 예외), `enum` → as-const union.
 
@@ -68,6 +74,8 @@ user-invocable: true
 
 ## Phase 5 — 마무리
 
+커밋·푸시·PR은 사용자가 명시적으로 요청한 경우에만 진행한다. 검증한 변경 범위를 보고한다.
+
 1. **커밋 시리즈** (의미 단위·카테고리별 분리, 각 커밋 트리 green):
 
    ```
@@ -76,12 +84,16 @@ user-invocable: true
    refactor(shared): .then 체인 async/await 전환
    ```
 
+<!-- kit-only:start -->
+
 2. **PR 생성** (`gh pr create --base develop --draft`) — Summary에 인벤토리→교정 결과 표, "무변경 보증" 체크리스트(마크업·API path·기존 테스트), Test plan(품질 게이트 5개 + grep 재검증 0건).
 3. `gh pr checks`로 `validate`(브랜치 이름·PR 제목)와 `check`(CI, 커버리지 게이트 포함) 통과 확인.
 
+<!-- kit-only:end -->
+
 ## DO / DON'T
 
-**DO**: 인벤토리 → 교정 → grep 재검증 0건까지 한 사이클 · `git mv` 히스토리 보존 · 카테고리별 커밋 분리 · 레거시는 "손댈 때 전환" 기본.
+**DO**: 인벤토리 → 교정 → grep 재검증 0건까지 한 사이클 · 리네임 확인 · 카테고리별 커밋 분리 · 레거시는 "손댈 때 전환" 기본.
 
 **DON'T**: 동작·렌더 출력·API path 변경 · 마크업/라벨 손대기 · 분할했다고 자동 entities 승격 · 기존 dead code 무단 삭제 · grep 한 번으로 "전부 고침" 선언.
 

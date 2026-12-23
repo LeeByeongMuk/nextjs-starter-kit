@@ -11,19 +11,19 @@
 *.sublime-workspace
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # misc
 .DS_Store
@@ -37,6 +37,8 @@ yarn-error.log*
 
 # local env files
 .env
+.env.*
+!.env.example
 .env*.local
 
 # vercel
@@ -54,3 +56,9 @@ next-env.d.ts
 .agents/sessions/
 skills-lock.json
 .claude/settings.local.json
+
+# monorepo generated outputs
+.turbo/
+.swc/
+packages/cli/template.json
+frontend-kit-cli-*.tgz

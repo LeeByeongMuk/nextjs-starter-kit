@@ -1,60 +1,76 @@
-# next-starter-kit AI Agent Guide
+# Frontend Kit AI Agent Guide
 
 모든 답변은 한국어로 한다. 이 파일이 AI 에이전트(Claude/Codex/Gemini) 공통 진입점이며, 상세 규칙은 `.agents/rules/**`가 단일 원본(SSOT)이다. 여기 요약과 규칙 문서가 어긋나면 규칙 문서가 이긴다.
 
+## 워크스페이스
+
+| 위치                         | 역할                                                                  |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `apps/starter`               | 인증·백엔드 없이 실행되는 최소 Next.js 앱                             |
+| `apps/playground`            | 인증·계정·게시판·에디터 예제와 Mock API                               |
+| `packages/ui`                | 웹 UI 및 의미별 Tailwind 토큰·기본 접근성 스타일 (`@frontend-kit/ui`) |
+| `packages/eslint-config`     | 기본·React·Next.js·FSD 및 워크스페이스 경계 규칙                      |
+| `packages/typescript-config` | 기본·React·Next.js·Node TypeScript 설정                               |
+| `packages/cli`               | 독립 Next.js 프로젝트 조립 및 생성                                    |
+
+각 앱은 자기 `src/`에서 FSD를 유지하고 `package.json`으로 의존성을 선언한다. 공통 패키지는 `exports`에 공개한 API만 사용한다. 앱 간 참조, 패키지에서 앱 참조, 패키지 내부 경로를 넘나드는 상대 import는 금지한다. 루트 `package-lock.json`으로 npm workspaces 전체를 설치한다.
+
 ## 기술 스택
 
-| 영역          | 선택                                             |
-| ------------- | ------------------------------------------------ |
-| 프레임워크    | Next.js 16 (App Router) · React 19               |
-| 데이터 페칭   | TanStack Query v5 + `fetchApi` 래퍼              |
-| 폼            | React Hook Form 7 + Zod 4 (`defaultValues` 필수) |
-| 인증          | NextAuth v5 (beta)                               |
-| 스타일        | Tailwind CSS v4                                  |
-| 알림·확인     | sonner 2 (`@shared/ui/toast` 래퍼) · `<dialog>`  |
-| 언어/테스트   | TypeScript 6 · Jest 30 + RTL + MSW               |
-| 실행 환경     | Node.js 26 LTS (`.nvmrc`)                        |
-| 패키지 매니저 | npm 11.20 (단일 `package-lock.json`)             |
+| 영역            | 선택                                                  |
+| --------------- | ----------------------------------------------------- |
+| 프레임워크      | Next.js 16 (App Router) · React 19                    |
+| 데이터 페칭     | TanStack Query v5 + 서버 전용 `fetchApi` 래퍼         |
+| 폼              | React Hook Form 7 + Zod 4 (`defaultValues` 필수)      |
+| 스타일          | Tailwind CSS v4 · `@frontend-kit/ui/styles.css`       |
+| 알림·확인       | sonner 2 (`@frontend-kit/ui` 공개 래퍼) · `<dialog>`  |
+| 언어/테스트     | TypeScript 6 · Jest 30 + RTL + MSW                    |
+| Playground 전용 | NextAuth v5 beta · Toast UI Editor · Express Mock API |
+| 실행 환경       | Node.js 26 LTS (`.nvmrc`)                             |
+| 패키지 매니저   | npm 11.20 (단일 `package-lock.json`) · Turbo 2        |
 
 ## 아키텍처 — Feature-Sliced Design
 
 > 정본: `.agents/rules/architecture/fsd-architecture.md` — 새 파일을 추가하기 전에 반드시 읽는다.
 
-- 레이어 순서(상→하 단방향): `app → views → widgets → features → entities → shared`
-- FSD 표준 "pages" 레이어는 여기서 `views` — Next.js가 `src/app`을 라우팅에 점유하기 때문
+- 앱 내부 레이어 순서(상→하 단방향): `app → views → widgets → features → entities → shared`
+- FSD 표준 "pages" 레이어는 `views` — Next.js가 `src/app`을 라우팅에 점유하기 때문
 - 같은 레이어의 슬라이스끼리 import 금지. 공유가 필요하면 한 레이어 아래로 내린다
 - 슬라이스는 루트 `index.ts`(Public API)로만 노출. deep import 금지
 - 슬라이스 내부 세그먼트: `ui / model / api / lib / config` (빈 것은 생략)
-- Path alias는 설정된 `@<layer>/*`만 사용. 슬라이스를 가로지르는 상대 import 금지
+- Path alias는 해당 앱의 `tsconfig.json`에서 설정된 `@<layer>/*`만 사용. 슬라이스를 가로지르는 상대 import 금지
 
 새 코드의 배치가 애매하면 fsd-architecture.md §7 결정 트리를 따르고, 그래도 애매하면 파일을 만들기 전에 사용자에게 묻는다.
 
 ## 코딩 컨벤션
 
-FSD는 파일 위치만 정한다. 슬라이스 안쪽 스타일은 주제별 규칙 문서를 따른다.
+FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문서를 따른다.
 
 > 가로지르는 원칙 (TypeScript / 네이밍 / 에러 정책): `.agents/rules/code-style/code-conventions.md`
 > 데이터 페칭 (TanStack Query, `fetchApi`): `.agents/rules/architecture/data-fetching.md`
 > 폼 (React Hook Form, `defaultValues` 필수): `.agents/rules/code-style/form-patterns.md`
-> 인증 (NextAuth v5, deep-import 예외): `.agents/rules/architecture/auth.md`
+> Playground 인증 (NextAuth v5, deep-import 예외): `.agents/rules/architecture/auth.md`
 > 스타일링 (Tailwind v4): `.agents/rules/code-style/styling.md`
 > 테스팅 (Jest / RTL / MSW): `.agents/rules/testing/unit-testing.md`
 
-**주석은 최소화한다.** 코드가 보여주지 못하는 제약만 주석으로 적는다. 파일 헤더 주석 금지(export JSDoc 한 줄로 대체), 구분선·이력·"다음 줄 설명" 주석 금지 — `src/`는 ESLint(`comments/comment-conventions`)가 error로 강제하며, src 밖 파일도 동일 원칙을 적용한다 (`.agents/rules/code-style/code-conventions.md` §2.2).
+**주석은 최소화한다.** 코드가 보여주지 못하는 제약만 주석으로 적는다. 파일 헤더 주석 금지(export JSDoc 한 줄로 대체), 구분선·이력·"다음 줄 설명" 주석 금지 — ESLint(`comments/comment-conventions`)가 error로 강제한다 (`.agents/rules/code-style/code-conventions.md` §2.2).
 
-라이브러리 전환/도입 판단은 `.agents/rules/infra/library-decisions.md`를 먼저 확인한다. 이미 기각/보류된 후보를 재제안하지 말 것. 과거 메이저 업그레이드 이력은 `.agents/rules/infra/migration-history.md`.
+라이브러리 전환/도입 판단은 `.agents/rules/infra/library-decisions.md`를 먼저 확인한다. 이미 기각/보류된 후보를 재제안하지 말 것. 과거 메이저 업그레이드 이력은 `.agents/rules/infra/migration-history.md`. 공통 패키지 변경은 두 앱과 독립 생성 앱의 소비 경로를 확인한다.
 
 ## 품질 게이트 (PR-ready)
 
-```
-npm run tsc      # type check
-npm run lint     # boundaries 규칙 포함
-npm run prettier # src 포맷 검사
-npm test         # jest (coverage 60% 게이트 포함)
-npm run build    # next production build
+루트에서 실행한다.
+
+```sh
+npm audit       # 운영·개발 전체 의존성
+npm run tsc     # 두 앱과 TypeScript 소스 패키지
+npm run lint    # boundaries 및 workspace 규칙 포함
+npm run prettier
+npm test -- --coverage --runInBand  # 앱 및 코드 패키지, 네 지표 60%
+npm run build   # 두 Next.js production build
 ```
 
-`boundaries/*` 위반은 CI-blocking이다. 룰을 끄지 말고 배치를 고친다.
+`boundaries/*`와 `workspace/*` 위반은 CI-blocking이다. 룰을 끄지 말고 배치를 고친다. 루트 명령은 Turbo로 해당 검사를 실행한다. CLI 생성 결과는 별도의 npm 프로젝트에서 같은 품질 기준을 충족해야 한다.
 
 ## Git 컨벤션
 
@@ -71,4 +87,4 @@ npm run build    # next production build
 - `.claude/agents/` — 서브에이전트 정의 (fsd-architect, feature-dev, test-writer, code-reviewer)
 - `CLAUDE.md` / `GEMINI.md` — 이 파일로 향하는 심볼릭 링크
 
-처음 클론했다면 `nvm install && nvm use` 후 `npm ci` 또는 `npm run setup`으로 잠금 파일의 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않으며 `npm run setup -- --skills`로 선택 설치한다. 실행 방법은 `README.md`, 버전 보류 근거는 `.agents/rules/infra/library-decisions.md`를 따른다.
+처음 클론했다면 `nvm install && nvm use` 후 루트에서 `npm ci` 또는 `npm run setup`으로 의존성을 설치한다. AI 스킬은 앱 실행에 필요하지 않다. `npm run dev`로 Starter, `npm run dev:playground` 및 `npm run mock`으로 Playground를 실행한다. 독립 앱은 `npm run create -- <경로> --template next`로 생성한다. 자세한 절차는 `README.md`를 따른다.

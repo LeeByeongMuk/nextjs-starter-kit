@@ -6,13 +6,13 @@ services:
     environment:
       APP_API_URL: http://mock-api:9090
       AUTH_URL: ${AUTH_URL:-http://localhost:${APP_PORT:-3000}}
-      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env before starting Docker}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in apps/playground/.env and pass it with --env-file}
     volumes:
       - .:/var/www
       - /var/www/node_modules
-      - /var/www/build
+      - /var/www/apps/playground/build
     ports:
-      - '${APP_PORT:-3000}:3000'
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
     depends_on:
       mock-api:
         condition: service_healthy
@@ -23,11 +23,12 @@ services:
       context: .
     environment:
       APP_API_PORT: '9090'
+      APP_API_HOST: '0.0.0.0'
     volumes:
       - .:/var/www
       - /var/www/node_modules
     ports:
-      - '${APP_API_PORT:-9090}:9090'
+      - '127.0.0.1:${APP_API_PORT:-9090}:9090'
     healthcheck:
       test:
         [

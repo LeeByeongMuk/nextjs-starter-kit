@@ -12,3 +12,9 @@ Dockerfile
 .idea
 .yarn
 .pnp.*
+coverage
+.turbo
+.swc
+node_modules
+packages/cli/template.json
+multi-agent-setup
