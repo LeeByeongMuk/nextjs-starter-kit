@@ -48,33 +48,39 @@ if (process.argv.includes('--skills')) {
   ]);
 }
 
+const playground = resolve(ROOT, 'apps/playground');
 const hasLocalEnv = [
   '.env',
   '.env.local',
   '.env.development',
   '.env.development.local',
-].some(file => existsSync(resolve(ROOT, file)));
+].some(file => existsSync(resolve(playground, file)));
 if (!hasLocalEnv) {
   try {
     writeFileSync(
-      resolve(ROOT, '.env'),
+      resolve(playground, '.env'),
       readFileSync(resolve(ROOT, '.env.example')),
       {
         flag: 'wx',
         mode: 0o600,
       }
     );
-    console.log('.env를 만들었습니다. AUTH_SECRET에 새 난수를 설정하세요.');
+    console.log(
+      'apps/playground/.env를 만들었습니다. AUTH_SECRET에 새 난수를 설정하세요.'
+    );
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
   }
 }
 
+console.log('Starter를 실행하려면 npm run dev를 실행하세요.');
 console.log('예제 게시판을 바로 열려면 npm run demo를 실행하세요.');
 console.log(
   '서버를 따로 실행하기 전에는 AUTH_SECRET과 APP_API_URL을 확인하세요. 자세한 내용은 README.md를 참고하세요.'
 );
-console.log('두 터미널에서 npm run mock과 npm run dev를 각각 실행하세요.');
+console.log(
+  '두 터미널에서 npm run mock과 npm run dev:playground를 각각 실행하세요.'
+);
 if (!process.argv.includes('--skills')) {
   console.log('AI 스킬은 선택 사항입니다. npm run setup -- --skills');
 }

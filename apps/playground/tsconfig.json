@@ -1,0 +1,24 @@
+{
+  "extends": "@frontend-kit/typescript-config/next.json",
+  "compilerOptions": {
+    "types": ["node", "jest"],
+    "paths": {
+      "@app/*": ["./src/app/*"],
+      "@views/*": ["./src/views/*"],
+      "@widgets/*": ["./src/widgets/*"],
+      "@features/*": ["./src/features/*"],
+      "@entities/*": ["./src/entities/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@styles/*": ["./src/styles/*"],
+      "@public/*": ["./public/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "build/types/**/*.ts",
+    "build/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}

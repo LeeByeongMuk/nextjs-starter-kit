@@ -1,13 +1,16 @@
 ---
 paths:
-  - 'src/app/auth/**'
-  - 'src/app/api/auth/**'
-  - 'src/features/auth-*/**'
-  - 'src/entities/auth/**'
-  - 'src/proxy.ts'
+  - 'apps/playground/src/app/auth/**'
+  - 'apps/playground/src/app/api/auth/**'
+  - 'apps/playground/src/features/auth-*/**'
+  - 'apps/playground/src/entities/auth/**'
+  - 'apps/playground/src/proxy.ts'
+  - 'apps/playground/src/shared/lib/accountAuth.ts'
 ---
 
 # Auth Guide
+
+경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
 > 대상: **NextAuth v5 (beta)** + 토큰 쿠키 기반 인증
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
@@ -98,9 +101,9 @@ export const config = {
 
 ## 7. 서버 환경변수
 
-- `AUTH_SECRET`, `AUTH_URL`, `APP_API_URL`은 서버 런타임의 환경변수 또는 `.env`에서 읽는다.
+- `AUTH_SECRET`, `AUTH_URL`, `APP_API_URL`은 서버 런타임의 환경변수 또는 `apps/playground/`의 환경 파일에서 읽는다. `npm run demo`는 실행할 때마다 이 세 값을 직접 설정한다.
 - `next.config.js`의 `env`나 `NEXT_PUBLIC_*`로 노출하지 않는다.
-- 로컬·Docker 주소와 비밀값 생성 방법은 `.env.example`과 `README.md`를 따른다.
+- 로컬·Docker 주소와 비밀값 생성 방법은 저장소 루트의 `.env.example`과 `README.md`를 따른다.
 
 ---
 

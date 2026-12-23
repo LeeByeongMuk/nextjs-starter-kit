@@ -5,7 +5,15 @@ permissions:
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        edited,
+        ready_for_review,
+        converted_to_draft,
+      ]
     branches: [develop, main]
   workflow_dispatch:
 
@@ -17,7 +25,7 @@ jobs:
   check:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,7 +54,7 @@ jobs:
                   full = not changed or any(
                       name not in docs and not (
                           name.endswith('.md')
-                          and name.startswith(('docs/', '.agents/rules/', '.agents/skills/'))
+                          and name.startswith('docs/')
                       ) for name in changed
                   )
           except (KeyError, TypeError, ValueError, OSError, UnicodeDecodeError,
@@ -66,7 +74,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
         if: steps.changes.outputs.full == 'true'
-      - run: npm audit --audit-level=high
+      - run: npm audit
         if: steps.changes.outputs.full == 'true'
       - run: npm run tsc
         if: steps.changes.outputs.full == 'true'
@@ -79,11 +87,31 @@ jobs:
         if: steps.changes.outputs.full == 'true'
       - run: npm run build
         if: steps.changes.outputs.full == 'true'
+      - name: Check packed CLI and standalone app
+        id: standalone
+        if: steps.changes.outputs.full == 'true'
+        run: |
+          pack_dir=$(mktemp -d "$RUNNER_TEMP/frontend-kit.XXXXXX")
+          npm pack -w @frontend-kit/cli --pack-destination "$pack_dir" --json > "$pack_dir/pack.json"
+          tarball=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))[0].filename)' "$pack_dir/pack.json")
+          tar -xzf "$pack_dir/$tarball" -C "$pack_dir"
+          node "$pack_dir/package/src/bin.mjs" create "$pack_dir/standalone" --template next
+          cd "$pack_dir/standalone"
+          npm ci
+          npm audit
+          npm run tsc
+          npm run lint
+          npm run prettier
+          npm test -- --coverage --runInBand
+          npm run build
       - name: Upload coverage report
-        if: ${{ failure() && steps.tests.outcome == 'failure' }}
+        if: ${{ failure() && (steps.tests.outcome == 'failure' || steps.standalone.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
-          path: coverage/
+          path: |
+            apps/*/coverage/
+            packages/*/coverage/
+            ${{ runner.temp }}/frontend-kit.*/standalone/coverage/
           if-no-files-found: ignore
           retention-days: 3

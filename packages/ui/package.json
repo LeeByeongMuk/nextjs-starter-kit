@@ -1,0 +1,38 @@
+{
+  "name": "@frontend-kit/ui",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "26.x",
+    "npm": "11.20.x"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --check src package.json tsconfig.json eslint.config.mjs",
+    "prettier:fix": "prettier --write src package.json tsconfig.json eslint.config.mjs",
+    "tsc": "tsc"
+  },
+  "dependencies": {
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@frontend-kit/eslint-config": "1.0.0",
+    "@frontend-kit/typescript-config": "1.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  }
+}

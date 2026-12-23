@@ -1,0 +1,112 @@
+@source './';
+
+:root {
+  color-scheme: light;
+  --paper: #faf9f6;
+  --surface: #ffffff;
+  --ink: #202c2d;
+  --muted: #596664;
+  --line: #ced7d2;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #e5f1ec;
+  --inverse: #ffffff;
+  --danger: #b42332;
+  --skeleton: #e1e7e2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #151b1d;
+    --surface: #1c2528;
+    --ink: #edf2f0;
+    --muted: #b3c0bd;
+    --line: #475854;
+    --accent: #83d5c7;
+    --accent-hover: #afe8dc;
+    --accent-soft: #233d37;
+    --inverse: #14231e;
+    --danger: #ffb3bb;
+    --skeleton: #34443f;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-inverse: var(--inverse);
+  --color-danger: var(--danger);
+  --color-skeleton: var(--skeleton);
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+    'Malgun Gothic', sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 2rem;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.7;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: wait;
+  }
+  a,
+  button {
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    --tw-ring-color: var(--accent);
+  }
+  [aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--inverse);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

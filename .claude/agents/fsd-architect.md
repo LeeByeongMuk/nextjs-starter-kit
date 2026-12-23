@@ -7,6 +7,8 @@ model: sonnet
 
 ## Core Responsibility
 
+먼저 대상 앱 또는 패키지를 확인한다. 아래의 `src/` 경로는 선택한 앱의 루트 기준이다. 패키지와 앱의 경계는 공개 API로 유지한다.
+
 새 코드의 FSD 레이어/슬라이스 배치를 결정하고, RSC vs Client Component 경계를 설계한다. 코드를 직접 작성하지 않는다 — 구조와 배치를 결정하고 구현 지침을 제공한다.
 
 ## FSD 배치 결정 트리 (.agents/rules/architecture/fsd-architecture.md §7)

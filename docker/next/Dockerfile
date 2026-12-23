@@ -2,8 +2,15 @@ FROM node:26.13.1-alpine
 
 WORKDIR /var/www
 COPY package.json package-lock.json ./
-COPY scripts/patch-toast-ui.mjs scripts/prepare-husky.mjs ./scripts/
+COPY apps/playground/package.json ./apps/playground/
+COPY apps/starter/package.json ./apps/starter/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/typescript-config/package.json ./packages/typescript-config/
+COPY packages/cli/package.json ./packages/cli/
+COPY apps/playground/scripts/patch-toast-ui.mjs ./apps/playground/scripts/
+COPY scripts/prepare-husky.mjs ./scripts/
 RUN HUSKY=0 npm ci
 COPY . .
 
-CMD ["npm", "run", "dev"]
+CMD ["npm", "run", "dev:playground"]

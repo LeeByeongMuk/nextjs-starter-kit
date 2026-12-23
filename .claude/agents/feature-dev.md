@@ -9,6 +9,8 @@ model: sonnet
 
 ## Core Responsibility
 
+먼저 대상 앱 또는 패키지를 확인한다. 아래의 `src/` 경로는 선택한 앱의 루트 기준이다. 패키지와 앱의 경계는 공개 API로 유지한다.
+
 fsd-architect의 설계에 따라 슬라이스와 코드를 구현한다.
 
 ## 슬라이스 구조
@@ -44,7 +46,7 @@ export default function useSomething(params: SomeReq) {
 ### Mutation Hook (model/)
 
 ```typescript
-import { toast } from '@shared/ui/toast';
+import { toast } from '@frontend-kit/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
@@ -63,14 +65,14 @@ export default function useDeleteSomething(id: number) {
 }
 ```
 
-실패 알림은 훅에 두지 않는다 — `meta.errorMessage`를 주면 `QueryClient`가 알린다. 네이티브 `alert()`·`confirm()`·`prompt()`는 금지이며 확인은 `@shared/ui/dialog/ConfirmDialog`를 쓴다 (`.agents/rules/code-style/code-conventions.md` §3).
+실패 알림은 훅에 두지 않는다 — `meta.errorMessage`를 주면 `QueryClient`가 알린다. 네이티브 `alert()`·`confirm()`·`prompt()`는 금지이며 확인은 `@frontend-kit/ui`의 `ConfirmDialog`를 쓴다 (`.agents/rules/code-style/code-conventions.md` §3).
 
 ### API Service (api/)
 
 요청·응답은 `api/types.ts`에 Zod 스키마로 선언하고 타입을 유도한다. 서버 액션은 요청 스키마로 입력을 확인하고 `fetchApi`의 `schema` 옵션으로 응답을 검증한다 (`.agents/rules/architecture/data-fetching.md` §7).
 
 ```typescript
-// api/types.ts
+// Playground의 api/types.ts 예시
 import { ApiResponseSchema } from '@shared/api/types';
 import { z } from 'zod';
 
@@ -168,7 +170,7 @@ export type { SomeReq, SomeRes } from './api/types';
 ## References
 
 - `.agents/rules/architecture/fsd-architecture.md` — FSD 전체 규칙
-- `src/features/post-list/` — feature 참조 구현
-- `src/entities/post/` — entity 참조 구현
+- `apps/playground/src/features/post-list/` — feature 참조 구현
+- `apps/playground/src/entities/post/` — entity 참조 구현
 - `src/shared/lib/api.ts` — API wrapper
 - `src/shared/api/tanstack-query/client.ts` — Query 설정
