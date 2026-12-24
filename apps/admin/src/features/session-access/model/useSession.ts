@@ -44,14 +44,15 @@ export function useSession(recovery: SessionRecovery) {
     (reason: 'expired' | 'signedOut' | 'failed', discard = false) => {
       const requested =
         signingOut.current && signingOut.current === pending.current;
-      // 응답을 받기 전에 만료돼도 서버는 다른 탭의 세션을 이미 종료했을 수 있다.
-      if (requested && reason === 'expired' && active.current !== null) {
-        channel.current?.postMessage({
-          type: 'logout',
-          expiresAt: active.current,
-          recheck: true,
-        });
-        // 만료된 화면에서 요청을 분리하되 서버가 실제로 폐기한 세션도 알린다.
+      if (requested) {
+        // 만료 시에는 응답 전에도 다른 탭이 서버 상태를 확인할 수 있게 한다.
+        if (reason === 'expired' && active.current !== null)
+          channel.current?.postMessage({
+            type: 'logout',
+            expiresAt: active.current,
+            recheck: true,
+          });
+        // 이전 로그아웃의 재확인이 먼저 끝나도 직접 폐기한 세션은 끝까지 알린다.
         pending.current = null;
         signingOut.current = null;
       }
@@ -230,7 +231,7 @@ export function useSession(recovery: SessionRecovery) {
     } catch (error) {
       if (signal.aborted) return;
       if (pending.current === controller) throw error;
-      // 만료 후 응답까지 유실되면 다른 탭에서 폐기 여부를 다시 확인한다.
+      // 화면이 닫힌 후 응답까지 유실되면 다른 탭에서 폐기 여부를 다시 확인한다.
     } finally {
       if (signingOut.current === controller) signingOut.current = null;
     }

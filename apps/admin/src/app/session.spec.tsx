@@ -4,7 +4,14 @@ import { BroadcastChannel as TabChannel } from 'node:worker_threads';
 import { samplePosts } from '@entities/post';
 import { jest } from '@jest/globals';
 import { requestAdmin } from '@shared/api/admin';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { routes } from './routes';
@@ -275,6 +282,44 @@ test('뒤로 가기 캐시에 관리 화면을 남기지 않고 복원 때 세�
   await screen.findByLabelText('비밀번호');
   expect(fetchApi).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+test('이전 세션 재확인이 먼저 끝나도 직접 로그아웃한 세션을 다른 탭에 알린다', async () => {
+  const broadcast = jest.spyOn(TabChannel.prototype, 'postMessage');
+  const expiresAt = Date.now() + 60000;
+  const previous = Promise.withResolvers<Response>();
+  const current = Promise.withResolvers<Response>();
+  fetchApi
+    .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
+    .mockReturnValueOnce(previous.promise)
+    .mockReturnValueOnce(current.promise);
+  visit();
+  const logout = await screen.findByRole('button', { name: '로그아웃' });
+  const tab = new TabChannel('frontend-kit.admin.session');
+  tab.postMessage({ type: 'logout', expiresAt: expiresAt - 1000 });
+  tab.close();
+  await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2));
+  fireEvent.click(logout);
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: '로그아웃',
+    })
+  );
+  const signal = fetchApi.mock.calls[2][1]?.signal;
+  previous.resolve(Response.json(anonymous));
+  await screen.findByText('로그아웃했습니다.');
+  expect(signal?.aborted).toBe(false);
+  await act(async () => {
+    current.resolve(
+      Response.json({ ...anonymous, revokedExpiresAt: expiresAt })
+    );
+    await current.promise;
+  });
+  expect(broadcast).toHaveBeenLastCalledWith({
+    type: 'logout',
+    expiresAt,
+    recheck: false,
+  });
 });
 
 test.each(['401', '절대 만료'])(
