@@ -8,6 +8,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmdirSync,
   unlinkSync,
@@ -93,12 +94,33 @@ function interruptedCopy(file, bytes, target) {
       source.size === BigInt(bytes.length) &&
       readFileSync(path).equals(bytes)
   );
+  if (!receipt) return false;
+  const contents = bytes.subarray(0, Number(stat.size));
+  if (!readFileSync(file).equals(contents)) return false;
+  return { source: receipt, dev: stat.dev, ino: stat.ino, contents };
+}
+
+// 이동하면서 번호가 달라지는 볼륨도 있다. 두 핸들을 같은 시점에 비교한다.
+function sameFile(fd, path, contents) {
+  const stat = lstatSync(path, { bigint: true });
   if (
-    !receipt ||
-    !readFileSync(file).equals(bytes.subarray(0, Number(stat.size)))
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    stat.size !== BigInt(contents.length)
   )
     return false;
-  return receipt;
+  const other = openSync(path, 'r');
+  try {
+    const original = fstatSync(fd, { bigint: true });
+    const current = fstatSync(other, { bigint: true });
+    return (
+      original.dev === current.dev &&
+      original.ino === current.ino &&
+      readFileSync(other).equals(contents)
+    );
+  } finally {
+    closeSync(other);
+  }
 }
 
 function removeGenerated(file, expected, retry = false) {
@@ -112,14 +134,20 @@ function removeGenerated(file, expected, retry = false) {
   // 첫 검사 후 경로가 바뀌어도 실제로 옮긴 파일만 다시 확인해 삭제한다.
   const directory = mkdtempSync(join(dirname(file), '.pack-'));
   const saved = join(directory, 'template.json');
+  let handle;
   try {
+    if (receipt) {
+      handle = openSync(file, 'r');
+      const before = fstatSync(handle, { bigint: true });
+      if (before.ino !== receipt.ino || before.dev !== receipt.dev)
+        throw new Error(preserve);
+    }
     renameSync(file, saved);
     // 부분 복사본은 사용자의 편집과 구별할 수 없으므로 삭제하지 않는다.
     if (receipt) {
-      if (interruptedCopy(saved, expected[0], file) !== receipt)
-        throw new Error(preserve);
+      if (!sameFile(handle, saved, receipt.contents)) throw new Error(preserve);
       // 같은 복구 기록을 이후에 생성된 파일에 다시 적용하지 않는다.
-      renameSync(receipt, join(directory, 'source.json'));
+      renameSync(receipt.source, join(directory, 'source.json'));
       console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
       return;
     }
@@ -138,8 +166,39 @@ function removeGenerated(file, expected, retry = false) {
     }
     rmdirSync(directory);
     throw error;
+  } finally {
+    if (handle !== undefined) closeSync(handle);
   }
   rmdirSync(directory);
+}
+
+// 검사 직후 다른 핸들이 먼저 저장했다면 원본과 복사한 내용 모두 보관한다.
+// 쓰기 커서 뒤의 데이터는 나중에 추가된 편집이므로 건드리지 않는다.
+function checkAppend(fd, file, directory, offset, chunk) {
+  const stat = fstatSync(fd, { bigint: true });
+  if (stat.size === BigInt(offset + chunk.length)) return;
+  if (
+    stat.size < BigInt(offset + chunk.length) ||
+    stat.size > 64n * 1024n * 1024n ||
+    readSync(fd, Buffer.alloc(1), 0, 1, null)
+  )
+    throw new Error(preserve);
+  const contents = readFileSync(file);
+  if (
+    !contents.subarray(-chunk.length).equals(chunk) ||
+    !sameFile(fd, file, contents)
+  )
+    throw new Error(preserve);
+  const saved = join(directory, 'conflict.json');
+  renameSync(file, saved);
+  console.warn(`동시 저장된 파일을 다음 경로에 보존했습니다: ${saved}`);
+  if (sameFile(fd, saved, contents)) {
+    writeFileSync(file, contents.subarray(0, -chunk.length), {
+      flag: 'ax',
+      mode: Number(stat.mode & 0o777n),
+    });
+  }
+  throw new Error(preserve);
 }
 
 function writeCopy(fd, file, bytes, staged) {
@@ -176,6 +235,13 @@ function writeCopy(fd, file, bytes, staged) {
       const length = source === staged && !offset ? 1 : bytes.length - offset;
       const written = writeSync(fd, bytes, offset, length, null);
       if (!written) throw new Error(preserve);
+      checkAppend(
+        fd,
+        file,
+        directory,
+        offset,
+        bytes.subarray(offset, offset + written)
+      );
       offset += written;
     }
   } finally {
@@ -200,7 +266,7 @@ function copyExclusive(staged, file, id) {
   )
     throw new Error(preserve);
   const bytes = readFileSync(staged);
-  const fd = openSync(file, 'ax');
+  const fd = openSync(file, 'ax+');
   try {
     writeCopy(fd, file, bytes, staged);
   } catch (error) {

@@ -416,7 +416,7 @@ describe('패키징 재시도와 정리', () => {
               "let copy;",
               "fs.openSync = (file, flags, ...args) => {",
               "  const fd = openSync(file, flags, ...args);",
-              "  if (flags !== 'ax' || file !== target) return fd;",
+              "  if (flags !== 'ax+' || file !== target) return fd;",
               "  copy = fd;",
               "  if (mode === 'opened') process.exit(76);",
               "  if (mode === 'early') fs.writeFileSync(file, 'user-edited');",
@@ -432,6 +432,11 @@ describe('패키징 재시도와 정리', () => {
               "fs.lstatSync = (...args) => volume(lstatSync(...args));",
               "fs.writeSync = (fd, bytes, start, length, position) => {",
               "  if (fd !== copy) return writeSync(fd, bytes, start, length, position);",
+              "  if (mode === 'after-write') {",
+              "    const written = writeSync(fd, bytes, start, length, position);",
+              "    fs.appendFileSync(target, Buffer.concat([Buffer.from('added'), bytes]));",
+              "    return written;",
+              "  }",
               "  if (mode === 'interleave') {",
               "    const other = openSync(target, 'r+');",
               "    writeSync(other, Buffer.from('X'), 0, 1, 0);",
@@ -576,7 +581,7 @@ describe('패키징 재시도와 정리', () => {
   test('검사와 쓰기 사이에 다른 핸들이 남긴 바이트를 덮어쓰지 않는다', () => {
     expect(withoutLinks('interleave').status).not.toBe(0);
     const contents = readFileSync(file);
-    expect(contents[0]).toBe('X'.charCodeAt(0));
+    expect(contents.toString()).toBe('X');
     expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file)).toEqual(contents);
   });
@@ -585,9 +590,17 @@ describe('패키징 재시도와 정리', () => {
     expect(withoutLinks('tail-interleave').status).not.toBe(0);
     const contents = readFileSync(file);
     const size = JSON.stringify({ format: 1, files: {} }).length;
-    expect(contents.subarray(0, size)).toEqual(Buffer.alloc(size, 88));
+    expect(contents).toEqual(Buffer.alloc(size, 88));
     expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file)).toEqual(contents);
+  });
+
+  test('쓰기 직후 추가된 내용의 끝이 같은 경우에도 잘라내지 않는다', () => {
+    expect(withoutLinks('after-write').status).not.toBe(0);
+    const bytes = Buffer.from(JSON.stringify({ format: 1, files: {} }));
+    expect(readFileSync(file)).toEqual(
+      Buffer.concat([bytes, Buffer.from('added'), bytes])
+    );
   });
 
   test('마지막 쓰기 도중 강제로 종료해도 다음 실행에서 복구한다', () => {
@@ -633,6 +646,18 @@ describe('패키징 재시도와 정리', () => {
     const snapshot = { format: 1, files: {} };
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
     cleanTemplate(snapshot, file);
+  });
+
+  test('보관 경로에서 파일 번호가 달라져도 열린 복사본을 확인해 복구한다', () => {
+    expect(withoutLinks('stop').status).not.toBe(0);
+    const before = readFileSync(file);
+    const retried = withoutLinks('moved');
+    expect(retried.status).toBe(0);
+    const saved = retried.stderr.trim().split(': ').at(-1);
+    expect(readFileSync(saved)).toEqual(before);
+    expect(readFileSync(file, 'utf8')).toBe(
+      JSON.stringify({ format: 1, files: {} })
+    );
   });
 
   test('임시 파일의 이름을 바꾸면서 파일 번호가 바뀌어도 복사한다', () => {
