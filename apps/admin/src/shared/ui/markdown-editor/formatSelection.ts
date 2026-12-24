@@ -43,15 +43,21 @@ function hasCodeBoundary(
   );
 }
 
-function currentParagraph(before: string) {
+function currentParagraph(value: string, end: number) {
   // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
-  const lines = before.split('\n');
+  const lines = value.slice(0, end).split('\n');
   const block = /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,})/;
   const divider = /^ {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*$/;
   const item = /^[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+/;
   let start = lines.length - 1;
   const quote = lines[start].match(/^(?:> )+/)?.[0] ?? '';
-  if (!block.test(lines[start].slice(quote.length))) {
+  // 줄 앞의 백틱만 잘라 보면 인라인 코드도 여는 펜스처럼 보인다.
+  const lineEnd = value.indexOf('\n', end);
+  const line = value.slice(
+    end - lines[start].length,
+    lineEnd < 0 ? undefined : lineEnd
+  );
+  if (!block.test(line.slice(quote.length))) {
     while (start > 0 && !item.test(lines[start].slice(quote.length))) {
       const previous = lines[start - 1];
       if (!previous.startsWith(quote)) break;
@@ -93,17 +99,36 @@ function scanTicks(paragraph: string) {
   return { adjacent, closed, unpaired };
 }
 
+function isInsideCode(
+  value: string,
+  from: number,
+  to: number,
+  { adjacent, unpaired }: ReturnType<typeof scanTicks>
+) {
+  if (!adjacent && !unpaired.size) return false;
+  for (const run of value.slice(from).matchAll(/`+/g)) {
+    const width = run[0].length;
+    if (width !== adjacent && !unpaired.has(width)) continue;
+    const length = run.index + width;
+    return (
+      from + run.index >= to &&
+      currentParagraph(value, from + length).length >= length
+    );
+  }
+  return false;
+}
+
 function opensCode(value: string, to: number) {
   if (value[to] !== '`') return false;
   const ticks = value.slice(to).matchAll(/`+/g);
   const opening = ticks.next().value?.[0];
   if (!opening) return false;
-  const before = currentParagraph(value.slice(0, to + opening.length));
+  const before = currentParagraph(value, to + opening.length);
   if (scanTicks(before).closed) return false;
   for (const next of ticks) {
     if (next[0] !== opening) continue;
     const length = next.index + opening.length;
-    return currentParagraph(value.slice(0, to + length)).length >= length;
+    return currentParagraph(value, to + length).length >= length;
   }
   return false;
 }
@@ -135,8 +160,12 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     let before = '';
     let after = '';
     if (format === 'code') {
-      const context = scanTicks(currentParagraph(value.slice(0, from)));
-      if (hasCodeBoundary(value, from, to, pad, context.closed)) return;
+      const context = scanTicks(currentParagraph(value, from));
+      if (
+        hasCodeBoundary(value, from, to, pad, context.closed) ||
+        isInsideCode(value, from, to, context)
+      )
+        return;
       const runs = new Set(selected.match(/`+/g));
       left -= context.adjacent;
       // 서로 다른 코드의 경계가 한 묶음의 백틱으로 합쳐지지 않게 한다.
