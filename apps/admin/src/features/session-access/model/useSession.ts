@@ -51,6 +51,9 @@ export function useSession(recovery: SessionRecovery) {
           expiresAt: active.current,
           recheck: true,
         });
+        // 만료된 화면에서 요청을 분리하되 서버가 실제로 폐기한 세션도 알린다.
+        pending.current = null;
+        signingOut.current = null;
       }
       if (discard || requested) recovery.start();
       else if (active.current !== null) recovery.interrupt();
@@ -166,6 +169,7 @@ export function useSession(recovery: SessionRecovery) {
       recheck?.abort();
       pending.current?.abort();
       channel.current?.close();
+      channel.current = null;
       window.removeEventListener('pagehide', suspend);
       window.removeEventListener('pageshow', restore);
     };
@@ -214,18 +218,24 @@ export function useSession(recovery: SessionRecovery) {
     const { signal } = controller;
     let revokedExpiresAt: number | undefined;
     try {
-      const result = await session({ method: 'DELETE', signal });
-      if (signal.aborted || active.current !== state) return;
+      const result = await session({
+        method: 'DELETE',
+        headers: { 'X-Admin-Revoke-Only': '1' },
+        signal,
+      });
+      if (signal.aborted) return;
       if (result.authenticated) throw new Error('로그아웃 실패');
       // 다른 탭의 재로그인으로 현재 쿠키와 이 탭의 만료 시각이 달라질 수 있다.
       revokedExpiresAt = result.revokedExpiresAt;
     } catch (error) {
       if (signal.aborted) return;
-      throw error;
+      if (pending.current === controller) throw error;
+      // 만료 후 응답까지 유실되면 다른 탭에서 폐기 여부를 다시 확인한다.
     } finally {
       if (signingOut.current === controller) signingOut.current = null;
     }
-    close('signedOut', true);
+    if (pending.current === controller && active.current === state)
+      close('signedOut', true);
     channel.current?.postMessage({
       type: 'logout',
       expiresAt: revokedExpiresAt ?? state,

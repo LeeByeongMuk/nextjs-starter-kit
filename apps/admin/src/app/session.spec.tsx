@@ -305,7 +305,7 @@ test.each(['401', '절대 만료'])(
     } else {
       act(() => jest.advanceTimersByTime(5000));
     }
-    expect(signal?.aborted).toBe(true);
+    expect(signal?.aborted).toBe(false);
     expect(broadcast).toHaveBeenCalledWith({
       type: 'logout',
       expiresAt,
@@ -321,11 +321,18 @@ test.each(['401', '절대 만료'])(
       target: { value: '새 초안' },
     });
     await act(async () => {
-      delayed.resolve(Response.json(anonymous));
+      delayed.resolve(
+        Response.json({ ...anonymous, revokedExpiresAt: expiresAt + 1 })
+      );
       await delayed.promise;
     });
     expect(screen.getByLabelText('제목')).toHaveValue('새 초안');
-    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(broadcast).toHaveBeenCalledTimes(2);
+    expect(broadcast).toHaveBeenLastCalledWith({
+      type: 'logout',
+      expiresAt: expiresAt + 1,
+      recheck: false,
+    });
   }
 );
 

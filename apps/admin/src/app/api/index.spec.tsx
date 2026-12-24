@@ -200,6 +200,25 @@ it('세션을 회전하고 만료 또는 로그아웃된 쿠키의 재사용을 
   );
 });
 
+it('서버 폐기 전용 로그아웃은 이전 세션만 무효화하고 새 로그인 쿠키를 지우지 않는다', async () => {
+  const first = await login();
+  const newer = await login();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await send('/api/session', {
+      method: 'DELETE',
+      cookie: first,
+      headers: { 'X-Admin-Revoke-Only': '1' },
+    });
+    expect(result.status).toBe(200);
+    expect(result.headers['set-cookie']).toBeUndefined();
+    expect((await send('/api/session', { cookie: first })).data).toEqual(
+      signedOut
+    );
+    expect((await send('/api/posts', { cookie: first })).status).toBe(401);
+    expect((await send('/api/posts', { cookie: newer })).status).toBe(200);
+  }
+});
+
 it('회원 요청의 본문을 받는 중 로그아웃하면 저장하지 않는다', async () => {
   const cookie = await login();
   const started = once(server, 'request');

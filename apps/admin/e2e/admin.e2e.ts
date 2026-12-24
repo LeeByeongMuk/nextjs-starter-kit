@@ -199,7 +199,66 @@ test('다른 탭이 새로 로그인한 뒤에도 종료한 세션에 알림을 
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
 });
 
-test('앞 탭의 만료로 로그아웃 응답이 끊겨도 다른 탭을 닫고 초안을 보존한다', async ({
+async function expire(page: Page) {
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 31 * 60_000;
+    document.dispatchEvent(new Event('visibilitychange'));
+    Date.now = now;
+  });
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+}
+
+for (const delivery of ['성공', '유실']) {
+  test(`서버 폐기 전에 재확인한 탭도 닫고 초안을 복원한다 (응답 ${delivery})`, async ({
+    api,
+    page,
+    context,
+  }) => {
+    const tab = await context.newPage();
+    const url = api.url + '/posts/new';
+    await Promise.all([page.goto(url), tab.goto(url)]);
+    await expect(tab.getByLabel('비밀번호')).toBeVisible();
+    await api.login(page);
+    await api.login(tab);
+    const body = tab.getByLabel('본문', { exact: true });
+    await body.fill('폐기 전 초안');
+    const requested = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      '**/api/session',
+      async route => {
+        requested.resolve();
+        await release.promise;
+        if (delivery === '유실') {
+          const result = await route.fetch();
+          expect(result.ok()).toBe(true);
+          await route.abort();
+        } else await route.continue();
+      },
+      { times: 1 }
+    );
+    await signOut(page);
+    await requested.promise;
+    const checked = tab.waitForResponse(
+      response =>
+        response.url().endsWith('/api/session') &&
+        response.request().method() === 'GET'
+    );
+    await expire(page);
+    expect((await (await checked).json()).authenticated).toBe(true);
+    await expect(body).toHaveValue('폐기 전 초안');
+    release.resolve();
+    await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('비밀번호')).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await api.login(tab);
+    await expect(body).toHaveValue('폐기 전 초안');
+  });
+}
+
+test('앞 탭의 만료로 로그아웃 응답이 늦어져도 다른 탭의 재로그인과 초안 저장을 유지한다', async ({
   api,
   page,
   context,
@@ -229,16 +288,16 @@ test('앞 탭의 만료로 로그아웃 응답이 끊겨도 다른 탭을 닫고
   );
   await signOut(page);
   await ended.promise;
-  await page.evaluate(() => {
-    const now = Date.now;
-    Date.now = () => now() + 31 * 60_000;
-    document.dispatchEvent(new Event('visibilitychange'));
-    Date.now = now;
-  });
-  await expect(page.getByLabel('비밀번호')).toBeVisible();
-  release.resolve();
+  await expire(page);
   await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
   await api.login(tab);
+  const finished = page.waitForResponse(
+    response =>
+      response.url().endsWith('/api/session') &&
+      response.request().method() === 'DELETE'
+  );
+  release.resolve();
+  expect((await finished).ok()).toBe(true);
   await expect(title).toHaveValue('만료 중 다른 탭의 초안');
   await expect(body).toHaveValue('남길 본문');
   await button(tab, '저장').click();

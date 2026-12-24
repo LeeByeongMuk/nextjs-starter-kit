@@ -102,7 +102,8 @@ export async function createSessions(password: string) {
     function logout() {
       const revokedExpiresAt = sessions.get(token);
       sessions.delete(token);
-      setCookie('', 0);
+      // 폐기 응답이 늦게 도착해도 이후 로그인에서 교체한 쿠키를 지우지 않는다.
+      if (req.headers['x-admin-revoke-only'] !== '1') setCookie('', 0);
       return { ...status(), revokedExpiresAt };
     }
 
