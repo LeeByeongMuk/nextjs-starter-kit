@@ -47,7 +47,8 @@ function currentParagraph(before: string) {
   // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
   const lines = before.split('\n');
   const block = /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,})/;
-  const item = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]/;
+  const divider = /^ {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*$/;
+  const item = /^[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+/;
   let start = lines.length - 1;
   const quote = lines[start].match(/^(?:> )+/)?.[0] ?? '';
   if (!block.test(lines[start].slice(quote.length))) {
@@ -58,6 +59,14 @@ function currentParagraph(before: string) {
       if (!content.trim() || block.test(content)) break;
       start--;
     }
+  }
+  // 목록 표식의 너비를 제외한 뒤에 구분선과 밑줄 제목의 들여쓰기를 센다.
+  const marker = lines[start].slice(quote.length).match(item)?.[0] ?? '';
+  const indent = quote + ' '.repeat(marker.length);
+  for (let i = lines.length - 2; i >= start; i--) {
+    const line = lines[i];
+    const offset = line.startsWith(indent) ? indent.length : quote.length;
+    if (divider.test(line.slice(offset))) return lines.slice(i + 1).join('\n');
   }
   return lines.slice(start).join('\n');
 }

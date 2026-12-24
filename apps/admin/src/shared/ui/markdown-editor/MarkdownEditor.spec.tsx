@@ -150,6 +150,10 @@ it.each([
   ['요청`GET`', '요청', '`요청` `GET`', ['요청', 'GET']],
   ['`GET`요청`PUT`', '요청', '`GET` `요청` `PUT`', ['GET', '요청', 'PUT']],
   ['`GET`요청', '요청', '`GET` `요청`', ['GET', '요청']],
+  ['foo`\n일반 문구\n`', 'foo', '`foo` `\n일반 문구\n`', ['foo', '일반 문구']],
+  ['foo`\n**\n`', 'foo', '`foo` `\n**\n`', ['foo', '**']],
+  ['foo`\n*_*\n`', 'foo', '`foo` `\n*_*\n`', ['foo', '*_*']],
+  ['foo`\n    ***\n`', 'foo', '`foo` `\n    ***\n`', ['foo', '    ***']],
   ['\\`foo', 'foo', '\\``foo`', ['foo']],
   ['```a`b``c```\nx\ny', 'x\ny', '```a`b``c```\n`x\ny`', ['a`b``c', 'x y']],
   ['`GET` POST `PUT`', 'POST', '`GET` `POST` `PUT`', ['GET', 'POST', 'PUT']],
@@ -191,6 +195,32 @@ it.each([
     ).toEqual(codes);
   }
 );
+
+it.each([
+  ['foo`\n***\n`bar`', 'hr'],
+  ['foo`\n   _ \t_ _  \n`bar`', 'hr'],
+  ['foo`\n- - -\n`bar`', 'hr'],
+  ['foo`\n---\n`bar`', 'h2'],
+  ['foo`\n===\n`bar`', 'h2'],
+  ['- foo`\n  ***\n  `bar`', 'li hr'],
+  ['10. foo`\n    ***\n    `bar`', 'ol li hr'],
+  ['> foo`\n> ___\n> `bar`', 'blockquote hr'],
+])('구분선이나 제목 너머의 백틱은 다른 문단에 남긴다 (%s)', (text, block) => {
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const start = text.indexOf('foo');
+  editor.setSelectionRange(start, start + 3);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(text.replace('foo', '`foo'));
+  expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+    'foo'
+  );
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector(block)).toBeInTheDocument();
+  expect(
+    Array.from(container.querySelectorAll('code'), code => code.textContent)
+  ).toEqual(['foo', 'bar']);
+});
 
 it('인라인 코드의 닫는 구분자를 다음 목록 항목에서 찾지 않는다', () => {
   const { container } = render(<Field initial={'- foo`\n- `bar`'} />);
