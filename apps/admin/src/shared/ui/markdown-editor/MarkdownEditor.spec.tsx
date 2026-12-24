@@ -150,6 +150,7 @@ it.each([
   ['C:\\` 경로 `x`', 'C:\\', '`C:\\` 경로 `x`', ['C:\\', 'x']],
   ['[a](/ "`" ) b `c`', 'b', '[a](/ "`" ) `b` `c`', ['b', 'c']],
   ['[a](/`) b `c`', 'b', '[a](/`) `b` `c`', ['b', 'c']],
+  ['[![a](/)](/ "`") b `c`', 'b', '[![a](/)](/ "`") `b` `c`', ['b', 'c']],
   ['요청`GET`', '요청', '`요청` `GET`', ['요청', 'GET']],
   ['`GET`요청`PUT`', '요청', '`GET` `요청` `PUT`', ['GET', '요청', 'PUT']],
   ['`GET`요청', '요청', '`GET` `요청`', ['GET', '요청']],
@@ -234,6 +235,41 @@ it.each([
     Array.from(container.querySelectorAll('code'), code => code.textContent)
   ).toEqual(['foo', 'bar']);
 });
+
+it.each([
+  ['| x` | `y |\n| --- | --- |', 'columnheader'],
+  ['| a | b |\n| --- | --- |\n| x` | `y |', 'cell'],
+] as const)('표의 각 셀에서 백틱을 독립적으로 계산한다 (%s)', (text, role) => {
+  render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const start = text.indexOf('y');
+  editor.setSelectionRange(start, start + 1);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(text.replace('y', 'y`'));
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(screen.getByRole(role, { name: 'x`' })).toBeInTheDocument();
+  expect(
+    screen.getByRole(role, { name: 'y' }).querySelector('code')
+  ).toHaveTextContent('y');
+});
+
+it.each([
+  ['![a`](/)', 'a`', '``'],
+  ['![a](/ "`")', 'a', '`'],
+  ['![a](/`)', 'a', '`'],
+])(
+  '이미지의 설명과 목적지를 구분해 옆 문구를 코드로 표시한다 (%s)',
+  (image, alt, tick) => {
+    const { container } = render(<Field initial={image + ' b'} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(image.length + 1, image.length + 2);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(image + ' ' + tick + 'b' + tick);
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(screen.getByText(alt).tagName).toBe('SPAN');
+    expect(container.querySelector('p > code')).toHaveTextContent('b');
+  }
+);
 
 it('인라인 코드의 닫는 구분자를 다음 목록 항목에서 찾지 않는다', () => {
   const { container } = render(<Field initial={'- foo`\n- `bar`'} />);

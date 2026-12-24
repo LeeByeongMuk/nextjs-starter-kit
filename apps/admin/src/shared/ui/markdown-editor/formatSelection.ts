@@ -46,40 +46,6 @@ function hasCodeBoundary(
   );
 }
 
-function currentParagraph(value: string, end: number) {
-  // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
-  const lines = value.slice(0, end).split('\n');
-  const block = /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,})/;
-  const divider = /^ {0,3}(?:([*_-])(?:[ \t]*\1){2,}|=+|-+)[ \t]*$/;
-  const item = /^[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)+/;
-  let start = lines.length - 1;
-  const quote = lines[start].match(/^(?:> )+/)?.[0] ?? '';
-  // 줄 앞의 백틱만 잘라 보면 인라인 코드도 여는 펜스처럼 보인다.
-  const lineEnd = value.indexOf('\n', end);
-  const line = value.slice(
-    end - lines[start].length,
-    lineEnd < 0 ? undefined : lineEnd
-  );
-  if (!block.test(line.slice(quote.length))) {
-    while (start > 0 && !item.test(lines[start].slice(quote.length))) {
-      const previous = lines[start - 1];
-      if (!previous.startsWith(quote)) break;
-      const content = previous.slice(quote.length);
-      if (!content.trim() || block.test(content)) break;
-      start--;
-    }
-  }
-  // 목록 표식의 너비를 제외한 뒤에 구분선과 밑줄 제목의 들여쓰기를 센다.
-  const marker = lines[start].slice(quote.length).match(item)?.[0] ?? '';
-  const indent = quote + ' '.repeat(marker.length);
-  for (let i = lines.length - 2; i >= start; i--) {
-    const line = lines[i];
-    const offset = line.startsWith(indent) ? indent.length : quote.length;
-    if (divider.test(line.slice(offset))) return lines.slice(i + 1).join('\n');
-  }
-  return lines.slice(start).join('\n');
-}
-
 function scanTicks(paragraph: string) {
   const source = paragraph.replaceAll('\\\\', '  ');
   const runs = Array.from(source.matchAll(/`+/g));
@@ -102,12 +68,30 @@ function scanTicks(paragraph: string) {
   return { adjacent, closed, unpaired };
 }
 
+function imageLabelEnd(value: string, start: number, end: number) {
+  const link = value.slice(start + 1, end);
+  if (!link.includes('`')) return end;
+
+  // 이미지에는 자식 노드가 없으므로 해당 구간만 링크로 읽어 설명의 끝을 구한다.
+  let labelEnd = end;
+  Markdown({
+    children: link,
+    remarkPlugins: [remarkGfm],
+    allowElement(node) {
+      if (node.tagName === 'a' && node.position?.start.offset === 0)
+        labelEnd =
+          start + 1 + (node.children.at(-1)?.position?.end.offset ?? 0);
+      return true;
+    },
+  });
+  return labelEnd;
+}
+
 function codeContext(value: string, from: number, to: number) {
-  const paragraph = currentParagraph(value, from).split('');
-  const offset = from - paragraph.length;
+  const paragraph = value.slice(0, from).split('');
+  let offset = 0;
   let inside = false;
   let opens = false;
-  // 미리보기와 같은 구문 분석 결과에서 실제 코드와 링크의 원문 범위를 구한다.
   if (paragraph.includes('`') || value[to] === '`')
     Markdown({
       children: value,
@@ -116,6 +100,13 @@ function codeContext(value: string, from: number, to: number) {
         const start = node.position?.start.offset;
         const end = node.position?.end.offset;
         if (start === undefined || end === undefined) return true;
+        // 구분자는 미리보기가 같은 인라인 본문으로 읽는 범위 안에서만 짝이 된다.
+        if (
+          start <= from &&
+          to <= end &&
+          /^(?:p|li|h[1-6]|th|td)$/.test(node.tagName)
+        )
+          offset = start;
         if (
           node.tagName === 'code' &&
           parent?.type === 'element' &&
@@ -124,19 +115,18 @@ function codeContext(value: string, from: number, to: number) {
           inside ||= start < from && to < end;
           opens ||= start === to;
         }
-        // 본문과 이어질 수 없는 링크 목적지와 제목은 짝 없는 백틱에서 뺀다.
-        if (
-          (node.tagName === 'a' || node.tagName === 'img') &&
-          end > offset &&
-          end <= from
-        ) {
-          const labelEnd = node.children.at(-1)?.position?.end.offset ?? start;
-          paragraph.fill(' ', Math.max(0, labelEnd - offset), end - offset);
-        }
+        if (end <= from && node.tagName === 'a')
+          paragraph.fill(
+            ' ',
+            node.children.at(-1)?.position?.end.offset ?? start,
+            end
+          );
+        if (end <= from && node.tagName === 'img')
+          paragraph.fill(' ', imageLabelEnd(value, start, end), end);
         return true;
       },
     });
-  return { ...scanTicks(paragraph.join('')), inside, opens };
+  return { ...scanTicks(paragraph.slice(offset).join('')), inside, opens };
 }
 
 function codeDelimiter(
