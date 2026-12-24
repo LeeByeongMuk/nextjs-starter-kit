@@ -217,6 +217,7 @@ test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 
   expect((await context.request.get(api.url + '/api/posts')).status()).toBe(
     401
   );
+  await tab.route('**/api/session', route => route.abort(), { times: 1 });
   await signOut(page);
   await expect(page.getByLabel('비밀번호')).toBeVisible();
   await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();

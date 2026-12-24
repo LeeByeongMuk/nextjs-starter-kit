@@ -41,7 +41,7 @@ export function useSession(recovery: SessionRecovery) {
   const channel = useRef<BroadcastChannel | null>(null);
 
   const close = useCallback(
-    (reason: 'expired' | 'signedOut', discard = false) => {
+    (reason: 'expired' | 'signedOut' | 'failed', discard = false) => {
       // 직접 로그아웃을 확정한 뒤 다른 탭의 종료 알림이 먼저 도착할 수 있다.
       if (
         discard ||
@@ -101,18 +101,21 @@ export function useSession(recovery: SessionRecovery) {
 
   useLayoutEffect(() => {
     let recheck: AbortController | undefined;
-    async function confirmLogout(expiresAt: number) {
+    async function confirmLogout(expiresAt: number, uncertain: boolean) {
       recheck?.abort();
       recheck = new AbortController();
       const { signal } = recheck;
-      // 재시도 응답에는 종료 시각이 없을 수 있어 이전 탭의 알림만으로 판단하지 않는다.
-      const result = await session({ signal }).catch(() => null);
-      if (
-        !signal.aborted &&
-        active.current === expiresAt &&
-        result?.authenticated === false
-      )
-        close('signedOut');
+      // 종료 시각이 없는 재시도 알림에만 한 번 더 확인하고 초안을 보존한다.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const result = await session({ signal }).catch(() => null);
+        if (signal.aborted || active.current !== expiresAt) return;
+        if (result) {
+          if (!result.authenticated) close('signedOut');
+          return;
+        }
+        if (!uncertain || signingOut.current) return;
+      }
+      close('failed');
     }
 
     if (typeof BroadcastChannel !== 'undefined') {
@@ -126,7 +129,8 @@ export function useSession(recovery: SessionRecovery) {
           return;
         if (active.current !== null && active.current <= message.expiresAt)
           close('signedOut');
-        else if (active.current !== null) void confirmLogout(active.current);
+        else if (active.current !== null)
+          void confirmLogout(active.current, message.recheck === true);
         // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
         else if (pending.current && !pending.current.signal.aborted) {
           revocation.current.through = Math.max(

@@ -408,6 +408,52 @@ test.each(['조회', '로그인'])(
   }
 );
 
+test.each([true, false])(
+  '종료 시각이 불확실한 알림만 한 번 재조회하고 유효한 편집 화면을 유지한다 (재확인 %s)',
+  async recheck => {
+    const notify = listenForLogout();
+    const status = { authenticated: true, expiresAt: Date.now() + 60000 };
+    fetchApi
+      .mockResolvedValueOnce(Response.json(status))
+      .mockRejectedValueOnce(new TypeError('조회 중단'))
+      .mockResolvedValueOnce(Response.json(status));
+    visit();
+    const title = await screen.findByLabelText('제목');
+    fireEvent.change(title, { target: { value: '편집 계속' } });
+    await act(async () => notify(status.expiresAt - 1000, recheck));
+    expect(fetchApi).toHaveBeenCalledTimes(recheck ? 3 : 2);
+    expect(screen.getByLabelText('제목')).toBe(title);
+    expect(title).toHaveValue('편집 계속');
+  }
+);
+
+test('종료 확인이 계속 실패하면 관리 화면을 닫고 수동 재시도 후 초안을 복원한다', async () => {
+  const notify = listenForLogout();
+  const status = {
+    authenticated: true,
+    expiresAt: Date.now() + 60000,
+    draftScope: randomUUID(),
+  };
+  fetchApi
+    .mockResolvedValueOnce(Response.json(status))
+    .mockRejectedValueOnce(new TypeError('조회 중단'))
+    .mockRejectedValueOnce(new TypeError('재조회 중단'))
+    .mockResolvedValueOnce(Response.json(status));
+  visit();
+  fireEvent.change(await screen.findByLabelText('제목'), {
+    target: { value: '연결 전 초안' },
+  });
+  await act(async () => notify(status.expiresAt - 1000, true));
+  expect(fetchApi).toHaveBeenCalledTimes(3);
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.queryByLabelText('제목')).toBeNull();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '로그인 상태를 확인하지 못했습니다'
+  );
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByLabelText('제목')).toHaveValue('연결 전 초안');
+});
+
 test('BroadcastChannel을 지원하지 않아도 현재 탭은 로그아웃한다', async () => {
   Object.assign(globalThis, { BroadcastChannel: undefined });
   fetchApi
