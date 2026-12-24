@@ -413,9 +413,27 @@ describe('패키징 재시도와 정리', () => {
               "fs.openSync = (file, flags, ...args) => {",
               "  const fd = openSync(file, flags, ...args);",
               "  if (flags === 'wx' && process.env.COPY_PROBE === 'opened') process.exit(76);",
+              "  if (flags === 'wx' && process.env.COPY_PROBE === 'early') fs.writeFileSync(file, 'user-edited');",
               "  return fd;",
               "};",
+              "let first = true;",
+              "const mode = process.env.COPY_PROBE;",
+              "const target = process.argv.at(-2);",
               "fs.writeSync = (fd, bytes, start, length, position) => {",
+              "  if (first && (mode === 'space' || mode === 'space-partial')) {",
+              "    if (mode === 'space-partial') writeSync(fd, bytes, start, 2, position);",
+              "    throw Object.assign(new Error('full'), { code: 'ENOSPC' });",
+              "  }",
+              "  if (mode === 'append' || mode === 'edit' || mode === 'replace') {",
+              "    const written = writeSync(fd, bytes, start, length, position);",
+              "    if (first) {",
+              "      first = false;",
+              "      if (mode === 'replace') fs.renameSync(target, target+'.old');",
+              "      if (mode === 'append') fs.appendFileSync(target, 'user-added');",
+              "      else fs.writeFileSync(target, 'user-edited');",
+              "    }",
+              "    return written;",
+              "  }",
               "  if (process.env.COPY_PROBE === 'chunks') return writeSync(fd, bytes, start, Math.min(length, 3), position);",
               "  if (position !== 0) return writeSync(fd, bytes, start, length, position);",
               "  if (process.env.COPY_PROBE === 'written') writeSync(fd, bytes, 0, length, 0);",
@@ -473,14 +491,13 @@ describe('패키징 재시도와 정리', () => {
       expect(withoutLinks(mode).status).not.toBe(0);
       const snapshot = { format: 1, files: {} };
       const bytes = Buffer.from(JSON.stringify(snapshot));
-      const prefix =
-        mode === 'empty' ? 0 : mode === 'written' ? bytes.length : 1;
+      const end = bytes.length - 16;
+      const prefix = mode === 'empty' ? 0 : mode === 'written' ? end : 1;
       const partial = readFileSync(file);
       expect(partial.subarray(0, prefix)).toEqual(bytes.subarray(0, prefix));
-      expect(partial.subarray(prefix, bytes.length)).toEqual(
-        Buffer.alloc(bytes.length - prefix)
-      );
-      expect(partial.length).toBeGreaterThan(bytes.length);
+      expect(partial.subarray(prefix, end)).toEqual(Buffer.alloc(end - prefix));
+      expect(partial.length).toBe(bytes.length);
+      expect(partial.equals(bytes)).toBe(false);
       expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
       expect(() =>
         writeTemplate({ format: 1, files: { a: 'a' } }, file)
@@ -493,6 +510,30 @@ describe('패키징 재시도와 정리', () => {
       cleanTemplate(snapshot, file);
       writeFileSync(file, partial);
       expect(() => writeTemplate(snapshot, file)).toThrow('보존');
+    }
+  );
+
+  test.each(['space', 'space-partial'])(
+    '표식 기록에 실패하면 다음 실행에서 다시 패키징한다 (%s)',
+    mode => {
+      expect(withoutLinks(mode).status).not.toBe(0);
+      expect(withoutLinks('success').status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        JSON.stringify({ format: 1, files: {} })
+      );
+    }
+  );
+
+  test.each(['early', 'append', 'edit', 'replace'])(
+    '복사 도중 사용자가 바꾼 파일을 보존한다 (%s)',
+    mode => {
+      expect(withoutLinks(mode).status).not.toBe(0);
+      const contents = readFileSync(file);
+      if (mode === 'append')
+        expect(contents.subarray(-10).toString()).toBe('user-added');
+      else expect(contents.toString()).toBe('user-edited');
+      expect(withoutLinks('success').status).not.toBe(0);
+      expect(readFileSync(file)).toEqual(contents);
     }
   );
 
