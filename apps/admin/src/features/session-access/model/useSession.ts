@@ -42,12 +42,17 @@ export function useSession(recovery: SessionRecovery) {
 
   const close = useCallback(
     (reason: 'expired' | 'signedOut' | 'failed', discard = false) => {
-      // 직접 로그아웃을 확정한 뒤 다른 탭의 종료 알림이 먼저 도착할 수 있다.
-      if (
-        discard ||
-        (signingOut.current && signingOut.current === pending.current)
-      )
-        recovery.start();
+      const requested =
+        signingOut.current && signingOut.current === pending.current;
+      // 응답을 받기 전에 만료돼도 서버는 다른 탭의 세션을 이미 종료했을 수 있다.
+      if (requested && reason === 'expired' && active.current !== null) {
+        channel.current?.postMessage({
+          type: 'logout',
+          expiresAt: active.current,
+          recheck: true,
+        });
+      }
+      if (discard || requested) recovery.start();
       else if (active.current !== null) recovery.interrupt();
       active.current = null;
       pending.current?.abort();

@@ -283,8 +283,9 @@ test.each(['401', '절대 만료'])(
     jest.useFakeTimers();
     const broadcast = jest.spyOn(TabChannel.prototype, 'postMessage');
     const delayed = Promise.withResolvers<Response>();
+    const expiresAt = Date.now() + 5000;
     fetchApi
-      .mockResolvedValueOnce(authenticated(5000))
+      .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
       .mockReturnValueOnce(delayed.promise);
     visit();
     fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
@@ -305,6 +306,11 @@ test.each(['401', '절대 만료'])(
       act(() => jest.advanceTimersByTime(5000));
     }
     expect(signal?.aborted).toBe(true);
+    expect(broadcast).toHaveBeenCalledWith({
+      type: 'logout',
+      expiresAt,
+      recheck: true,
+    });
     expect(screen.queryByRole('navigation')).toBeNull();
     fetchApi.mockResolvedValueOnce(authenticated());
     fireEvent.change(screen.getByLabelText('비밀번호'), {
@@ -319,7 +325,7 @@ test.each(['401', '절대 만료'])(
       await delayed.promise;
     });
     expect(screen.getByLabelText('제목')).toHaveValue('새 초안');
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(broadcast).toHaveBeenCalledTimes(1);
   }
 );
 

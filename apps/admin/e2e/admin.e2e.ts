@@ -174,6 +174,54 @@ test('다른 탭이 새로 로그인한 뒤에도 종료한 세션에 알림을 
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
 });
 
+test('앞 탭의 만료로 로그아웃 응답이 끊겨도 다른 탭을 닫고 초안을 보존한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  const tab = await context.newPage();
+  const url = api.url + '/posts/new';
+  await Promise.all([page.goto(url), tab.goto(url)]);
+  await expect(tab.getByLabel('비밀번호')).toBeVisible();
+  await api.login(page);
+  await api.login(tab);
+  const title = tab.getByLabel('제목', { exact: true });
+  const body = tab.getByLabel('본문', { exact: true });
+  await title.fill('만료 중 다른 탭의 초안');
+  await body.fill('남길 본문');
+  const ended = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/session',
+    async route => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      ended.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 }
+  );
+  await signOut(page);
+  await ended.promise;
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 31 * 60_000;
+    document.dispatchEvent(new Event('visibilitychange'));
+    Date.now = now;
+  });
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+  release.resolve();
+  await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
+  await api.login(tab);
+  await expect(title).toHaveValue('만료 중 다른 탭의 초안');
+  await expect(body).toHaveValue('남길 본문');
+  await button(tab, '저장').click();
+  await expect(
+    tab.getByRole('button', { name: /만료 중 다른 탭의 초안/ })
+  ).toHaveCount(1);
+});
+
 test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 닫고 초안을 복원한다', async ({
   api,
   page,
