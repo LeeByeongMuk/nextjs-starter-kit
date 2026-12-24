@@ -13,7 +13,10 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
   const start = value.lastIndexOf('\n', from - 1) + 1;
   const end = value.indexOf('\n', to);
   const lines = value.slice(start, end < 0 ? undefined : end);
-  if (/^[ \t>]*`{3,}[^`\n]*$/m.test(lines) && value.trim().includes('\n'))
+  if (
+    /^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*`{3,}[^`\n]*$/m.test(lines) &&
+    value.trim().includes('\n')
+  )
     return true;
 
   // 선택에 한쪽 구분자가 포함될 수 있어 양쪽에 붙은 백틱까지 함께 본다.
@@ -35,14 +38,27 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
 function codeDelimiter(
   runs: ReadonlySet<string>,
   adjacent: number,
-  prefix: string
+  before: string
 ) {
   let length = Math.max(1, adjacent);
   for (const ticks of runs) length = Math.max(length, ticks.length + 1);
 
-  // 앞에 짝이 없는 구분자가 새 코드의 시작을 닫지 않도록 한다.
+  // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
+  const lines = before.split('\n');
+  const block =
+    /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|(?:[-+*]|\d{1,9}[.)])[ \t]|`{3,}[^`]*$|~{3,})/;
+  let start = lines.length - 1;
+  if (!block.test(lines[start])) {
+    while (
+      start > 0 &&
+      lines[start - 1].trim() &&
+      !block.test(lines[start - 1])
+    )
+      start--;
+  }
+  const paragraph = lines.slice(start).join('\n');
   const unpaired = new Set<number>();
-  for (const ticks of prefix.match(/`+/g) ?? []) {
+  for (const ticks of paragraph.match(/`+/g) ?? []) {
     if (!unpaired.delete(ticks.length)) unpaired.add(ticks.length);
   }
   while (unpaired.has(length)) length++;
@@ -69,7 +85,7 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
       while (value[right] === marker) right++;
       const adjacent = Math.max(from - left, right - to);
       const prefix = value.slice(value.lastIndexOf('\n', left - 1) + 1, left);
-      delimiter = codeDelimiter(runs, adjacent, prefix);
+      delimiter = codeDelimiter(runs, adjacent, value.slice(0, left));
       if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
         if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
           if (adjacent <= 1 && !runs.has('`')) delimiter = '`';

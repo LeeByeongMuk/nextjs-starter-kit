@@ -101,6 +101,7 @@ it.each([
   ['alpha\n```\nbeta\n```', 'alpha\n```\nbeta\n```'],
   ['```\nbeta\n```', '```'],
   ['```js\nbeta\n```', '```js'],
+  ['- ```js\n  beta\n  ```', '- ```js'],
 ])('코드 블록의 경계와 다음 문단을 유지한다 (%s, %s)', (block, selected) => {
   const text = block + '\n\n다음 문단';
   const { container } = render(<Field initial={text} />);
@@ -149,6 +150,9 @@ it.each([
   ['x `alpha` y', 'alpha`', 'x `alpha` y', ['alpha']],
   ['`one` `two`', '`one` `two', '`` `one` `two ``', ['`one` `two']],
   ['기호 ``` 예시 a``b', 'a``b', '기호 ``` 예시 ````a``b````', ['a``b']],
+  ['기호 ``` 예시\na``b', 'a``b', '기호 ``` 예시\n````a``b````', ['a``b']],
+  ['기호 ``` 예시\n\na``b', 'a``b', '기호 ``` 예시\n\n```a``b```', ['a``b']],
+  ['# 기호 ``` 예시\na``b', 'a``b', '# 기호 ``` 예시\n```a``b```', ['a``b']],
   [
     '```alpha``` POST\n\n끝',
     'POST',
