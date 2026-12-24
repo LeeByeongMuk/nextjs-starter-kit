@@ -278,6 +278,21 @@ function preservePartial(fd, file, bytes, directory) {
   }
 }
 
+function checkedCopyStat(fd, file, bytes, offset) {
+  const opened = fstatSync(fd, { bigint: true });
+  const stat = lstatSync(file, { bigint: true });
+  if (
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    stat.dev !== opened.dev ||
+    stat.ino !== opened.ino ||
+    stat.size !== BigInt(offset) ||
+    !readFileSync(file).equals(bytes.subarray(0, offset))
+  )
+    throw new Error(preserve);
+  return stat;
+}
+
 function writeCopy(fd, file, bytes, staged) {
   const directory = dirname(staged);
   let source = staged;
@@ -285,17 +300,7 @@ function writeCopy(fd, file, bytes, staged) {
   let writing = false;
   try {
     while (true) {
-      const opened = fstatSync(fd, { bigint: true });
-      const stat = lstatSync(file, { bigint: true });
-      if (
-        !stat.isFile() ||
-        stat.nlink !== 1n ||
-        stat.dev !== opened.dev ||
-        stat.ino !== opened.ino ||
-        stat.size !== BigInt(offset) ||
-        !readFileSync(file).equals(bytes.subarray(0, offset))
-      )
-        throw new Error(preserve);
+      const stat = checkedCopyStat(fd, file, bytes, offset);
       if (offset === bytes.length) break;
 
       // exFAT 등에서 실제 파일 번호가 할당된 뒤에만 복구 원본을 등록한다.
