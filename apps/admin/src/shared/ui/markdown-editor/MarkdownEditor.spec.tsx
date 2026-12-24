@@ -96,6 +96,38 @@ it.each([
   }
 );
 
+it('코드 블록의 닫는 펜스까지 선택한 경우 블록과 다음 문단을 유지한다', () => {
+  const block = 'alpha\n```\nbeta\n```';
+  const text = block + '\n\n다음 문단';
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(0, block.length);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(text);
+  expect(editor.selectionEnd).toBe(block.length);
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('pre > code')?.textContent).toBe('beta\n');
+  expect(screen.getByText('다음 문단').tagName).toBe('P');
+});
+
+it('여러 줄에 인라인 코드를 다시 적용해도 구분자와 다음 문단을 유지한다', () => {
+  const text = 'a\nb`c';
+  const after = '\n\n다음 문단';
+  const { container } = render(<Field initial={text + after} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(0, text.length);
+  const code = screen.getByRole('button', { name: '인라인 코드' });
+  fireEvent.click(code);
+  fireEvent.click(code);
+  expect(editor).toHaveValue('``' + text + '``' + after);
+  expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+    text
+  );
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('p > code')?.textContent).toBe('a b`c');
+  expect(screen.getByText('다음 문단').tagName).toBe('P');
+});
+
 it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드로 표시한다', () => {
   const text = '  "alpha"\nx`a``y  ';
   const { container } = render(<Field initial={text} />);

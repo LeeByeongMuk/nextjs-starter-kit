@@ -9,11 +9,27 @@ const markers = {
   quote: '> ',
 };
 
+function hasCodeBoundary(
+  value: string,
+  from: number,
+  to: number,
+  runs: ReadonlySet<string>
+) {
+  const selected = value.slice(from, to);
+  if (!selected.includes('\n')) return false;
+  if (/^[ \t>]*`{3,}[ \t]*$/m.test(selected)) return true;
+  const closing = value.slice(to).match(/^`+/)?.[0];
+  if (!closing || runs.has(closing)) return false;
+  return (
+    value.endsWith(closing, from) && value[from - closing.length - 1] !== '`'
+  );
+}
+
 /** 인라인 서식은 선택한 텍스트에, 블록 서식은 선택 범위가 걸친 줄에 적용한다. */
 export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
   const { selectionStart: start, selectionEnd: end, value } = textarea;
   const marker = markers[format];
-  if (format === 'bold' || format === 'italic' || format === 'code') {
+  if (['bold', 'italic', 'code'].includes(format)) {
     const range = value.slice(start, end);
     let selected = range.trim();
     const from = start + range.indexOf(selected);
@@ -22,6 +38,7 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     let reuseOpeningTick = false;
     if (format === 'code') {
       const runs = new Set(selected.match(/`+/g));
+      if (hasCodeBoundary(value, from, to, runs)) return;
       for (const ticks of runs) {
         if (ticks.length >= delimiter.length) delimiter = ticks + marker;
       }
