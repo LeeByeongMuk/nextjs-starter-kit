@@ -161,6 +161,7 @@ describe('패키징 재시도와 정리', () => {
               "  if (stat && mode === 'changed') stat.birthtimeNs = stat.ctimeNs;",
               "  if (stat && mode === 'no-time') stat.birthtimeNs = 0n;",
               "  if (stat && mode === 'birth') stat.birthtimeNs = 91n;",
+              "  if (stat && mode === 'same-clock') stat.ctimeNs = stat.birthtimeNs = 81n;",
               "  return stat;",
               "}",
               "fs.fstatSync = (...args) => volume(fstatSync(...args));",
@@ -170,6 +171,26 @@ describe('패키징 재시도와 정리', () => {
               "  if (mode === 'after-prefix' || mode === 'after-empty') {",
               "    const written = writeSync(fd, bytes, start, length, position);",
               "    fs.writeFileSync(target, mode === 'after-prefix' ? '{' : '');",
+              "    return written;",
+              "  }",
+              "  if (mode === 'validation-failure') {",
+              "    const written = writeSync(fd, bytes, start, 3, position);",
+              "    const read = fs.readFileSync;",
+              "    fs.readFileSync = (...args) => {",
+              "      if (args[0] === target) {",
+              "        fs.readFileSync = read; syncBuiltinESMExports();",
+              "        throw Object.assign(new Error('fault'), { code: 'EIO' });",
+              "      }",
+              "      return read(...args);",
+              "    };",
+              "    syncBuiltinESMExports();",
+              "    return written;",
+              "  }",
+              "  if (mode === 'after-final' || mode === 'same-size') {",
+              "    if (!start) return writeSync(fd, bytes, start, length-1, position);",
+              "    if (mode === 'same-size') fs.writeFileSync(target, Buffer.alloc(start,88));",
+              "    const written = writeSync(fd, bytes, start, length, position);",
+              "    if (mode === 'after-final') fs.writeFileSync(target, '{}');",
               "    return written;",
               "  }",
               "  if (mode === 'after-write') {",
@@ -375,6 +396,32 @@ describe('패키징 재시도와 정리', () => {
       );
     }
   );
+
+  test('복사한 길이만큼 사용자가 채운 경우에도 마지막 쓰기를 구분한다', () => {
+    expect(withoutLinks('same-size').status).not.toBe(0);
+    const size = JSON.stringify({ format: 1, files: {} }).length;
+    expect(readFileSync(file)).toEqual(Buffer.alloc(size - 1, 88));
+  });
+
+  test('마지막 쓰기 직후에 저장한 JSON의 닫는 괄호는 사용자에게 남긴다', () => {
+    expect(withoutLinks('after-final').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+  });
+
+  test('복사 중에 읽기만 실패한 파일도 기록을 유지해 재시도한다', () => {
+    expect(withoutLinks('validation-failure').status).not.toBe(0);
+    expect(withoutLinks('success').status).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(
+      JSON.stringify({ format: 1, files: {} })
+    );
+  });
+
+  test('처음에 두 시각이 같아도 새 빈 파일은 옮기지 않는다', () => {
+    expect(withoutLinks('same-clock').status).not.toBe(0);
+    writeFileSync(file, '');
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('');
+  });
 
   test('쓰기 직후 추가된 내용의 끝이 같은 경우에도 잘라내지 않는다', () => {
     expect(withoutLinks('after-write').status).not.toBe(0);
