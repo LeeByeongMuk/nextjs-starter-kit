@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
   closeSync,
-  fstatSync,
+  ftruncateSync,
   linkSync,
   lstatSync,
   mkdtempSync,
@@ -12,6 +13,7 @@ import {
   rmdirSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -21,20 +23,6 @@ const preserve = '현재 조립 결과와 다른 template.json을 보존합니�
 
 function stageName(stat) {
   return `ready-${stat.ino}.json`;
-}
-
-function receiptName(stat, target) {
-  return `copy-${stat.ino}-${stat.birthtimeNs}-${basename(target)}`;
-}
-
-// exFAT에서 첫 쓰기로 번호가 바뀌거나 생성 시각 대신 변경 시각이 보고될 수 있다.
-function identifiesCopy(name, stat, target) {
-  const match = /^copy-(-?\d+)-(\d+)-(.+)$/u.exec(name);
-  if (!match || match[3] !== basename(target)) return false;
-  return (
-    (stat.ino > 0n && BigInt(match[1]) === stat.ino) ||
-    (stat.birthtimeNs > 0n && BigInt(match[2]) === stat.birthtimeNs)
-  );
 }
 
 // 중단된 실행이 남긴 원본만 확인한다. 무관한 디렉터리나 링크는 건드리지 않는다.
@@ -74,23 +62,36 @@ function matches(file, expected, parent) {
   );
 }
 
+// 생성 시각이나 파일 번호가 같아도 새 사용자 파일일 수 있다.
+// 조립본 뒤의 임시 표식과 전용 디렉터리의 원본이 모두 일치해야 복구한다.
+const markerSize = 16;
+
 function interruptedCopy(file, bytes, target) {
   const stat = lstatSync(file, { bigint: true });
-  if (!stat.isFile() || stat.nlink !== 1n || stat.size >= BigInt(bytes.length))
+  if (
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    stat.size !== BigInt(bytes.length + markerSize)
+  )
     return false;
-  const parent = dirname(target);
-  const sourceMatches = (receipt, source) =>
-    receipt.nlink === 1n &&
-    receipt.size === BigInt(bytes.length) &&
-    readFileSync(source).equals(bytes);
-  const receipt = findStage(
-    parent,
-    name => identifiesCopy(name, stat, target),
-    sourceMatches
-  );
-  if (!receipt) return false;
-  return (
-    readFileSync(file).equals(bytes.subarray(0, Number(stat.size))) && receipt
+  const contents = readFileSync(file);
+  const marker = contents.subarray(bytes.length).toString('hex');
+  const data = contents.subarray(0, bytes.length);
+  // JSON에는 NUL 바이트가 없다. 아직 쓰지 않은 부분은 모두 0이어야 한다.
+  const zero = data.indexOf(0);
+  const written = zero === -1 ? data.length : zero;
+  if (
+    !data.subarray(0, written).equals(bytes.subarray(0, written)) ||
+    data.subarray(written).some(byte => byte !== 0)
+  )
+    return false;
+  return findStage(
+    dirname(target),
+    name => name === `copy-${marker}-${basename(target)}`,
+    (receipt, source) =>
+      receipt.nlink === 1n &&
+      receipt.size === BigInt(bytes.length) &&
+      readFileSync(source).equals(bytes)
   );
 }
 
@@ -135,6 +136,21 @@ function removeGenerated(file, expected, retry = false) {
   rmdirSync(directory);
 }
 
+function writeAt(fd, bytes, offset) {
+  let start = 0;
+  while (start < bytes.length) {
+    const written = writeSync(
+      fd,
+      bytes,
+      start,
+      bytes.length - start,
+      offset + start
+    );
+    if (written === 0) throw new Error(preserve);
+    start += written;
+  }
+}
+
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
 // 부모가 멈춰도 대상 생성과 기록을 마치고 생성 시각만으로 소유권을 추측하지 않는다.
 function copyExclusive(staged, file, id) {
@@ -151,17 +167,23 @@ function copyExclusive(staged, file, id) {
   )
     throw new Error(preserve);
   const bytes = readFileSync(staged);
-  const fd = openSync(file, 'wx');
+  const marker = randomBytes(markerSize);
+  const receipt = join(
+    directory,
+    `copy-${marker.toString('hex')}-${basename(file)}`
+  );
+  renameSync(staged, receipt);
+  let fd;
   try {
-    const receipt = join(
-      dirname(staged),
-      receiptName(fstatSync(fd, { bigint: true }), file)
-    );
-    renameSync(staged, receipt);
-    writeFileSync(fd, bytes);
+    fd = openSync(file, 'wx');
+    // 먼저 끝에 표식을 붙인다. 본문을 완전히 쓴 뒤 표식만 잘라낸다.
+    writeAt(fd, marker, bytes.length);
+    writeAt(fd, bytes, 0);
+    ftruncateSync(fd, bytes.length);
     unlinkSync(receipt);
   } finally {
-    closeSync(fd);
+    if (fd === undefined) unlinkSync(receipt);
+    else closeSync(fd);
   }
 }
 

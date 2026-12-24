@@ -5,6 +5,7 @@ import {
   lstatSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -121,7 +122,7 @@ describe('패키징 재시도와 정리', () => {
           import child from 'node:child_process';
           import { syncBuiltinESMExports } from 'node:module';
           const [script, target, mode] = process.argv.slice(1);
-          const { renameSync, openSync } = fs;
+          const { renameSync } = fs;
           const { execFileSync } = child;
           if (mode !== 'swap') fs.linkSync = () => {
             if (mode === 'race') fs.writeFileSync(target, 'original', { flag: 'wx' });
@@ -131,27 +132,23 @@ describe('패키징 재시도와 정리', () => {
             if (mode === 'swap' && from === target) fs.writeFileSync(target, 'new contents');
             return renameSync(from, to);
           };
-          fs.openSync = (path, ...args) => {
-            if (path === target && mode === 'before') process.exit(78);
-            return openSync(path, ...args);
-          };
           child.execFileSync = (program, args, options) => {
             if (mode === 'before') process.exit(78);
-            if (mode === 'success' || mode === 'moved' || mode === 'retry-no-time') return execFileSync(program, args, options);
+            if (mode === 'success' || mode === 'replaced' || mode === 'moved' || mode.startsWith('retry-')) return execFileSync(program, args, options);
             const hook = 'data:text/javascript,' + encodeURIComponent([
               "import fs from 'node:fs';",
               "import { syncBuiltinESMExports } from 'node:module';",
-              "const { writeFileSync, fstatSync } = fs;",
-              "fs.fstatSync = (fd, options) => {",
-              "  const stat = fstatSync(fd, options);",
-              "  if (process.env.COPY_PROBE === 'unstable') stat.ino = -1n;",
-              "  if (process.env.COPY_PROBE === 'no-time') stat.birthtimeNs = 0n;",
-              "  if (process.env.COPY_PROBE === 'changed') stat.birthtimeNs -= 1000000n;",
-              "  return stat;",
+              "const { writeSync, openSync } = fs;",
+              "fs.openSync = (file, flags, ...args) => {",
+              "  const fd = openSync(file, flags, ...args);",
+              "  if (flags === 'wx' && process.env.COPY_PROBE === 'opened') process.exit(76);",
+              "  return fd;",
               "};",
-              "fs.writeFileSync = (file, bytes, ...args) => {",
-              "  if (typeof file !== 'number') return writeFileSync(file, bytes, ...args);",
-              "  if (process.env.COPY_PROBE !== 'empty') writeFileSync(file, bytes.subarray(0, 1));",
+              "fs.writeSync = (fd, bytes, start, length, position) => {",
+              "  if (process.env.COPY_PROBE === 'chunks') return writeSync(fd, bytes, start, Math.min(length, 3), position);",
+              "  if (position !== 0) return writeSync(fd, bytes, start, length, position);",
+              "  if (process.env.COPY_PROBE === 'written') writeSync(fd, bytes, 0, length, 0);",
+              "  else if (process.env.COPY_PROBE !== 'empty') writeSync(fd, bytes, 0, 1, 0);",
               "  process.exit(77);",
               "};",
               "syncBuiltinESMExports();",
@@ -166,11 +163,24 @@ describe('패키징 재시도와 정리', () => {
               return stat;
             };
           }
-          if (mode.endsWith('no-time')) {
+          if (mode === 'replaced') {
             const lstat = fs.lstatSync;
-            fs.lstatSync = (...args) => {
-              const stat = lstat(...args);
-              if (stat && args[1]?.bigint) stat.birthtimeNs = 0n;
+            const original = lstat(target+'.old', { bigint: true });
+            fs.lstatSync = (path, options) => {
+              const stat = lstat(path, options);
+              if (stat && options?.bigint && path.endsWith('template.json'))
+                stat.birthtimeNs = original.birthtimeNs;
+              return stat;
+            };
+          }
+          if (mode.startsWith('retry-')) {
+            const lstat = fs.lstatSync;
+            fs.lstatSync = (path, options) => {
+              const stat = lstat(path, options);
+              if (!stat || !options?.bigint || !path.endsWith('template.json')) return stat;
+              if (mode === 'retry-no-time') stat.birthtimeNs = 0n;
+              if (mode === 'retry-changed') stat.birthtimeNs += 1000000n;
+              if (mode === 'retry-unstable') stat.ino = path === target ? -1n : -2n;
               return stat;
             };
           }
@@ -186,29 +196,41 @@ describe('패키징 재시도와 정리', () => {
     );
   }
 
-  test.each(['stop', 'unstable', 'empty', 'no-time', 'changed'])(
+  test.each(['stop', 'unstable', 'empty', 'written', 'no-time', 'changed'])(
     '복사가 중단된 출력은 원본과 대조해 보관한다 (%s)',
     mode => {
       expect(withoutLinks(mode).status).not.toBe(0);
-      const partial = mode === 'empty' ? '' : '{';
       const snapshot = { format: 1, files: {} };
-      expect(readFileSync(file, 'utf8')).toBe(partial);
+      const bytes = Buffer.from(JSON.stringify(snapshot));
+      const prefix =
+        mode === 'empty' ? 0 : mode === 'written' ? bytes.length : 1;
+      const partial = readFileSync(file);
+      expect(partial.subarray(0, prefix)).toEqual(bytes.subarray(0, prefix));
+      expect(partial.subarray(prefix, bytes.length)).toEqual(
+        Buffer.alloc(bytes.length - prefix)
+      );
+      expect(partial.length).toBeGreaterThan(bytes.length);
       expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
       expect(() =>
         writeTemplate({ format: 1, files: { a: 'a' } }, file)
       ).toThrow('보존');
-      const retried = withoutLinks(
-        mode === 'no-time' ? 'retry-no-time' : 'success'
-      );
+      const retried = withoutLinks('retry-' + mode);
       expect(retried.status).toBe(0);
       const saved = retried.stderr.trim().split(': ').at(-1);
-      expect(readFileSync(saved, 'utf8')).toBe(partial);
+      expect(readFileSync(saved)).toEqual(partial);
       expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
       cleanTemplate(snapshot, file);
       writeFileSync(file, partial);
       expect(() => writeTemplate(snapshot, file)).toThrow('보존');
     }
   );
+
+  test('본문과 표식을 여러 번에 나눠 쓰더라도 전체를 기록한다', () => {
+    expect(withoutLinks('chunks').status).toBe(0);
+    const snapshot = { format: 1, files: {} };
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    cleanTemplate(snapshot, file);
+  });
 
   test('임시 파일의 이름을 바꾸면서 파일 번호가 바뀌어도 복사한다', () => {
     expect(withoutLinks('moved').status).toBe(0);
@@ -222,6 +244,36 @@ describe('패키징 재시도와 정리', () => {
     writeFileSync(file, '', { flag: 'wx' });
     expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('');
+  });
+
+  test('복사 프로세스가 표시 전에 종료되면 소유권이 불명확한 파일을 보존한다', () => {
+    expect(withoutLinks('opened').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('');
+    const original = lstatSync(file).ino;
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(lstatSync(file).ino).toBe(original);
+  });
+
+  test.each(['', '{'])(
+    '생성 시각이 같은 새 파일에도 기존 복사 기록을 쓰지 않는다 (%s)',
+    contents => {
+      expect(withoutLinks('stop').status).not.toBe(0);
+      renameSync(file, file + '.old');
+      writeFileSync(file, contents, { flag: 'wx' });
+      const original = lstatSync(file).ino;
+      expect(withoutLinks('replaced').status).not.toBe(0);
+      expect(lstatSync(file).ino).toBe(original);
+      expect(readFileSync(file, 'utf8')).toBe(contents);
+    }
+  );
+
+  test('복사 중 파일의 사용자 편집을 보존한다', () => {
+    expect(withoutLinks('stop').status).not.toBe(0);
+    const edited = readFileSync(file);
+    edited[3] = 120;
+    writeFileSync(file, edited);
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file)).toEqual(edited);
   });
 
   test('검사 도중 바뀌었거나 새로 생긴 출력은 보존한다', () => {
