@@ -485,6 +485,34 @@ test.each([true, false])(
   }
 );
 
+test.each([true, false])(
+  '불확실한 종료를 확인할 때 다른 인증 세션으로 바뀐 화면만 닫는다 (변경 %s)',
+  async changed => {
+    const notify = listenForLogout();
+    const expiresAt = Date.now() + 60000;
+    const status = { authenticated: true, expiresAt, draftScope: randomUUID() };
+    const fresh = { ...status, expiresAt: expiresAt + 1000 };
+    fetchApi
+      .mockResolvedValueOnce(Response.json(status))
+      .mockResolvedValueOnce(Response.json(changed ? fresh : status))
+      .mockResolvedValueOnce(Response.json(fresh));
+    visit();
+    fireEvent.change(await screen.findByLabelText('본문'), {
+      target: { value: '확인하던 초안' },
+    });
+    await act(async () => notify(expiresAt - 1000, true));
+    if (changed) {
+      await screen.findByText('로그아웃했습니다.');
+      expect(screen.queryByLabelText('본문')).toBeNull();
+      fireEvent.change(screen.getByLabelText('비밀번호'), {
+        target: { value: 'example' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    }
+    expect(await screen.findByLabelText('본문')).toHaveValue('확인하던 초안');
+  }
+);
+
 test('종료 확인이 계속 실패하면 관리 화면을 닫고 수동 재시도 후 초안을 복원한다', async () => {
   const notify = listenForLogout();
   const status = {

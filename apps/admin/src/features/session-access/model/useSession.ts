@@ -119,7 +119,12 @@ export function useSession(recovery: SessionRecovery) {
         const result = await session({ signal }).catch(() => null);
         if (signal.aborted || active.current !== expiresAt) return;
         if (result) {
-          if (!result.authenticated) close('signedOut');
+          // 폐기 응답을 잃은 사이 다른 탭이 새 쿠키로 로그인했을 수 있다.
+          if (
+            !result.authenticated ||
+            (uncertain && result.expiresAt !== expiresAt)
+          )
+            close('signedOut');
           return;
         }
         if (!uncertain || signingOut.current) return;
