@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   closeSync,
-  ftruncateSync,
+  fstatSync,
   linkSync,
   lstatSync,
   mkdtempSync,
@@ -63,7 +63,7 @@ function matches(file, expected, parent) {
 }
 
 // 생성 시각이나 파일 번호가 같아도 새 사용자 파일일 수 있다.
-// 조립본 뒤의 임시 표식과 전용 디렉터리의 원본이 모두 일치해야 복구한다.
+// 조립본 끝의 임시 표식과 전용 디렉터리의 원본이 모두 일치해야 복구한다.
 const markerSize = 16;
 
 function interruptedCopy(file, bytes, target) {
@@ -71,12 +71,13 @@ function interruptedCopy(file, bytes, target) {
   if (
     !stat.isFile() ||
     stat.nlink !== 1n ||
-    stat.size !== BigInt(bytes.length + markerSize)
+    stat.size !== BigInt(bytes.length) ||
+    bytes.length <= markerSize
   )
     return false;
   const contents = readFileSync(file);
-  const marker = contents.subarray(bytes.length).toString('hex');
-  const data = contents.subarray(0, bytes.length);
+  const marker = contents.subarray(-markerSize).toString('hex');
+  const data = contents.subarray(0, -markerSize);
   // JSON에는 NUL 바이트가 없다. 아직 쓰지 않은 부분은 모두 0이어야 한다.
   const zero = data.indexOf(0);
   const written = zero === -1 ? data.length : zero;
@@ -151,6 +152,51 @@ function writeAt(fd, bytes, offset) {
   }
 }
 
+// 인접한 사용자 파일이나 다른 하드 링크를 수정하지 않는다.
+function isCurrent(fd, file) {
+  const opened = fstatSync(fd, { bigint: true });
+  const current = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  return (
+    current?.isFile() &&
+    current.nlink === 1n &&
+    opened.dev === current.dev &&
+    opened.ino === current.ino
+  );
+}
+
+function writeCopy(fd, file, bytes, marker, directory) {
+  // 끝부분은 표식 자리로 비워 둔다. 파일을 줄이면 도중에 추가된 데이터도 사라진다.
+  if (!isCurrent(fd, file) || fstatSync(fd).size !== 0)
+    throw new Error(preserve);
+  const end = bytes.length - marker.length;
+  const expected = Buffer.alloc(bytes.length);
+  marker.copy(expected, end);
+  try {
+    writeAt(fd, marker, end);
+  } catch (error) {
+    // 공간 부족으로 첫 쓰기가 실패한 경우에도 사용자가 만든 파일은 옮기지 않는다.
+    if (isCurrent(fd, file)) {
+      const partial = readFileSync(file);
+      if (
+        (!partial.length || partial.length > end) &&
+        partial.equals(expected.subarray(0, partial.length))
+      ) {
+        const saved = join(directory, 'partial.json');
+        renameSync(file, saved);
+        console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
+      }
+    }
+    throw error;
+  }
+  if (!isCurrent(fd, file) || !readFileSync(file).equals(expected))
+    throw new Error(preserve);
+  writeAt(fd, bytes.subarray(0, end), 0);
+  bytes.copy(expected, 0, 0, end);
+  if (!isCurrent(fd, file) || !readFileSync(file).equals(expected))
+    throw new Error(preserve);
+  writeAt(fd, bytes.subarray(end), end);
+}
+
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
 // 부모가 멈춰도 대상 생성과 기록을 마치고 생성 시각만으로 소유권을 추측하지 않는다.
 function copyExclusive(staged, file, id) {
@@ -167,6 +213,7 @@ function copyExclusive(staged, file, id) {
   )
     throw new Error(preserve);
   const bytes = readFileSync(staged);
+  if (bytes.length <= markerSize) throw new Error(preserve);
   const marker = randomBytes(markerSize);
   const receipt = join(
     directory,
@@ -176,10 +223,7 @@ function copyExclusive(staged, file, id) {
   let fd;
   try {
     fd = openSync(file, 'wx');
-    // 먼저 끝에 표식을 붙인다. 본문을 완전히 쓴 뒤 표식만 잘라낸다.
-    writeAt(fd, marker, bytes.length);
-    writeAt(fd, bytes, 0);
-    ftruncateSync(fd, bytes.length);
+    writeCopy(fd, file, bytes, marker, directory);
     unlinkSync(receipt);
   } finally {
     if (fd === undefined) unlinkSync(receipt);
