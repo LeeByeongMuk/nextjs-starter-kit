@@ -1,4 +1,6 @@
 import {
+  constants,
+  copyFileSync,
   linkSync,
   lstatSync,
   mkdtempSync,
@@ -64,8 +66,8 @@ export function writeTemplate(bundle, file = output) {
   try {
     writeFileSync(staged, bytes, { flag: 'wx' });
     removeGenerated(file, expected);
-    // 검사 후 새로 생긴 파일도 덮어쓰지 않는다.
-    linkSync(staged, file);
+    // 중단 후 재시도할 수 있도록 독립된 파일로 복사하고, 새로 생긴 파일은 덮어쓰지 않는다.
+    copyFileSync(staged, file, constants.COPYFILE_EXCL);
   } finally {
     if (lstatSync(staged, { throwIfNoEntry: false })) unlinkSync(staged);
     rmdirSync(directory);
