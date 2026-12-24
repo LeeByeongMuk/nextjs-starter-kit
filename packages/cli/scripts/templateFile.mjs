@@ -12,7 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const output = join(import.meta.dirname, '../template.json');
 const preserve = '현재 조립 결과와 다른 template.json을 보존합니다.';
@@ -21,25 +21,28 @@ function stageName(stat) {
   return `ready-${stat.ino}.json`;
 }
 
-function receiptName(stat) {
-  return `copy-${stat.ino}-${stat.birthtimeNs}.json`;
+function receiptName(stat, target) {
+  // exFAT의 빈 파일은 첫 쓰기 후 inode가 바뀔 수 있다.
+  return stat.birthtimeNs > 0n
+    ? `copy-${stat.birthtimeNs}-${basename(target)}`
+    : `copy-inode-${stat.ino}-${basename(target)}`;
 }
 
 // 중단된 실행이 남긴 원본만 확인한다. 무관한 디렉터리나 링크는 건드리지 않는다.
-function hasStage(parent, name, matches) {
-  return readdirSync(parent, { withFileTypes: true }).some(entry => {
+function findStage(parent, name, matches) {
+  for (const entry of readdirSync(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^\.pack-[a-zA-Z0-9]{6}$/.test(entry.name))
-      return false;
+      continue;
     const file = join(parent, entry.name, name);
     try {
       const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-      return stat?.isFile() && matches(stat, file);
+      if (stat?.isFile() && matches(stat, file)) return file;
     } catch (error) {
       if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code))
-        return false;
+        continue;
       throw error;
     }
-  });
+  }
 }
 
 function matches(file, expected, parent) {
@@ -47,7 +50,7 @@ function matches(file, expected, parent) {
   if (!stat.isFile()) return false;
   const linkedToStage =
     stat.nlink === 2n &&
-    hasStage(
+    findStage(
       parent,
       stageName(stat),
       staged => staged.dev === stat.dev && staged.ino === stat.ino
@@ -59,21 +62,34 @@ function matches(file, expected, parent) {
   );
 }
 
-function interruptedCopy(file, bytes) {
+function interruptedCopy(file, bytes, target) {
   const stat = lstatSync(file, { bigint: true });
+  if (!stat.isFile() || stat.nlink !== 1n || stat.size >= BigInt(bytes.length))
+    return false;
+  const parent = dirname(target);
+  const sourceMatches = (receipt, source) =>
+    receipt.nlink === 1n &&
+    receipt.size === BigInt(bytes.length) &&
+    readFileSync(source).equals(bytes);
+  const receipt = findStage(parent, receiptName(stat, target), sourceMatches);
+  if (receipt)
+    return (
+      readFileSync(file).equals(bytes.subarray(0, Number(stat.size))) && receipt
+    );
+
+  // 배타적으로 생성한 직후 기록을 갱신하기 전에 멈춘 경우다.
+  // FAT 계열의 시각 정밀도 안에서 같은 대상에 생긴 빈 파일만 보관한다.
   return (
-    stat.isFile() &&
-    stat.nlink === 1n &&
-    stat.size < BigInt(bytes.length) &&
-    hasStage(
-      dirname(file),
-      receiptName(stat),
+    stat.size === 0n &&
+    stat.birthtimeNs > 0n &&
+    findStage(
+      parent,
+      `opening-${basename(target)}`,
       (receipt, source) =>
-        receipt.nlink === 1n &&
-        receipt.size === BigInt(bytes.length) &&
-        readFileSync(source).equals(bytes)
-    ) &&
-    readFileSync(file).equals(bytes.subarray(0, Number(stat.size)))
+        receipt.birthtimeNs <= stat.birthtimeNs &&
+        stat.birthtimeNs <= receipt.mtimeNs + 2_000_000_000n &&
+        sourceMatches(receipt, source)
+    )
   );
 }
 
@@ -81,8 +97,9 @@ function removeGenerated(file, expected, retry = false) {
   if (!lstatSync(file, { throwIfNoEntry: false })) return;
   const parent = dirname(file);
   const complete = matches(file, expected, parent);
-  if (!complete && !(retry && interruptedCopy(file, expected[0])))
-    throw new Error(preserve);
+  const receipt =
+    !complete && retry && interruptedCopy(file, expected[0], file);
+  if (!complete && !receipt) throw new Error(preserve);
 
   // 첫 검사 후 경로가 바뀌어도 실제로 옮긴 파일만 다시 확인해 삭제한다.
   const directory = mkdtempSync(join(dirname(file), '.pack-'));
@@ -90,7 +107,11 @@ function removeGenerated(file, expected, retry = false) {
   try {
     renameSync(file, saved);
     // 부분 복사본은 사용자의 편집과 구별할 수 없으므로 삭제하지 않는다.
-    if (!complete) {
+    if (receipt) {
+      if (interruptedCopy(saved, expected[0], file) !== receipt)
+        throw new Error(preserve);
+      // 같은 복구 기록을 이후에 생성된 파일에 다시 적용하지 않는다.
+      renameSync(receipt, join(directory, 'source.json'));
       console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
       return;
     }
@@ -115,14 +136,22 @@ function removeGenerated(file, expected, retry = false) {
 
 // 하드 링크가 없을 때도 검사 후 새로 생긴 파일은 덮어쓰지 않는다.
 function copyExclusive(staged, file, bytes) {
-  const fd = openSync(file, 'wx');
+  const opening = join(dirname(staged), `opening-${basename(file)}`);
+  renameSync(staged, opening);
+  let fd;
+  try {
+    fd = openSync(file, 'wx');
+  } catch (error) {
+    unlinkSync(opening);
+    throw error;
+  }
   try {
     const receipt = join(
       dirname(staged),
-      receiptName(fstatSync(fd, { bigint: true }))
+      receiptName(fstatSync(fd, { bigint: true }), file)
     );
     // 쓰기를 시작하기 전에 완성본에 대상의 식별자를 붙인다.
-    renameSync(staged, receipt);
+    renameSync(opening, receipt);
     writeFileSync(fd, bytes);
     unlinkSync(receipt);
   } finally {
