@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import {
   closeSync,
   fstatSync,
@@ -62,38 +61,44 @@ function matches(file, expected, parent) {
   );
 }
 
-// 생성 시각이나 파일 번호가 같아도 새 사용자 파일일 수 있다.
-// 조립본 끝의 임시 표식과 전용 디렉터리의 원본이 모두 일치해야 복구한다.
-const markerSize = 16;
+// 일부 볼륨은 빈 파일에 임시 번호를 부여하거나 생성 시각 대신 변경 시각을 준다.
+function created(stat) {
+  return stat.birthtimeNs === stat.ctimeNs ? 0n : stat.birthtimeNs;
+}
 
 function interruptedCopy(file, bytes, target) {
   const stat = lstatSync(file, { bigint: true });
   if (
     !stat.isFile() ||
     stat.nlink !== 1n ||
-    stat.size !== BigInt(bytes.length) ||
-    bytes.length <= markerSize
+    stat.ino <= 0n ||
+    stat.size >= BigInt(bytes.length)
   )
     return false;
-  const contents = readFileSync(file);
-  const marker = contents.subarray(-markerSize).toString('hex');
-  const data = contents.subarray(0, -markerSize);
-  // JSON에는 NUL 바이트가 없다. 아직 쓰지 않은 부분은 모두 0이어야 한다.
-  const zero = data.indexOf(0);
-  const written = zero === -1 ? data.length : zero;
-  if (
-    !data.subarray(0, written).equals(bytes.subarray(0, written)) ||
-    data.subarray(written).some(byte => byte !== 0)
-  )
-    return false;
-  return findStage(
+  const receipt = findStage(
     dirname(target),
-    name => name === `copy-${marker}-${basename(target)}`,
-    (receipt, source) =>
-      receipt.nlink === 1n &&
-      receipt.size === BigInt(bytes.length) &&
-      readFileSync(source).equals(bytes)
+    name => {
+      const match = /^copy-(\d+)-(\d+)-(.+)$/u.exec(name);
+      if (
+        !match ||
+        match[3] !== basename(target) ||
+        BigInt(match[1]) !== stat.ino
+      )
+        return false;
+      const time = BigInt(match[2]);
+      return !time || !created(stat) || time === created(stat);
+    },
+    (source, path) =>
+      source.nlink === 1n &&
+      source.size === BigInt(bytes.length) &&
+      readFileSync(path).equals(bytes)
   );
+  if (
+    !receipt ||
+    !readFileSync(file).equals(bytes.subarray(0, Number(stat.size)))
+  )
+    return false;
+  return receipt;
 }
 
 function removeGenerated(file, expected, retry = false) {
@@ -137,68 +142,46 @@ function removeGenerated(file, expected, retry = false) {
   rmdirSync(directory);
 }
 
-function writeCopy(fd, file, bytes, marker, directory) {
-  const end = bytes.length - marker.length;
-  const expected = Buffer.alloc(bytes.length);
-  let size = 0;
-
-  function current() {
-    const opened = fstatSync(fd, { bigint: true });
-    const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-    if (
-      !stat?.isFile() ||
-      stat.nlink !== 1n ||
-      stat.dev !== opened.dev ||
-      stat.ino !== opened.ino ||
-      stat.size > BigInt(bytes.length)
-    )
-      return;
-    return readFileSync(file);
-  }
-
-  function matchesProgress(actual, data, offset) {
-    if (!actual) return false;
-    if (actual.equals(expected.subarray(0, size))) return true;
-    // 일부 파일 시스템은 표식의 일부를 쓴 뒤 오류를 돌려준다.
-    // 본문 쓰기는 표식이 온전하므로 일반 복구 절차에서 다시 확인한다.
-    if (offset !== end) return false;
-    for (let count = 1; count <= marker.length; count++) {
-      data.copy(expected, end, 0, count);
-      if (actual.equals(expected.subarray(0, Math.max(size, end + count))))
-        return true;
-    }
-    return false;
-  }
-
-  function writeAt(data, offset) {
-    let start = 0;
-    while (start < data.length) {
-      // 짧은 쓰기 뒤에도 파일과 기록된 부분을 대조해 도중에 바뀐 내용을 보존한다.
-      if (!current()?.equals(expected.subarray(0, size)))
+function writeCopy(fd, file, bytes, staged) {
+  const directory = dirname(staged);
+  let source = staged;
+  let offset = 0;
+  try {
+    while (true) {
+      const opened = fstatSync(fd, { bigint: true });
+      const stat = lstatSync(file, { bigint: true });
+      if (
+        !stat.isFile() ||
+        stat.nlink !== 1n ||
+        stat.dev !== opened.dev ||
+        stat.ino !== opened.ino ||
+        stat.size !== BigInt(offset) ||
+        !readFileSync(file).equals(bytes.subarray(0, offset))
+      )
         throw new Error(preserve);
-      const position = offset + start;
-      let written;
-      try {
-        written = writeSync(fd, data, start, data.length - start, position);
-        if (!written) throw new Error(preserve);
-      } catch (error) {
-        if (matchesProgress(current(), data, offset)) {
-          const saved = join(directory, 'partial.json');
-          renameSync(file, saved);
-          console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
-        }
-        throw error;
-      }
-      data.copy(expected, position, start, start + written);
-      size = Math.max(size, position + written);
-      start += written;
-    }
-  }
+      if (offset === bytes.length) break;
 
-  // 끝부분을 표식 자리로 쓰고 마지막에 바꾼다. 파일을 줄여 추가된 데이터를 잃지 않는다.
-  writeAt(marker, end);
-  writeAt(bytes.subarray(0, end), 0);
-  writeAt(bytes.subarray(end), end);
+      // exFAT 등에서 실제 파일 번호가 할당된 뒤에만 복구 원본을 등록한다.
+      if (stat.ino > 0n) {
+        const receipt = join(
+          directory,
+          `copy-${stat.ino}-${created(stat)}-${basename(file)}`
+        );
+        if (receipt !== source) {
+          renameSync(source, receipt);
+          source = receipt;
+        }
+      }
+      // 마지막 바이트까지 추가 모드로만 쓴다. 검사 직후의 편집도 덮어쓰지 않는다.
+      const length = source === staged && !offset ? 1 : bytes.length - offset;
+      const written = writeSync(fd, bytes, offset, length, null);
+      if (!written) throw new Error(preserve);
+      offset += written;
+    }
+  } finally {
+    // 정상 종료나 처리한 오류의 기록을 나중에 번호가 재사용된 파일에 적용하지 않는다.
+    if (source !== staged) unlinkSync(source);
+  }
 }
 
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
@@ -217,21 +200,28 @@ function copyExclusive(staged, file, id) {
   )
     throw new Error(preserve);
   const bytes = readFileSync(staged);
-  if (bytes.length <= markerSize) throw new Error(preserve);
-  const marker = randomBytes(markerSize);
-  const receipt = join(
-    directory,
-    `copy-${marker.toString('hex')}-${basename(file)}`
-  );
-  renameSync(staged, receipt);
-  let fd;
+  const fd = openSync(file, 'ax');
   try {
-    fd = openSync(file, 'wx');
-    writeCopy(fd, file, bytes, marker, directory);
-    unlinkSync(receipt);
+    writeCopy(fd, file, bytes, staged);
+  } catch (error) {
+    // 첫 쓰기에서 공간이 소진된 경우에도 열린 복사본만 별도 보관한다.
+    const opened = fstatSync(fd, { bigint: true });
+    const current = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (
+      current?.isFile() &&
+      current.nlink === 1n &&
+      current.dev === opened.dev &&
+      current.ino === opened.ino &&
+      current.size < BigInt(bytes.length) &&
+      readFileSync(file).equals(bytes.subarray(0, Number(current.size)))
+    ) {
+      const saved = join(directory, 'partial.json');
+      renameSync(file, saved);
+      console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
+    }
+    throw error;
   } finally {
-    if (fd === undefined) unlinkSync(receipt);
-    else closeSync(fd);
+    closeSync(fd);
   }
 }
 
@@ -265,6 +255,7 @@ export function writeTemplate(bundle, file = output) {
           'ENOTSUP',
           'EOPNOTSUPP',
           'ENOSYS',
+          'EISDIR',
           'EPERM',
           'EXDEV',
           'EMLINK',
