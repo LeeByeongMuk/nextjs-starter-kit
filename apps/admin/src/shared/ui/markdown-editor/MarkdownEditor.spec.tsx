@@ -97,24 +97,24 @@ it.each([
   }
 );
 
-it.each(['전체', '닫는 줄'])(
-  '코드 블록의 %s 선택 시 블록과 다음 문단을 유지한다',
-  region => {
-    const block = 'alpha\n```\nbeta\n```';
-    const text = block + '\n\n다음 문단';
-    const { container } = render(<Field initial={text} />);
-    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
-    const start = region === '전체' ? 0 : block.lastIndexOf('```');
-    editor.setSelectionRange(start, block.length);
-    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
-    expect(editor).toHaveValue(text);
-    expect(editor.selectionStart).toBe(start);
-    expect(editor.selectionEnd).toBe(block.length);
-    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
-    expect(container.querySelector('pre > code')?.textContent).toBe('beta\n');
-    expect(screen.getByText('다음 문단').tagName).toBe('P');
-  }
-);
+it.each([
+  ['alpha\n```\nbeta\n```', 'alpha\n```\nbeta\n```'],
+  ['```\nbeta\n```', '```'],
+  ['```js\nbeta\n```', '```js'],
+])('코드 블록의 경계와 다음 문단을 유지한다 (%s, %s)', (block, selected) => {
+  const text = block + '\n\n다음 문단';
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const start = block.lastIndexOf(selected);
+  editor.setSelectionRange(start, start + selected.length);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(text);
+  expect(editor.selectionStart).toBe(start);
+  expect(editor.selectionEnd).toBe(start + selected.length);
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('pre > code')?.textContent).toBe('beta\n');
+  expect(screen.getByText('다음 문단').tagName).toBe('P');
+});
 
 it.each([
   ['a\nb`c', ''],
@@ -147,6 +147,14 @@ it.each([
   ['`GET` POST `PUT`', 'POST', '`GET` `POST` `PUT`', ['GET', 'POST', 'PUT']],
   ['x `alpha` y', '`alpha', 'x `alpha` y', ['alpha']],
   ['x `alpha` y', 'alpha`', 'x `alpha` y', ['alpha']],
+  ['`one` `two`', '`one` `two', '`` `one` `two ``', ['`one` `two']],
+  ['기호 ``` 예시 a``b', 'a``b', '기호 ``` 예시 ````a``b````', ['a``b']],
+  [
+    '```alpha``` POST\n\n끝',
+    'POST',
+    '```alpha``` `POST`\n\n끝',
+    ['alpha', 'POST'],
+  ],
 ] as const)(
   '일반 문구와 기존 인라인 코드의 경계를 구분한다 (%s, %s)',
   (text, selected, expected, codes) => {
@@ -168,6 +176,18 @@ it.each([
     ).toEqual(codes);
   }
 );
+
+it('선택 양쪽의 백틱 두 개도 구분자 길이에 포함한다', () => {
+  const text = '``a\nb`` + ``c``';
+  const { container } = render(<Field initial={text + '\n\n다음 문단'} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(2, text.length - 2);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('pre')).toBeNull();
+  expect(container.querySelector('p > code')?.textContent).toBe('a b`` + ``c');
+  expect(screen.getByText('다음 문단').tagName).toBe('P');
+});
 
 it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드로 표시한다', () => {
   const text = '  "alpha"\nx`a``y  ';

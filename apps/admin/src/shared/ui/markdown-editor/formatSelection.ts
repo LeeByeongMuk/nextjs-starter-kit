@@ -13,7 +13,7 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
   const start = value.lastIndexOf('\n', from - 1) + 1;
   const end = value.indexOf('\n', to);
   const lines = value.slice(start, end < 0 ? undefined : end);
-  if (/^[ \t>]*`{3,}[ \t]*$/m.test(lines) && value.trim().includes('\n'))
+  if (/^[ \t>]*`{3,}[^`\n]*$/m.test(lines) && value.trim().includes('\n'))
     return true;
 
   // 선택에 한쪽 구분자가 포함될 수 있어 양쪽에 붙은 백틱까지 함께 본다.
@@ -32,6 +32,23 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
   );
 }
 
+function codeDelimiter(
+  runs: ReadonlySet<string>,
+  adjacent: number,
+  prefix: string
+) {
+  let length = Math.max(1, adjacent);
+  for (const ticks of runs) length = Math.max(length, ticks.length + 1);
+
+  // 앞에 짝이 없는 구분자가 새 코드의 시작을 닫지 않도록 한다.
+  const unpaired = new Set<number>();
+  for (const ticks of prefix.match(/`+/g) ?? []) {
+    if (!unpaired.delete(ticks.length)) unpaired.add(ticks.length);
+  }
+  while (unpaired.has(length)) length++;
+  return '`'.repeat(length);
+}
+
 /** 인라인 서식은 선택한 텍스트에, 블록 서식은 선택 범위가 걸친 줄에 적용한다. */
 export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
   const { selectionStart: start, selectionEnd: end, value } = textarea;
@@ -43,20 +60,20 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     const to = from + selected.length;
     const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';
     let delimiter = marker;
-    let reuseOpeningTick = false;
+    let left = from;
+    let right = to;
     if (format === 'code') {
       if (hasCodeBoundary(value, from, to, pad)) return;
       const runs = new Set(selected.match(/`+/g));
-      for (const ticks of runs) {
-        if (ticks.length >= delimiter.length) delimiter = ticks + marker;
-      }
-      // 선택 바로 앞의 백틱 하나도 새 구분자와 합쳐져 코드 블록을 열 수 있다.
-      if (delimiter.length >= 2 && /^[^`\n]*\n/.test(selected)) {
-        const prefix = value.slice(value.lastIndexOf('\n', from - 1) + 1, from);
-        if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*`?$/.test(prefix)) {
-          reuseOpeningTick = prefix.endsWith('`');
-          if (!runs.has('`')) delimiter = '`';
-          else if (!runs.has('``')) delimiter = '``';
+      while (value[left - 1] === marker) left--;
+      while (value[right] === marker) right++;
+      const adjacent = Math.max(from - left, right - to);
+      const prefix = value.slice(value.lastIndexOf('\n', left - 1) + 1, left);
+      delimiter = codeDelimiter(runs, adjacent, prefix);
+      if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
+        if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
+          if (adjacent <= 1 && !runs.has('`')) delimiter = '`';
+          else if (adjacent <= 2 && !runs.has('``')) delimiter = '``';
           else {
             // 인용 도구가 선택 시작점 앞에 남긴 깊이만큼만 다음 줄에서 제외한다.
             const quote = prefix.match(/^(?:> )+/)?.[0];
@@ -66,8 +83,8 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
         }
       }
     }
-    const opening = reuseOpeningTick ? delimiter.slice(1) : delimiter;
-    const closing = value[to] === '`' ? opening : delimiter;
+    const opening = delimiter.slice(from - left);
+    const closing = delimiter.slice(right - to);
     const offset = opening.length + pad.length;
     textarea.setRangeText(opening + pad + selected + pad + closing, from, to);
     textarea.setSelectionRange(from + offset, from + offset + selected.length);
