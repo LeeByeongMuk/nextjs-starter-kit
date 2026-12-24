@@ -545,13 +545,18 @@ describe('패키징 재시도와 정리', () => {
               return stat;
             };
           }
-          if (mode === 'retry-change-only') {
+          if (mode === 'retry-change-only' || mode === 'retry-reused-number') {
             const { lstatSync, fstatSync } = fs;
             const change = stat => {
               if (stat && typeof stat.ino === 'bigint') stat.birthtimeNs = stat.ctimeNs = 101n;
               return stat;
             };
-            fs.lstatSync = (...args) => change(lstatSync(...args));
+            fs.lstatSync = (...args) => {
+              const stat = change(lstatSync(...args));
+              if (mode === 'retry-reused-number' && args[0] !== target && stat && typeof stat.ino === 'bigint')
+                stat.birthtimeNs = stat.ctimeNs = 91n;
+              return stat;
+            };
             fs.fstatSync = (...args) => change(fstatSync(...args));
           }
           if (mode.startsWith('retry-')) {
@@ -717,6 +722,13 @@ describe('패키징 재시도와 정리', () => {
     expect(readFileSync(retried.stderr.trim().split(': ').at(-1))).toEqual(
       previous
     );
+  });
+
+  test('번호가 같아도 복구 원본과 달리 생성 시각이 바뀐 파일은 제자리에 남긴다', () => {
+    expect(withoutLinks('change-only').status).not.toBe(0);
+    writeFileSync(file, '{');
+    expect(withoutLinks('retry-reused-number').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('{');
   });
 
   test('첫 복사 기록을 만들다 공간이 소진되어도 재시도할 수 있다', () => {

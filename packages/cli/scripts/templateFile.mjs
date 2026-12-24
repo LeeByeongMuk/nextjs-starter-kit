@@ -94,20 +94,28 @@ function interruptedCopy(file, bytes, target) {
     return false;
   const receipt = findStage(
     dirname(target),
-    name => {
-      const match = /^copy-(\d+)-(\d+)(c?)-(.+)$/u.exec(name);
+    name => name.startsWith('copy-'),
+    (source, path) => {
+      const match = /^copy-(\d+)-(\d+)(c?)-(.+)$/u.exec(basename(path));
       if (
         !match ||
         match[4] !== basename(target) ||
-        BigInt(match[1]) !== stat.ino
+        BigInt(match[1]) !== stat.ino ||
+        source.nlink !== 1n ||
+        source.size !== BigInt(bytes.length)
       )
         return false;
-      return sameCreation(file, stat, BigInt(match[2]), match[3] === 'c');
-    },
-    (source, path) =>
-      source.nlink === 1n &&
-      source.size === BigInt(bytes.length) &&
-      readFileSync(path).equals(bytes)
+      const time = BigInt(match[2]);
+      // 출력보다 먼저 만든 복구 원본의 시각도 뒤로 움직였는지 확인한다.
+      const fallback =
+        match[3] === 'c' &&
+        source.birthtimeNs === source.ctimeNs &&
+        source.birthtimeNs > time;
+      return (
+        sameCreation(file, stat, time, fallback) &&
+        readFileSync(path).equals(bytes)
+      );
+    }
   );
   if (!receipt) return false;
   const contents = bytes.subarray(0, Number(stat.size));
