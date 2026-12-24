@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 
 import { fetchPost } from '../api/postDetailServices';
+import type { PostRes } from '../api/types';
 
 /** 상세 데이터와 조회 상태를 화면에 제공한다. */
 export default function usePost({ refetchOnReconnect = true } = {}) {
@@ -12,7 +13,7 @@ export default function usePost({ refetchOnReconnect = true } = {}) {
   const id = Number(params.id);
 
   const userId = useSessionUserId();
-  return useQuery({
+  return useQuery<PostRes | null>({
     queryKey: ['post', { id, userId }],
     queryFn: () => fetchPost({ id }),
     enabled: userId !== undefined,

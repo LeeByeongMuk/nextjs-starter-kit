@@ -62,7 +62,9 @@ export default function usePostDetail() {
   return {
     id,
     post: data?.data,
-    isError,
+    isError:
+      isError ||
+      (data === null && !isPending && !isSuccess && !isFetching && !isPaused),
     isLoading: isPostPending || isPaused,
     isOffline: isPaused,
     isFetching,

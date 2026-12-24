@@ -72,7 +72,7 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 
 <!-- kit-only:start -->
 
-Playground의 게시글 변경은 `@entities/post`의 `invalidatePostQueries`를 사용한다. 삭제 시에는 `deleted: true`를 전달해 사라진 글의 상세를 다시 요청하지 않는다.
+Playground의 게시글 변경은 `@entities/post`의 `invalidatePostQueries`를 사용한다. 삭제 시에는 `deleted: true`를 전달한다. 같은 글의 진행 중인 조회를 취소하고 모든 계정의 기존 상세 캐시를 `null`로 비운 뒤 무효화한다. 삭제 요청을 보낸 화면만 이동하고, 다시 연 상세에서는 추가 조회 없이 글이 없음을 알린다.
 
 ```ts
 // src/features/post-create/model/useCreatePost.ts

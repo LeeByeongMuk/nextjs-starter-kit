@@ -345,6 +345,53 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    test.each([true, false])(
+      '삭제 중 같은 글을 다시 열면 완료 뒤 본문이 남지 않는다 (상세 응답 완료 %s)',
+      async resolved => {
+        const deletion = Promise.withResolvers<Response>();
+        const detail = Promise.withResolvers<Response>();
+        const remove = jest.fn(() => deletion.promise);
+        const reload = jest.fn(() => detail.promise);
+        const confirm = await openConfirm();
+        server.use(
+          http.delete(getHandlerURI('/api/posts/1'), () => remove()),
+          http.get(getHandlerURI('/api/posts/1'), () => reload())
+        );
+        fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+        await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+        view.unmount();
+        view = render(<PostDetail />, { wrapper });
+        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+
+        const response = HttpResponse.json({
+          ...postData.getById,
+          data: { ...postData.getById.data, is_editable: true },
+        });
+        if (resolved) {
+          detail.resolve(response);
+          await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+          expect(
+            await screen.findByRole('button', { name: '삭제' })
+          ).toBeEnabled();
+        }
+        deletion.resolve(HttpResponse.json(postData.delete));
+        expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+        if (!resolved) detail.resolve(response);
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          '글이 없거나'
+        );
+        expect(screen.queryByRole('article')).toBeNull();
+        expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
+        expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+        expect(
+          queryClient.getQueryData(['post', { id: 1, userId: '1' }])
+        ).toBeNull();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(mockPush).not.toHaveBeenCalled();
+      }
+    );
+
     test('삭제 중 게시판으로 돌아오면 완료 후 목록에서 삭제한 글이 사라진다', async () => {
       const response = Promise.withResolvers<Response>();
       const remove = jest.fn(() => response.promise);
