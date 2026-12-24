@@ -449,6 +449,22 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled();
     });
 
+    test('삭제 후 새 방문에서 조회가 실패해도 재연결하면 다시 조회한다', async () => {
+      view.unmount();
+      queryClient.setQueryData(['post', { id: 1, userId: '1' }], null);
+      const reload = jest
+        .fn(() => HttpResponse.json(postData.getById))
+        .mockImplementationOnce(() => new HttpResponse(null, { status: 500 }));
+      server.use(http.get(getHandlerURI('/api/posts/1'), () => reload()));
+      view = render(<PostDetail />, { wrapper });
+      await screen.findByRole('alert');
+      expect(reload).toHaveBeenCalledTimes(1);
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(await screen.findByRole('article')).toBeVisible();
+      expect(reload).toHaveBeenCalledTimes(2);
+    });
+
     test('세션 확인 중에는 직전 삭제가 끝나도 오류를 먼저 표시하지 않는다', async () => {
       const deletion = Promise.withResolvers<Response>();
       const remove = jest.fn(() => deletion.promise);
