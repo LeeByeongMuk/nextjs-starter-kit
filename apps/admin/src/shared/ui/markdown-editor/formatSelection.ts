@@ -15,13 +15,17 @@ function hasCodeBoundary(
   to: number,
   runs: ReadonlySet<string>
 ) {
-  const selected = value.slice(from, to);
-  if (!selected.includes('\n')) return false;
-  if (/^[ \t>]*`{3,}[ \t]*$/m.test(selected)) return true;
-  const closing = value.slice(to).match(/^`+/)?.[0];
+  const start = value.lastIndexOf('\n', from - 1) + 1;
+  const end = value.indexOf('\n', to);
+  const lines = value.slice(start, end < 0 ? undefined : end);
+  if (/^[ \t>]*`{3,}[ \t]*$/m.test(lines) && value.trim().includes('\n'))
+    return true;
+
+  const closing = value.slice(to).match(/^ ?(`+)/)?.[1];
   if (!closing || runs.has(closing)) return false;
+  const opening = value[to] === ' ' ? closing + ' ' : closing;
   return (
-    value.endsWith(closing, from) && value[from - closing.length - 1] !== '`'
+    value.endsWith(opening, from) && value[from - opening.length - 1] !== '`'
   );
 }
 
