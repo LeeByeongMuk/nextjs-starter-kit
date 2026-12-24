@@ -18,8 +18,20 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     const selected = range.trim();
     const from = start + range.indexOf(selected);
     const to = from + selected.length;
-    textarea.setRangeText(marker + selected + marker, from, to);
-    textarea.setSelectionRange(from + marker.length, to + marker.length);
+    let delimiter = marker;
+    if (format === 'code') {
+      for (const [ticks] of selected.matchAll(/`+/g)) {
+        if (ticks.length >= delimiter.length) delimiter = ticks + marker;
+      }
+    }
+    const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';
+    const offset = delimiter.length + pad.length;
+    textarea.setRangeText(
+      delimiter + pad + selected + pad + delimiter,
+      from,
+      to
+    );
+    textarea.setSelectionRange(from + offset, to + offset);
     return;
   }
 

@@ -19,6 +19,28 @@ it('선택한 문구에만 서식을 입히고 같은 문구를 계속 선택한
   expect(editor.selectionEnd).toBe(9);
 });
 
+it.each([
+  ['alpha beta', '`alpha beta`'],
+  ['alpha `beta` gamma', '``alpha `beta` gamma``'],
+  ['`alpha', '`` `alpha ``'],
+  ['omega`', '`` omega` ``'],
+  ['``', '``` `` ```'],
+  ['`a` and ``b``', '``` `a` and ``b`` ```'],
+])('인라인 코드 안의 백틱과 선택 범위를 보존한다 (%s)', (text, expected) => {
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(0, text.length);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(expected);
+  expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+    text
+  );
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  const codes = container.querySelectorAll('p > code');
+  expect(codes).toHaveLength(1);
+  expect(codes[0].textContent).toBe(text);
+});
+
 it('줄 단위 서식은 선택 시작 줄부터 적용하고 끝에 걸친 빈 선택은 제외한다', () => {
   render(<Field initial={'목차\n첫 항목\n둘째 항목\n예외'} />);
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
