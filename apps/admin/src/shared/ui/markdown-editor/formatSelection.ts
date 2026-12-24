@@ -52,7 +52,6 @@ function scanTicks(paragraph: string) {
   const widths = runs.map(run => run[0].length);
   const unpaired = new Set<number>();
   let adjacent = 0;
-  let closed = false;
   for (let i = 0; i < runs.length; i++) {
     // 코드 밖에서만 역슬래시가 다음 백틱을 이스케이프한다.
     const width = widths[i] - Number(source[runs[i].index - 1] === '\\');
@@ -60,12 +59,40 @@ function scanTicks(paragraph: string) {
     const end = widths.indexOf(width, i + 1);
     if (end !== -1) {
       i = end;
-      closed = i === runs.length - 1 && source.endsWith('`');
     } else if (i === runs.length - 1 && source.endsWith('`')) {
       adjacent = width;
     } else unpaired.add(width);
   }
-  return { adjacent, closed, unpaired };
+  return { adjacent, unpaired };
+}
+
+interface MarkdownNode {
+  type: string;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  children?: MarkdownNode[];
+}
+
+function inspectMarkdown(
+  value: string,
+  visit: (node: MarkdownNode, start: number, end: number) => void
+) {
+  function walk(node: MarkdownNode) {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start !== undefined && end !== undefined) visit(node, start, end);
+    node.children?.forEach(walk);
+  }
+  // 간격이 좁은 목록은 HTML 변환에서 문단이 사라지므로 변환 전에 위치를 읽는다.
+  Markdown({
+    children: value,
+    remarkPlugins: [
+      remarkGfm,
+      () => (tree: MarkdownNode) => {
+        walk(tree);
+        return { type: 'root', children: [] };
+      },
+    ],
+  });
 }
 
 function imageLabelEnd(value: string, start: number, end: number) {
@@ -74,59 +101,59 @@ function imageLabelEnd(value: string, start: number, end: number) {
 
   // 이미지에는 자식 노드가 없으므로 해당 구간만 링크로 읽어 설명의 끝을 구한다.
   let labelEnd = end;
-  Markdown({
-    children: link,
-    remarkPlugins: [remarkGfm],
-    allowElement(node) {
-      if (node.tagName === 'a' && node.position?.start.offset === 0)
-        labelEnd =
-          start + 1 + (node.children.at(-1)?.position?.end.offset ?? 0);
-      return true;
-    },
+  inspectMarkdown(link, (node, offset) => {
+    if (node.type === 'link' && offset === 0)
+      labelEnd = start + 1 + (node.children?.at(-1)?.position?.end.offset ?? 0);
   });
   return labelEnd;
 }
 
 function codeContext(value: string, from: number, to: number) {
   const paragraph = value.slice(0, from).split('');
-  let offset = 0;
+  let offset: number | undefined;
   let inside = false;
   let opens = false;
-  if (paragraph.includes('`') || value[to] === '`')
-    Markdown({
-      children: value,
-      remarkPlugins: [remarkGfm],
-      allowElement(node, _, parent) {
-        const start = node.position?.start.offset;
-        const end = node.position?.end.offset;
-        if (start === undefined || end === undefined) return true;
-        // 구분자는 미리보기가 같은 인라인 본문으로 읽는 범위 안에서만 짝이 된다.
-        if (
-          start <= from &&
-          to <= end &&
-          /^(?:p|li|h[1-6]|th|td)$/.test(node.tagName)
-        )
-          offset = start;
-        if (
-          node.tagName === 'code' &&
-          parent?.type === 'element' &&
-          parent.tagName !== 'pre'
-        ) {
-          inside ||= start < from && to < end;
-          opens ||= start === to;
-        }
-        if (end <= from && node.tagName === 'a')
-          paragraph.fill(
-            ' ',
-            node.children.at(-1)?.position?.end.offset ?? start,
-            end
-          );
-        if (end <= from && node.tagName === 'img')
-          paragraph.fill(' ', imageLabelEnd(value, start, end), end);
-        return true;
-      },
+  let closed = false;
+
+  function findBlock(node: MarkdownNode, start: number, end: number) {
+    if (
+      start <= from &&
+      from < end &&
+      ['paragraph', 'heading', 'tableCell'].includes(node.type)
+    )
+      offset = start;
+  }
+
+  if (paragraph.includes('`') || value[to] === '`') {
+    inspectMarkdown(value, (node, start, end) => {
+      findBlock(node, start, end);
+      if (node.type === 'inlineCode') {
+        inside ||= start < from && to < end;
+        opens ||= start === to;
+        closed ||= end === from;
+      }
+      if (end <= from && node.type === 'link')
+        paragraph.fill(
+          ' ',
+          node.children?.at(-1)?.position?.end.offset ?? start,
+          end
+        );
+      if (end <= from && node.type === 'image')
+        paragraph.fill(' ', imageLabelEnd(value, start, end), end);
     });
-  return { ...scanTicks(paragraph.slice(offset).join('')), inside, opens };
+    // 제목·인용 등의 표식까지 감싸면 앞 문단이 이어질 수 있다.
+    if (from > 0 && (offset === undefined || offset === from))
+      inspectMarkdown(
+        value.slice(0, from) + '`x`' + value.slice(to),
+        findBlock
+      );
+  }
+  return {
+    ...scanTicks(paragraph.slice(offset).join('')),
+    inside,
+    opens,
+    closed,
+  };
 }
 
 function codeDelimiter(

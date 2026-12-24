@@ -271,6 +271,40 @@ it.each([
   }
 );
 
+it.each(['# 제목', '> 인용', '- 항목', '~~~txt'])(
+  '블록 표식까지 코드로 감싸도 앞 문구와 다음 문단은 코드에 넣지 않는다 (%s)',
+  selected => {
+    const before = '기호 ` 설명\n';
+    const after = selected.startsWith('~') ? '' : '\n\n다음 문단';
+    const { container } = render(<Field initial={before + selected + after} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(before.length, before.length + selected.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(before + '``' + selected + '``' + after);
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      selected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(
+      Array.from(container.querySelectorAll('code'), node => node.textContent)
+    ).toEqual([selected]);
+    expect(container.querySelector('p')).toHaveTextContent('기호 ` 설명');
+    if (after) expect(screen.getByText('다음 문단').tagName).toBe('P');
+  }
+);
+
+it('목록 안의 제목과 다음 문단에서 백틱이 서로 짝을 이루지 않는다', () => {
+  const text = '- # `\n  `foo';
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(text.indexOf('foo'), text.length);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue(text + '`');
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(screen.getByRole('heading', { name: '`' })).toBeInTheDocument();
+  expect(container.querySelector('li > code')).toHaveTextContent('foo');
+});
+
 it('인라인 코드의 닫는 구분자를 다음 목록 항목에서 찾지 않는다', () => {
   const { container } = render(<Field initial={'- foo`\n- `bar`'} />);
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
