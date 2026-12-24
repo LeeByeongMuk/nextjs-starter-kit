@@ -91,6 +91,21 @@ export function useSession(recovery: SessionRecovery) {
   }, [state, accept]);
 
   useLayoutEffect(() => {
+    let recheck: AbortController | undefined;
+    async function confirmLogout(expiresAt: number) {
+      recheck?.abort();
+      recheck = new AbortController();
+      const { signal } = recheck;
+      // 재시도 응답에는 종료 시각이 없을 수 있어 이전 탭의 알림만으로 판단하지 않는다.
+      const result = await session({ signal }).catch(() => null);
+      if (
+        !signal.aborted &&
+        active.current === expiresAt &&
+        result?.authenticated === false
+      )
+        close('signedOut');
+    }
+
     if (typeof BroadcastChannel !== 'undefined') {
       channel.current = new BroadcastChannel('frontend-kit.admin.session');
       channel.current.onmessage = event => {
@@ -102,12 +117,9 @@ export function useSession(recovery: SessionRecovery) {
           return;
         if (active.current !== null && active.current <= message.expiresAt)
           close('signedOut');
+        else if (active.current !== null) void confirmLogout(active.current);
         // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
-        else if (
-          active.current === null &&
-          pending.current &&
-          !pending.current.signal.aborted
-        ) {
+        else if (pending.current && !pending.current.signal.aborted) {
           revokedThrough.current = Math.max(
             revokedThrough.current,
             message.expiresAt
@@ -117,6 +129,7 @@ export function useSession(recovery: SessionRecovery) {
     }
     function suspend(event: PageTransitionEvent) {
       if (!event.persisted) return;
+      recheck?.abort();
       recovery.start();
       active.current = null;
       pending.current?.abort();
@@ -131,6 +144,7 @@ export function useSession(recovery: SessionRecovery) {
     window.addEventListener('pagehide', suspend);
     window.addEventListener('pageshow', restore);
     return () => {
+      recheck?.abort();
       pending.current?.abort();
       channel.current?.close();
       window.removeEventListener('pagehide', suspend);

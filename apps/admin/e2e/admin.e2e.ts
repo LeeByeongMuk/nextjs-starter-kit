@@ -174,6 +174,41 @@ test('다른 탭이 새로 로그인한 뒤에도 종료한 세션에 알림을 
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
 });
 
+test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 닫고 초안을 복원한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  const tab = await context.newPage();
+  const url = api.url + '/posts/new';
+  await Promise.all([page.goto(url), tab.goto(url)]);
+  await expect(tab.getByLabel('비밀번호')).toBeVisible();
+  await api.login(page);
+  await api.login(tab);
+  const title = tab.getByLabel('제목', { exact: true });
+  await title.fill('재시도 중인 초안');
+  await page.route(
+    '**/api/session',
+    async route => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.abort();
+    },
+    { times: 1 }
+  );
+  await signOut(page);
+  await expect(page.getByText(/로그아웃하지 못했습니다/)).toBeVisible();
+  expect((await context.request.get(api.url + '/api/posts')).status()).toBe(
+    401
+  );
+  await signOut(page);
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+  await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
+  await expect(tab.getByRole('navigation')).toHaveCount(0);
+  await api.login(tab);
+  await expect(title).toHaveValue('재시도 중인 초안');
+});
+
 test('인증이 끊겨 저장할 수 없던 초안을 복원해도 다른 탭의 수정을 덮어쓰지 않는다', async ({
   api,
   page,

@@ -347,7 +347,11 @@ test.each([true, false])(
       expect(screen.queryByRole('navigation')).toBeNull();
     } else {
       await screen.findByRole('navigation');
-      act(() => notify(message));
+      fetchApi.mockResolvedValueOnce(
+        Response.json({ authenticated: true, expiresAt })
+      );
+      await act(async () => notify(message));
+      expect(fetchApi).toHaveBeenCalledTimes(2);
       expect(screen.getByRole('navigation')).toBeInTheDocument();
     }
   }
