@@ -144,6 +144,11 @@ describe('패키징 재시도와 정리', () => {
               "const target = process.argv.at(-2);",
               "let copy;",
               "const unlink = fs.unlinkSync;",
+              "const rename = fs.renameSync;",
+              "if (mode === 'receipt-error') fs.renameSync = (from, to) => {",
+              "  if (to.includes('copy-')) throw Object.assign(new Error('full'), { code:'ENOSPC' });",
+              "  return rename(from, to);",
+              "};",
               "if (mode === 'space-interrupted') fs.unlinkSync = file => {",
               "  unlink(file);",
               "  if (file.includes('copy-')) process.exit(75);",
@@ -161,6 +166,7 @@ describe('패키징 재시도와 정리', () => {
               "  if (stat && mode === 'changed') stat.birthtimeNs = stat.ctimeNs;",
               "  if (stat && mode === 'no-time') stat.birthtimeNs = 0n;",
               "  if (stat && mode === 'birth') stat.birthtimeNs = 91n;",
+              "  if (stat && mode === 'change-only') stat.birthtimeNs = stat.ctimeNs = 91n;",
               "  if (stat && mode === 'same-clock') stat.ctimeNs = stat.birthtimeNs = 81n;",
               "  return stat;",
               "}",
@@ -267,6 +273,15 @@ describe('패키징 재시도와 정리', () => {
                 stat.birthtimeNs = original.birthtimeNs;
               return stat;
             };
+          }
+          if (mode === 'retry-change-only') {
+            const { lstatSync, fstatSync } = fs;
+            const change = stat => {
+              if (stat && typeof stat.ino === 'bigint') stat.birthtimeNs = stat.ctimeNs = 101n;
+              return stat;
+            };
+            fs.lstatSync = (...args) => change(lstatSync(...args));
+            fs.fstatSync = (...args) => change(fstatSync(...args));
           }
           if (mode.startsWith('retry-')) {
             const lstat = fs.lstatSync;
@@ -421,6 +436,24 @@ describe('패키징 재시도와 정리', () => {
     writeFileSync(file, '');
     expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('');
+  });
+
+  test('생성 시각을 양쪽 핸들 모두 변경 시각으로 반환해도 부분 파일을 보관한다', () => {
+    expect(withoutLinks('change-only').status).not.toBe(0);
+    const previous = readFileSync(file);
+    const retried = withoutLinks('retry-change-only');
+    expect(retried.status).toBe(0);
+    expect(readFileSync(retried.stderr.trim().split(': ').at(-1))).toEqual(
+      previous
+    );
+  });
+
+  test('첫 복사 기록을 만들다 공간이 소진되어도 재시도할 수 있다', () => {
+    expect(withoutLinks('receipt-error').status).not.toBe(0);
+    expect(withoutLinks('success').status).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(
+      JSON.stringify({ format: 1, files: {} })
+    );
   });
 
   test('쓰기 직후 추가된 내용의 끝이 같은 경우에도 잘라내지 않는다', () => {
