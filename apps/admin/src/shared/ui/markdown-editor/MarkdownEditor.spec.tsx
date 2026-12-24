@@ -181,6 +181,42 @@ it.each([
   }
 );
 
+it.each(['> 기호 ``` 예시\n> ', '- 기호 ``` 예시\n  '])(
+  '인용과 목록에서 앞줄 대신 선택한 부분만 코드로 표시한다 (%s)',
+  before => {
+    const selected = 'a``b';
+    const { container } = render(<Field initial={before + selected} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(before.length, editor.value.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(before + '````a``b````');
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    const codes = container.querySelectorAll('code');
+    expect(codes).toHaveLength(1);
+    expect(codes[0].textContent).toBe(selected);
+  }
+);
+
+it.each([
+  ['앞 `` 예시\n', 'alpha\nx`y'],
+  ['기호 ` 예시\n', 'alpha\nx``y'],
+])(
+  '앞줄과 충돌하는 짧은 구분자만 남으면 본문과 선택을 유지한다 (%s)',
+  (before, selected) => {
+    const text = before + selected;
+    const { container } = render(<Field initial={text} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(before.length, text.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(text);
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      selected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(container.querySelector('code')).toBeNull();
+  }
+);
+
 it('선택 양쪽의 백틱 두 개도 구분자 길이에 포함한다', () => {
   const text = '``a\nb`` + ``c``';
   const { container } = render(<Field initial={text + '\n\n다음 문단'} />);

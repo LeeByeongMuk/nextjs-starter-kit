@@ -45,16 +45,18 @@ function codeDelimiter(
 
   // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
   const lines = before.split('\n');
-  const block =
-    /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|(?:[-+*]|\d{1,9}[.)])[ \t]|`{3,}[^`]*$|~{3,})/;
+  const block = /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,})/;
+  const item = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]/;
   let start = lines.length - 1;
-  if (!block.test(lines[start])) {
-    while (
-      start > 0 &&
-      lines[start - 1].trim() &&
-      !block.test(lines[start - 1])
-    )
+  const quote = lines[start].match(/^(?:> )+/)?.[0] ?? '';
+  if (!block.test(lines[start].slice(quote.length))) {
+    while (start > 0 && !item.test(lines[start].slice(quote.length))) {
+      const previous = lines[start - 1];
+      if (!previous.startsWith(quote)) break;
+      const content = previous.slice(quote.length);
+      if (!content.trim() || block.test(content)) break;
       start--;
+    }
   }
   const paragraph = lines.slice(start).join('\n');
   const unpaired = new Set<number>();
@@ -62,7 +64,7 @@ function codeDelimiter(
     if (!unpaired.delete(ticks.length)) unpaired.add(ticks.length);
   }
   while (unpaired.has(length)) length++;
-  return '`'.repeat(length);
+  return { delimiter: '`'.repeat(length), unpaired };
 }
 
 /** 인라인 서식은 선택한 텍스트에, 블록 서식은 선택 범위가 걸친 줄에 적용한다. */
@@ -85,11 +87,16 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
       while (value[right] === marker) right++;
       const adjacent = Math.max(from - left, right - to);
       const prefix = value.slice(value.lastIndexOf('\n', left - 1) + 1, left);
-      delimiter = codeDelimiter(runs, adjacent, value.slice(0, left));
+      const choice = codeDelimiter(runs, adjacent, value.slice(0, left));
+      delimiter = choice.delimiter;
       if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
         if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
-          if (adjacent <= 1 && !runs.has('`')) delimiter = '`';
-          else if (adjacent <= 2 && !runs.has('``')) delimiter = '``';
+          const short = ['`', '``'].filter(
+            tick => tick.length >= adjacent && !runs.has(tick)
+          );
+          const safe = short.find(tick => !choice.unpaired.has(tick.length));
+          if (safe) delimiter = safe;
+          else if (short.length) return;
           else {
             // 인용 도구가 선택 시작점 앞에 남긴 깊이만큼만 다음 줄에서 제외한다.
             const quote = prefix.match(/^(?:> )+/)?.[0];
