@@ -68,7 +68,11 @@ describe('패키징 재시도와 정리', () => {
             if (stat && remounted && options?.bigint) stat.dev += 1n;
             return stat;
           };
-          fs.readdirSync = (...args) => readdirSync(...args).sort((a, b) => a.name.localeCompare(b.name));
+          fs.readdirSync = (path, ...args) => {
+            if (path === denied) throw Object.assign(new Error('denied'), { code: 'EACCES' });
+            const entries = readdirSync(path, ...args);
+            return path === dir ? entries.sort((a, b) => a.name.localeCompare(b.name)) : entries;
+          };
           fs.linkSync = (from, to) => {
             linkSync(from, to);
             if (!remounted && to === target) {
@@ -133,7 +137,7 @@ describe('패키징 재시도와 정리', () => {
           };
           child.execFileSync = (program, args, options) => {
             if (mode === 'before') process.exit(78);
-            if (mode === 'success' || mode === 'retry-no-time') return execFileSync(program, args, options);
+            if (mode === 'success' || mode === 'moved' || mode === 'retry-no-time') return execFileSync(program, args, options);
             const hook = 'data:text/javascript,' + encodeURIComponent([
               "import fs from 'node:fs';",
               "import { syncBuiltinESMExports } from 'node:module';",
@@ -142,6 +146,7 @@ describe('패키징 재시도와 정리', () => {
               "  const stat = fstatSync(fd, options);",
               "  if (process.env.COPY_PROBE === 'unstable') stat.ino = -1n;",
               "  if (process.env.COPY_PROBE === 'no-time') stat.birthtimeNs = 0n;",
+              "  if (process.env.COPY_PROBE === 'changed') stat.birthtimeNs -= 1000000n;",
               "  return stat;",
               "};",
               "fs.writeFileSync = (file, bytes, ...args) => {",
@@ -153,6 +158,14 @@ describe('패키징 재시도와 정리', () => {
             ].join('\\n'));
             return execFileSync(program, ['--import', hook, ...args], { ...options, env: { ...process.env, COPY_PROBE: mode } });
           };
+          if (mode === 'moved') {
+            const lstat = fs.lstatSync;
+            fs.lstatSync = (path, options) => {
+              const stat = lstat(path, options);
+              if (stat && options?.bigint && path !== target && path.endsWith('template.json')) stat.ino += 1n;
+              return stat;
+            };
+          }
           if (mode.endsWith('no-time')) {
             const lstat = fs.lstatSync;
             fs.lstatSync = (...args) => {
@@ -173,7 +186,7 @@ describe('패키징 재시도와 정리', () => {
     );
   }
 
-  test.each(['stop', 'unstable', 'empty', 'no-time'])(
+  test.each(['stop', 'unstable', 'empty', 'no-time', 'changed'])(
     '복사가 중단된 출력은 원본과 대조해 보관한다 (%s)',
     mode => {
       expect(withoutLinks(mode).status).not.toBe(0);
@@ -196,6 +209,13 @@ describe('패키징 재시도와 정리', () => {
       expect(() => writeTemplate(snapshot, file)).toThrow('보존');
     }
   );
+
+  test('임시 파일의 이름을 바꾸면서 파일 번호가 바뀌어도 복사한다', () => {
+    expect(withoutLinks('moved').status).toBe(0);
+    const snapshot = { format: 1, files: {} };
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    cleanTemplate(snapshot, file);
+  });
 
   test('출력 생성 전에 중단되면 다음에 생긴 빈 파일에도 손대지 않는다', () => {
     expect(withoutLinks('before').status).toBe(78);

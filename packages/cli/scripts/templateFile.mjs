@@ -24,20 +24,31 @@ function stageName(stat) {
 }
 
 function receiptName(stat, target) {
-  // exFAT의 빈 파일은 첫 쓰기 후 inode가 바뀔 수 있다.
-  return stat.birthtimeNs > 0n
-    ? `copy-${stat.birthtimeNs}-${basename(target)}`
-    : `copy-inode-${stat.ino}-${basename(target)}`;
+  return `copy-${stat.ino}-${stat.birthtimeNs}-${basename(target)}`;
+}
+
+// exFAT에서 첫 쓰기로 번호가 바뀌거나 생성 시각 대신 변경 시각이 보고될 수 있다.
+function identifiesCopy(name, stat, target) {
+  const match = /^copy-(-?\d+)-(\d+)-(.+)$/u.exec(name);
+  if (!match || match[3] !== basename(target)) return false;
+  return (
+    (stat.ino > 0n && BigInt(match[1]) === stat.ino) ||
+    (stat.birthtimeNs > 0n && BigInt(match[2]) === stat.birthtimeNs)
+  );
 }
 
 // 중단된 실행이 남긴 원본만 확인한다. 무관한 디렉터리나 링크는 건드리지 않는다.
-function findStage(parent, name, matches) {
+function findStage(parent, accepts, matches) {
   for (const entry of readdirSync(parent, { withFileTypes: true })) {
     if (!entry.isDirectory() || !stageDirectory.test(entry.name)) continue;
-    const file = join(parent, entry.name, name);
+    const directory = join(parent, entry.name);
     try {
-      const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-      if (stat?.isFile() && matches(stat, file)) return file;
+      for (const name of readdirSync(directory)) {
+        if (!accepts(name)) continue;
+        const file = join(directory, name);
+        const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+        if (stat?.isFile() && matches(stat, file)) return file;
+      }
     } catch (error) {
       if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code))
         continue;
@@ -53,7 +64,7 @@ function matches(file, expected, parent) {
     stat.nlink === 2n &&
     findStage(
       parent,
-      stageName(stat),
+      name => name === stageName(stat),
       staged => staged.dev === stat.dev && staged.ino === stat.ino
     );
   if (stat.nlink !== 1n && !linkedToStage) return false;
@@ -72,7 +83,11 @@ function interruptedCopy(file, bytes, target) {
     receipt.nlink === 1n &&
     receipt.size === BigInt(bytes.length) &&
     readFileSync(source).equals(bytes);
-  const receipt = findStage(parent, receiptName(stat, target), sourceMatches);
+  const receipt = findStage(
+    parent,
+    name => identifiesCopy(name, stat, target),
+    sourceMatches
+  );
   if (!receipt) return false;
   return (
     readFileSync(file).equals(bytes.subarray(0, Number(stat.size))) && receipt
@@ -122,7 +137,7 @@ function removeGenerated(file, expected, retry = false) {
 
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
 // 부모가 멈춰도 대상 생성과 기록을 마치고 생성 시각만으로 소유권을 추측하지 않는다.
-function copyExclusive(staged, file) {
+function copyExclusive(staged, file, id) {
   const directory = dirname(staged);
   const stat = lstatSync(staged, { bigint: true });
   if (
@@ -131,7 +146,8 @@ function copyExclusive(staged, file) {
     !lstatSync(directory).isDirectory() ||
     !stat.isFile() ||
     stat.nlink !== 1n ||
-    basename(staged) !== stageName(stat)
+    !/^ready--?\d+\.json$/.test(basename(staged)) ||
+    id !== String(stat.ino)
   )
     throw new Error(preserve);
   const bytes = readFileSync(staged);
@@ -150,7 +166,7 @@ function copyExclusive(staged, file) {
 }
 
 if (import.meta.main && process.argv[2] === '--copy-exclusive') {
-  copyExclusive(process.argv[3], process.argv[4]);
+  copyExclusive(process.argv[3], process.argv[4], process.argv[5]);
 }
 
 /** 이번 조립본을 기록한다. 중단된 복사본은 별도로 보존한다. */
@@ -190,6 +206,8 @@ export function writeTemplate(bundle, file = output) {
         '--copy-exclusive',
         staged,
         file,
+        // 임시 파일의 이름을 바꾼 뒤에 다시 읽은 번호로 대조한다.
+        String(lstatSync(staged, { bigint: true }).ino),
       ]);
       if (!matches(file, [bytes], dirname(file))) throw new Error(preserve);
     }
