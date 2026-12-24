@@ -1,3 +1,6 @@
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
 type Format = 'bold' | 'italic' | 'code' | 'heading' | 'list' | 'quote';
 
 const markers = {
@@ -99,38 +102,41 @@ function scanTicks(paragraph: string) {
   return { adjacent, closed, unpaired };
 }
 
-function isInsideCode(
-  value: string,
-  from: number,
-  to: number,
-  { adjacent, unpaired }: ReturnType<typeof scanTicks>
-) {
-  if (!adjacent && !unpaired.size) return false;
-  for (const run of value.slice(from).matchAll(/`+/g)) {
-    const width = run[0].length;
-    if (width !== adjacent && !unpaired.has(width)) continue;
-    const length = run.index + width;
-    return (
-      from + run.index >= to &&
-      currentParagraph(value, from + length).length >= length
-    );
-  }
-  return false;
-}
-
-function opensCode(value: string, to: number) {
-  if (value[to] !== '`') return false;
-  const ticks = value.slice(to).matchAll(/`+/g);
-  const opening = ticks.next().value?.[0];
-  if (!opening) return false;
-  const before = currentParagraph(value, to + opening.length);
-  if (scanTicks(before).closed) return false;
-  for (const next of ticks) {
-    if (next[0] !== opening) continue;
-    const length = next.index + opening.length;
-    return currentParagraph(value, to + length).length >= length;
-  }
-  return false;
+function codeContext(value: string, from: number, to: number) {
+  const paragraph = currentParagraph(value, from).split('');
+  const offset = from - paragraph.length;
+  let inside = false;
+  let opens = false;
+  // 미리보기와 같은 구문 분석 결과에서 실제 코드와 링크의 원문 범위를 구한다.
+  if (paragraph.includes('`') || value[to] === '`')
+    Markdown({
+      children: value,
+      remarkPlugins: [remarkGfm],
+      allowElement(node, _, parent) {
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        if (start === undefined || end === undefined) return true;
+        if (
+          node.tagName === 'code' &&
+          parent?.type === 'element' &&
+          parent.tagName !== 'pre'
+        ) {
+          inside ||= start < from && to < end;
+          opens ||= start === to;
+        }
+        // 본문과 이어질 수 없는 링크 목적지와 제목은 짝 없는 백틱에서 뺀다.
+        if (
+          (node.tagName === 'a' || node.tagName === 'img') &&
+          end > offset &&
+          end <= from
+        ) {
+          const labelEnd = node.children.at(-1)?.position?.end.offset ?? start;
+          paragraph.fill(' ', Math.max(0, labelEnd - offset), end - offset);
+        }
+        return true;
+      },
+    });
+  return { ...scanTicks(paragraph.join('')), inside, opens };
 }
 
 function codeDelimiter(
@@ -160,17 +166,17 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     let before = '';
     let after = '';
     if (format === 'code') {
-      const context = scanTicks(currentParagraph(value, from));
+      const context = codeContext(value, from, to);
       if (
         hasCodeBoundary(value, from, to, pad, context.closed) ||
-        isInsideCode(value, from, to, context)
+        context.inside
       )
         return;
       const runs = new Set(selected.match(/`+/g));
       left -= context.adjacent;
       // 서로 다른 코드의 경계가 한 묶음의 백틱으로 합쳐지지 않게 한다.
       if (context.closed) before = ' ';
-      if (opensCode(value, to)) after = ' ';
+      if (context.opens) after = ' ';
       else while (value[right] === marker) right++;
       const adjacent = Math.max(from - left, right - to);
       const prefix = value.slice(value.lastIndexOf('\n', left - 1) + 1, left);
