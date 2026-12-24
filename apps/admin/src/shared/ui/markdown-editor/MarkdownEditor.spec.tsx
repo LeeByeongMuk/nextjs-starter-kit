@@ -70,6 +70,32 @@ it.each([
   }
 );
 
+it.each([
+  ['a\nb` + `c', '`'],
+  ['a\nb` tail', ''],
+])(
+  '선택 앞 백틱과 합쳐진 구분자가 다음 문단을 코드 블록으로 만들지 않는다 (%s)',
+  (selected, trailing) => {
+    const after = '\n\n다음 문단';
+    const { container } = render(
+      <Field initial={'`' + selected + trailing + after} />
+    );
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(1, 1 + selected.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue('``' + selected + '``' + after);
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      selected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('p > code')?.textContent).toBe(
+      selected.replace('\n', ' ')
+    );
+    expect(screen.getByText('다음 문단').tagName).toBe('P');
+  }
+);
+
 it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드로 표시한다', () => {
   const text = '  "alpha"\nx`a``y  ';
   const { container } = render(<Field initial={text} />);

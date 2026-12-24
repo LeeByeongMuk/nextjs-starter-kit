@@ -19,15 +19,17 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     const from = start + range.indexOf(selected);
     const to = from + selected.length;
     let delimiter = marker;
+    let reuseOpeningTick = false;
     if (format === 'code') {
       const runs = new Set(selected.match(/`+/g));
       for (const ticks of runs) {
         if (ticks.length >= delimiter.length) delimiter = ticks + marker;
       }
-      // 줄 첫머리의 백틱 3개 이상은 첫 줄에 다른 백틱이 없으면 코드 블록을 연다.
-      if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
+      // 선택 바로 앞의 백틱 하나도 새 구분자와 합쳐져 코드 블록을 열 수 있다.
+      if (delimiter.length >= 2 && /^[^`\n]*\n/.test(selected)) {
         const prefix = value.slice(value.lastIndexOf('\n', from - 1) + 1, from);
-        if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
+        if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*`?$/.test(prefix)) {
+          reuseOpeningTick = prefix.endsWith('`');
           if (!runs.has('`')) delimiter = '`';
           else if (!runs.has('``')) delimiter = '``';
           else {
@@ -40,12 +42,10 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
       }
     }
     const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';
-    const offset = delimiter.length + pad.length;
-    textarea.setRangeText(
-      delimiter + pad + selected + pad + delimiter,
-      from,
-      to
-    );
+    const opening = reuseOpeningTick ? delimiter.slice(1) : delimiter;
+    const closing = value[to] === '`' ? opening : delimiter;
+    const offset = opening.length + pad.length;
+    textarea.setRangeText(opening + pad + selected + pad + closing, from, to);
     textarea.setSelectionRange(from + offset, from + offset + selected.length);
     return;
   }
