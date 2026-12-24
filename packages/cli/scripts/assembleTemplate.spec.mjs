@@ -420,6 +420,22 @@ describe('패키징 재시도와 정리', () => {
               "const mode = process.env.COPY_PROBE;",
               "const target = process.argv.at(-2);",
               "fs.writeSync = (fd, bytes, start, length, position) => {",
+              "  if (mode === 'short-edit' && first && position === 0) {",
+              "    first = false;",
+              "    const written = writeSync(fd, bytes, start, 1, position);",
+              "    const other = openSync(target, 'r+');",
+              "    writeSync(other, Buffer.from('X'), 0, 1, 1);",
+              "    fs.closeSync(other);",
+              "    return written;",
+              "  }",
+              "  if (mode === 'short-edit') return writeSync(fd, bytes, start, length, position);",
+              "  if (mode === 'tail-error' || mode === 'tail-edit') {",
+              "    if (position === 0) first = false;",
+              "    if (first || !position) return writeSync(fd, bytes, start, length, position);",
+              "    if (start === 0) return writeSync(fd, bytes, start, 1, position);",
+              "    if (mode === 'tail-edit') fs.appendFileSync(target, 'user-added');",
+              "    throw Object.assign(new Error('fault'), { code: 'EIO' });",
+              "  }",
               "  if (first && (mode === 'space' || mode === 'space-partial')) {",
               "    if (mode === 'space-partial') writeSync(fd, bytes, start, 2, position);",
               "    throw Object.assign(new Error('full'), { code: 'ENOSPC' });",
@@ -513,7 +529,7 @@ describe('패키징 재시도와 정리', () => {
     }
   );
 
-  test.each(['space', 'space-partial'])(
+  test.each(['space', 'space-partial', 'tail-error'])(
     '표식 기록에 실패하면 다음 실행에서 다시 패키징한다 (%s)',
     mode => {
       expect(withoutLinks(mode).status).not.toBe(0);
@@ -536,6 +552,22 @@ describe('패키징 재시도와 정리', () => {
       expect(readFileSync(file)).toEqual(contents);
     }
   );
+
+  test('본문 쓰기가 나뉘면 다음 쓰기 전에 사용자의 수정을 확인한다', () => {
+    expect(withoutLinks('short-edit').status).not.toBe(0);
+    const contents = readFileSync(file);
+    expect(contents.subarray(0, 2).toString()).toBe('{X');
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file)).toEqual(contents);
+  });
+
+  test('마지막 쓰기가 실패하더라도 사용자가 추가한 부분은 옮기지 않는다', () => {
+    expect(withoutLinks('tail-edit').status).not.toBe(0);
+    const contents = readFileSync(file);
+    expect(contents.subarray(-10).toString()).toBe('user-added');
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file)).toEqual(contents);
+  });
 
   test('본문과 표식을 여러 번에 나눠 쓰더라도 전체를 기록한다', () => {
     expect(withoutLinks('chunks').status).toBe(0);

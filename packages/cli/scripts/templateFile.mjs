@@ -137,64 +137,68 @@ function removeGenerated(file, expected, retry = false) {
   rmdirSync(directory);
 }
 
-function writeAt(fd, bytes, offset) {
-  let start = 0;
-  while (start < bytes.length) {
-    const written = writeSync(
-      fd,
-      bytes,
-      start,
-      bytes.length - start,
-      offset + start
-    );
-    if (written === 0) throw new Error(preserve);
-    start += written;
-  }
-}
-
-// 인접한 사용자 파일이나 다른 하드 링크를 수정하지 않는다.
-function isCurrent(fd, file) {
-  const opened = fstatSync(fd, { bigint: true });
-  const current = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-  return (
-    current?.isFile() &&
-    current.nlink === 1n &&
-    opened.dev === current.dev &&
-    opened.ino === current.ino
-  );
-}
-
 function writeCopy(fd, file, bytes, marker, directory) {
-  // 끝부분은 표식 자리로 비워 둔다. 파일을 줄이면 도중에 추가된 데이터도 사라진다.
-  if (!isCurrent(fd, file) || fstatSync(fd).size !== 0)
-    throw new Error(preserve);
   const end = bytes.length - marker.length;
   const expected = Buffer.alloc(bytes.length);
-  marker.copy(expected, end);
-  try {
-    writeAt(fd, marker, end);
-  } catch (error) {
-    // 공간 부족으로 첫 쓰기가 실패한 경우에도 사용자가 만든 파일은 옮기지 않는다.
-    if (isCurrent(fd, file)) {
-      const partial = readFileSync(file);
-      if (
-        (!partial.length || partial.length > end) &&
-        partial.equals(expected.subarray(0, partial.length))
-      ) {
-        const saved = join(directory, 'partial.json');
-        renameSync(file, saved);
-        console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
-      }
-    }
-    throw error;
+  let size = 0;
+
+  function current() {
+    const opened = fstatSync(fd, { bigint: true });
+    const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (
+      !stat?.isFile() ||
+      stat.nlink !== 1n ||
+      stat.dev !== opened.dev ||
+      stat.ino !== opened.ino ||
+      stat.size > BigInt(bytes.length)
+    )
+      return;
+    return readFileSync(file);
   }
-  if (!isCurrent(fd, file) || !readFileSync(file).equals(expected))
-    throw new Error(preserve);
-  writeAt(fd, bytes.subarray(0, end), 0);
-  bytes.copy(expected, 0, 0, end);
-  if (!isCurrent(fd, file) || !readFileSync(file).equals(expected))
-    throw new Error(preserve);
-  writeAt(fd, bytes.subarray(end), end);
+
+  function matchesProgress(actual, data, offset) {
+    if (!actual) return false;
+    if (actual.equals(expected.subarray(0, size))) return true;
+    // 일부 파일 시스템은 표식의 일부를 쓴 뒤 오류를 돌려준다.
+    // 본문 쓰기는 표식이 온전하므로 일반 복구 절차에서 다시 확인한다.
+    if (offset !== end) return false;
+    for (let count = 1; count <= marker.length; count++) {
+      data.copy(expected, end, 0, count);
+      if (actual.equals(expected.subarray(0, Math.max(size, end + count))))
+        return true;
+    }
+    return false;
+  }
+
+  function writeAt(data, offset) {
+    let start = 0;
+    while (start < data.length) {
+      // 짧은 쓰기 뒤에도 파일과 기록된 부분을 대조해 도중에 바뀐 내용을 보존한다.
+      if (!current()?.equals(expected.subarray(0, size)))
+        throw new Error(preserve);
+      const position = offset + start;
+      let written;
+      try {
+        written = writeSync(fd, data, start, data.length - start, position);
+        if (!written) throw new Error(preserve);
+      } catch (error) {
+        if (matchesProgress(current(), data, offset)) {
+          const saved = join(directory, 'partial.json');
+          renameSync(file, saved);
+          console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
+        }
+        throw error;
+      }
+      data.copy(expected, position, start, start + written);
+      size = Math.max(size, position + written);
+      start += written;
+    }
+  }
+
+  // 끝부분을 표식 자리로 쓰고 마지막에 바꾼다. 파일을 줄여 추가된 데이터를 잃지 않는다.
+  writeAt(marker, end);
+  writeAt(bytes.subarray(0, end), 0);
+  writeAt(bytes.subarray(end), end);
 }
 
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
