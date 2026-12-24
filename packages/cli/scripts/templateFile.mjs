@@ -62,9 +62,22 @@ function matches(file, expected, parent) {
   );
 }
 
-// 일부 볼륨은 빈 파일에 임시 번호를 부여하거나 생성 시각 대신 변경 시각을 준다.
-function created(stat) {
-  return stat.birthtimeNs === stat.ctimeNs ? 0n : stat.birthtimeNs;
+// 변경 시각을 생성 시각으로 돌려주는 볼륨도 있다. 빈 파일의 시각은 절대로 생략하지 않는다.
+function sameCreation(file, stat, time) {
+  if (time === stat.birthtimeNs) return true;
+  if (!stat.size || !time) return false;
+  const fd = openSync(file, 'r');
+  try {
+    const current = fstatSync(fd, { bigint: true });
+    return (
+      current.dev === stat.dev &&
+      current.ino === stat.ino &&
+      current.birthtimeNs <= time &&
+      time <= current.ctimeNs
+    );
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function interruptedCopy(file, bytes, target) {
@@ -86,8 +99,7 @@ function interruptedCopy(file, bytes, target) {
         BigInt(match[1]) !== stat.ino
       )
         return false;
-      const time = BigInt(match[2]);
-      return !time || time === stat.birthtimeNs;
+      return sameCreation(file, stat, BigInt(match[2]));
     },
     (source, path) =>
       source.nlink === 1n &&
@@ -172,20 +184,56 @@ function removeGenerated(file, expected, retry = false) {
   rmdirSync(directory);
 }
 
-// 검사 직후 다른 핸들이 먼저 저장했다면 원본과 복사한 내용 모두 보관한다.
-// 쓰기 커서 뒤의 데이터는 나중에 추가된 편집이므로 건드리지 않는다.
-function checkAppend(fd, file, directory, offset, chunk) {
+function validJSON(contents) {
+  try {
+    JSON.parse(contents.toString());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 저장하면서 길이가 줄어든 경우 EOF만으로는 쓰기 전후를 구별할 수 없다.
+// 파일 데이터나 경로를 넘기지 않고 열린 핸들의 커서만 확인한다.
+function atEnd(fd, size) {
+  try {
+    if (process.platform === 'linux') {
+      const info = readFileSync(`/proc/self/fdinfo/${fd}`, 'utf8');
+      return BigInt(/^pos:\s*(\d+)/m.exec(info)[1]) === size;
+    }
+    if (process.platform === 'darwin') {
+      const pos = execFileSync(
+        '/usr/bin/perl',
+        ['-Te', 'print sysseek(STDIN, 0, 1)'],
+        { env: {}, stdio: [fd, 'pipe', 'ignore'], timeout: 2000 }
+      );
+      return pos.length > 0 && BigInt(pos.toString()) === size;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+// 중간에 바뀐 접두부를 길이로만 판별하지 않는다. 정상 JSON을 새로 저장했다면 그대로 둔다.
+function checkAppend(fd, file, directory, expected, chunk) {
   const stat = fstatSync(fd, { bigint: true });
-  if (stat.size === BigInt(offset + chunk.length)) return;
   if (
     stat.size < BigInt(chunk.length) ||
-    stat.size > 64n * 1024n * 1024n ||
-    readSync(fd, Buffer.alloc(1), 0, 1, null)
+    (stat.size > BigInt(expected.length) && stat.size > 64n * 1024n * 1024n)
   )
     throw new Error(preserve);
   const contents = readFileSync(file);
+  if (contents.equals(expected)) return;
+  const prefix = contents.subarray(0, -chunk.length);
   if (
+    stat.size !== BigInt(contents.length) ||
+    readSync(fd, Buffer.alloc(1), 0, 1, null) ||
     !contents.subarray(-chunk.length).equals(chunk) ||
+    (contents.length <= expected.length && validJSON(contents)) ||
+    (contents.length < expected.length &&
+      !validJSON(prefix) &&
+      !atEnd(fd, stat.size)) ||
     !sameFile(fd, file, contents)
   )
     throw new Error(preserve);
@@ -193,7 +241,7 @@ function checkAppend(fd, file, directory, offset, chunk) {
   renameSync(file, saved);
   console.warn(`동시 저장된 파일을 다음 경로에 보존했습니다: ${saved}`);
   if (sameFile(fd, saved, contents)) {
-    writeFileSync(file, contents.subarray(0, -chunk.length), {
+    writeFileSync(file, prefix, {
       flag: 'ax',
       mode: Number(stat.mode & 0o777n),
     });
@@ -243,7 +291,7 @@ function writeCopy(fd, file, bytes, staged) {
       if (stat.ino > 0n) {
         const receipt = join(
           directory,
-          `copy-${stat.ino}-${created(stat)}-${basename(file)}`
+          `copy-${stat.ino}-${stat.birthtimeNs}-${basename(file)}`
         );
         if (receipt !== source) {
           renameSync(source, receipt);
@@ -260,7 +308,7 @@ function writeCopy(fd, file, bytes, staged) {
         fd,
         file,
         directory,
-        offset,
+        bytes.subarray(0, offset + written),
         bytes.subarray(offset, offset + written)
       );
       offset += written;
@@ -268,7 +316,8 @@ function writeCopy(fd, file, bytes, staged) {
   } catch (error) {
     // 보관이 끝나기 전에 중단되면 다음 실행에서 복사 기록을 다시 사용한다.
     if (writing) preservePartial(fd, file, bytes, directory);
-    if (source !== staged) unlinkSync(source);
+    if (source !== staged && (writing || error.message === preserve))
+      unlinkSync(source);
     throw error;
   }
   if (source !== staged) unlinkSync(source);

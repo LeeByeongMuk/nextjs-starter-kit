@@ -95,6 +95,8 @@ CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-k
 
 하드 링크를 지원하지 않는 볼륨에서는 별도 Node.js 프로세스가 새 파일에 복사합니다. 패키징이 중단되면 같은 조립본으로 다시 실행하세요. 새 파일은 추가 모드로만 씁니다. 중단된 파일은 파일 번호와 조립본을 대조해 별도로 보관하고 위치를 출력합니다. 복사 프로세스까지 강제로 종료되어 파일 번호를 기록하지 못했거나, 내용이 다르거나, 다른 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
 
+패키징 중에는 생성 경로를 동시에 편집하지 마세요. 충돌이 확인되면 패키징을 멈춥니다. 쓰기 직전의 편집분을 분리할 때는 합쳐진 파일도 별도로 보관합니다. 파일이 더 짧아져 쓰기 순서를 확인해야 하면 Linux에서는 열린 파일의 위치 정보를, macOS에서는 설치된 경우에만 시스템 Perl을 사용합니다. 위치를 확인할 수 없고 어느 부분이 편집본인지 불분명하면 파일을 그대로 남깁니다.
+
 ```bash
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-admin --template admin
