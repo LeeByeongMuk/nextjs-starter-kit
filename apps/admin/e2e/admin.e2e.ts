@@ -298,6 +298,46 @@ test('직접 로그아웃이 실패하면 다른 탭에서 끊어진 편집을 �
   await expect(title).toHaveValue('계속 편집할 초안');
 });
 
+test('재로그인 전에 원글이 삭제되면 중단된 입력만 읽기 전용으로 제공한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  await page.goto(api.url + '/posts/1/edit');
+  await api.login(page);
+  await page.getByLabel('제목', { exact: true }).fill('삭제 전 수정');
+  await page.getByLabel('본문', { exact: true }).fill('## 복사할 본문');
+  await context.clearCookies();
+  await button(page, '저장').click();
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+
+  const tab = await context.newPage();
+  await tab.goto(api.url + '/posts');
+  await api.login(tab);
+  await tab.locator('#post-1').click();
+  await tab.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
+  await tab
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '삭제' })
+    .click();
+  await expect(tab.locator('#post-1')).toHaveCount(0);
+
+  await api.login(page);
+  const title = page.getByLabel('초안 제목');
+  const body = page.getByLabel('초안 본문');
+  await expect(title).toHaveValue('삭제 전 수정');
+  await expect(body).toHaveValue('## 복사할 본문');
+  await expect(title).not.toBeEditable();
+  await expect(body).not.toBeEditable();
+  await expect(button(page, '저장')).toHaveCount(0);
+  await page.getByRole('link', { name: '목록으로 돌아가기' }).click();
+  await page.getByRole('link', { name: '게시글 작성' }).click();
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
+  await tab.reload();
+  await expect(tab.locator('tbody tr').first()).toBeVisible();
+  await expect(tab.locator('#post-1')).toHaveCount(0);
+});
+
 test('서버에서 검색 결과를 8건씩 받고 추가 조회 실패를 복구한다', async ({
   api,
   page,

@@ -1,8 +1,16 @@
-import { type Post, postApi, readPosts } from '@entities/post';
+import {
+  categoryLabels,
+  type Post,
+  postApi,
+  PostDraftContext,
+  readPosts,
+  statusLabels,
+} from '@entities/post';
 import { PostEditorForm } from '@features/post-edit';
+import { Input } from '@frontend-kit/ui';
 import { isApiMode } from '@shared/api/admin';
 import { RecordLoader } from '@shared/ui/record-loader';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 
 /** 작성·수정 라우트에서 목록의 검색 조건을 보존한다. */
@@ -26,40 +34,69 @@ function Editor({ postId }: { postId?: string }) {
       local={post}
       listUrl={listUrl}
     >
-      {item => (
-        <EditorContent
-          post={item}
-          editing={postId !== undefined}
-          listUrl={listUrl}
-        />
-      )}
+      {item => <EditorContent post={item} postId={postId} listUrl={listUrl} />}
     </RecordLoader>
   );
 }
 
 function EditorContent({
   post,
-  editing,
+  postId,
   listUrl,
 }: {
   post?: Post;
-  editing: boolean;
+  postId?: string;
   listUrl: string;
 }) {
+  const draft = useContext(PostDraftContext);
   useEffect(() => {
-    if (!isApiMode() || !editing) return;
+    if (!isApiMode() || !postId) return;
     const heading = document.querySelector('h1');
     if (heading) {
       document.title = heading.textContent + ' · 운영 콘솔';
       heading.focus({ preventScroll: true });
     }
-  }, [editing]);
-  if (editing && !post) {
+  }, [postId]);
+  if (postId && !post) {
+    const fields = draft?.readMissing(postId);
     return (
       <div>
         <h1 tabIndex={-1} className="text-2xl font-bold">
           게시글을 찾을 수 없습니다
         </h1>
+        {fields && (
+          <section
+            aria-label="중단된 초안"
+            className="mt-5 max-w-[760px] space-y-4"
+          >
+            <p>
+              이 탭에 남은 초안입니다. 다른 글을 편집하거나 새로고침하기 전에
+              필요한 내용을 복사해 주세요.
+            </p>
+            <p className="text-sm text-muted">
+              {categoryLabels[fields.category]} · {statusLabels[fields.status]}
+            </p>
+            <label className="block text-sm font-semibold">
+              초안 제목
+              <Input
+                readOnly
+                autoComplete="off"
+                value={fields.title}
+                className="mt-2"
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              초안 본문
+              <textarea
+                readOnly
+                autoComplete="off"
+                value={fields.body}
+                rows={8}
+                className="mt-2 block w-full rounded border border-line bg-surface p-3 text-base font-normal text-ink"
+              />
+            </label>
+          </section>
+        )}
         <Link
           to={listUrl}
           replace

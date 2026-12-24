@@ -23,6 +23,9 @@ export function createPostDraft() {
       // 재인증 뒤 글을 다시 조회하는 동안에는 이전 초안이 아직 편집기에 연결되지 않는다.
       if (scope && capture) pending = capture();
     },
+    readMissing(id: string) {
+      if (scope && pending?.original?.id === id) return pending.fields;
+    },
     connect(
       id: string | undefined,
       read: () => PostDraft | undefined,

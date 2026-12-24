@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BroadcastChannel as TabChannel } from 'node:worker_threads';
 
+import { samplePosts } from '@entities/post';
 import { jest } from '@jest/globals';
 import { requestAdmin } from '@shared/api/admin';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -38,9 +39,9 @@ afterAll(() => {
   });
 });
 
-function visit() {
+function visit(path = '/posts/new?sort=-updatedAt') {
   const router = createMemoryRouter(routes, {
-    initialEntries: ['/posts/new?sort=-updatedAt'],
+    initialEntries: [path],
   });
   render(<RouterProvider router={router} />);
   return router;
@@ -182,6 +183,53 @@ test.each([true, false])(
     expect(await screen.findByLabelText('제목')).toHaveValue(
       same ? '미완성 초안' : ''
     );
+  }
+);
+
+test.each(['같은 글', '다른 글', '다른 운영자'])(
+  '원글이 없을 때 같은 운영자와 글에만 읽기 전용 초안을 표시한다 (%s)',
+  async target => {
+    const status = {
+      authenticated: true,
+      expiresAt: Date.now() + 60000,
+      draftScope: randomUUID(),
+    };
+    const item = { ...samplePosts[0], version: randomUUID() };
+    fetchApi
+      .mockResolvedValueOnce(Response.json(status))
+      .mockResolvedValueOnce(Response.json(item))
+      .mockResolvedValueOnce(Response.json({}, { status: 401 }))
+      .mockResolvedValueOnce(
+        Response.json(
+          target === '다른 운영자'
+            ? { ...status, draftScope: randomUUID() }
+            : status
+        )
+      )
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    const router = visit('/posts/' + item.id + '/edit');
+    fireEvent.change(await screen.findByLabelText('본문'), {
+      target: { value: '보관한 편집 내용' },
+    });
+    await act(async () => {
+      await expect(requestAdmin('/members')).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+    expect(screen.queryByDisplayValue('보관한 편집 내용')).toBeNull();
+    if (target === '다른 글') {
+      await act(async () => {
+        await router.navigate('/posts/another/edit');
+      });
+    }
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: 'example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    await screen.findByText('게시글을 찾을 수 없습니다');
+    const body = screen.queryByDisplayValue('보관한 편집 내용');
+    if (target === '같은 글') expect(body).toHaveAttribute('readonly');
+    else expect(body).toBeNull();
   }
 );
 
