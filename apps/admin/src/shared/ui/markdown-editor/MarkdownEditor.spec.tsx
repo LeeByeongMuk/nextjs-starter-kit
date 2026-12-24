@@ -74,6 +74,7 @@ it.each([
 it.each([
   ['a\nb` + `c', '`'],
   ['a\nb` tail', ''],
+  ['a\nb\nc` tail', ''],
 ])(
   '선택 앞 백틱과 합쳐진 구분자가 다음 문단을 코드 블록으로 만들지 않는다 (%s)',
   (selected, trailing) => {
@@ -91,7 +92,7 @@ it.each([
     fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
     expect(container.querySelector('pre')).toBeNull();
     expect(container.querySelector('p > code')?.textContent).toBe(
-      selected.replace('\n', ' ')
+      selected.replaceAll('\n', ' ')
     );
     expect(screen.getByText('다음 문단').tagName).toBe('P');
   }
@@ -119,6 +120,7 @@ it.each([
 
 it.each([
   ['a\nb`c', ''],
+  ['a\nb\nc`d', ''],
   ['a\nb`', ' '],
   ['a`', ' '],
 ])(
@@ -138,7 +140,7 @@ it.each([
     fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
     expect(container.querySelectorAll('p > code')).toHaveLength(1);
     expect(container.querySelector('p > code')?.textContent).toBe(
-      text.replace('\n', ' ')
+      text.replaceAll('\n', ' ')
     );
     expect(screen.getByText('다음 문단').tagName).toBe('P');
   }
