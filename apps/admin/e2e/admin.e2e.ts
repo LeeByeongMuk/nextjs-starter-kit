@@ -52,6 +52,14 @@ const test = base.extend<{ api: Site; local: Site }>({
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 
+async function signOut(page: Page) {
+  await button(page, '로그아웃').click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '로그아웃' })
+    .click();
+}
+
 test('기본 모드는 로그인과 API 요청 없이 편집·새로고침·초기화를 지원한다', async ({
   page,
   local,
@@ -117,11 +125,7 @@ test('보호한 주소를 로그인 뒤 복원하고 여러 탭에서 로그아�
   const tab = await context.newPage();
   await tab.goto(api.url + '/posts');
   await expect(tab.locator('#post-1')).toBeVisible();
-  await button(page, '로그아웃').click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: '로그아웃' })
-    .click();
+  await signOut(page);
   await expect(tab.getByLabel('비밀번호')).toBeVisible();
   await expect(tab.getByRole('table')).toHaveCount(0);
   expect((await context.request.get(api.url + '/api/posts')).status()).toBe(
@@ -147,11 +151,7 @@ test('다른 탭이 새로 로그인한 뒤에도 종료한 세션에 알림을 
   await title.fill('다른 탭 초안');
   await tab.getByLabel('분류', { exact: true }).selectOption('guide');
   await tab.getByLabel('본문', { exact: true }).fill('작성 중인 본문');
-  await button(page, '로그아웃').click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: '로그아웃' })
-    .click();
+  await signOut(page);
   await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
   await expect(title).toHaveCount(0);
   await expect(tab.getByRole('navigation')).toHaveCount(0);
@@ -200,6 +200,102 @@ test('인증이 끊겨 저장할 수 없던 초안을 복원해도 다른 탭의
   await expect(title).toHaveValue('중단된 수정');
   await tab.reload();
   await expect(tab.locator('#post-1')).toContainText('새 버전');
+});
+
+test('초안을 불러오는 중에 다시 로그아웃해도 첫 수정 내용을 복원한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  await page.goto(api.url + '/posts/1/edit');
+  await api.login(page);
+  const title = page.getByLabel('제목', { exact: true });
+  const body = page.getByLabel('본문', { exact: true });
+  await title.fill('처음 편집하던 제목');
+  await body.fill('처음 편집하던 본문');
+  await context.clearCookies();
+  await button(page, '저장').click();
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+
+  const loading = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/posts/1',
+    async route => {
+      loading.resolve();
+      await resume.promise;
+      await route.continue();
+    },
+    { times: 1 }
+  );
+  await api.login(page);
+  await loading.promise;
+  const tab = await context.newPage();
+  await tab.goto(api.url + '/posts');
+  await signOut(tab);
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+  resume.resolve();
+
+  await api.login(page);
+  await expect(title).toHaveValue('처음 편집하던 제목');
+  await expect(body).toHaveValue('처음 편집하던 본문');
+});
+
+test('두 탭에서 직접 로그아웃한 경우 응답보다 알림이 먼저 와도 양쪽 초안을 폐기한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  const url = api.url + '/posts/new';
+  await page.goto(url);
+  await api.login(page);
+  const tab = await context.newPage();
+  await tab.goto(url);
+  await tab.getByLabel('제목', { exact: true }).fill('두 번째 탭');
+  await page.getByLabel('제목', { exact: true }).fill('첫 번째 탭');
+
+  const ended = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/session',
+    async route => {
+      const response = await route.fetch();
+      ended.resolve();
+      await resume.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 }
+  );
+  await signOut(page);
+  await ended.promise;
+  await signOut(tab);
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+  await expect(tab.getByLabel('비밀번호')).toBeVisible();
+  resume.resolve();
+
+  await api.login(page);
+  await api.login(tab);
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
+  await expect(tab.getByLabel('제목', { exact: true })).toHaveValue('');
+});
+
+test('직접 로그아웃이 실패하면 다른 탭에서 끊어진 편집을 다시 복원할 수 있다', async ({
+  api,
+  page,
+  context,
+}) => {
+  await page.goto(api.url + '/posts/new');
+  await api.login(page);
+  const title = page.getByLabel('제목', { exact: true });
+  await title.fill('계속 편집할 초안');
+  await page.route('**/api/session', route => route.abort(), { times: 1 });
+  await signOut(page);
+  await expect(page.getByText(/로그아웃하지 못했습니다/)).toBeVisible();
+  const tab = await context.newPage();
+  await tab.goto(api.url + '/posts');
+  await signOut(tab);
+  await api.login(page);
+  await expect(title).toHaveValue('계속 편집할 초안');
 });
 
 test('서버에서 검색 결과를 8건씩 받고 추가 조회 실패를 복구한다', async ({

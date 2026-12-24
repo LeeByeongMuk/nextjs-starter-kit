@@ -20,7 +20,8 @@ export function createPostDraft() {
       scope = next;
     },
     interrupt() {
-      if (scope) pending = capture?.();
+      // 재인증 뒤 글을 다시 조회하는 동안에는 이전 초안이 아직 편집기에 연결되지 않는다.
+      if (scope && capture) pending = capture();
     },
     connect(
       id: string | undefined,

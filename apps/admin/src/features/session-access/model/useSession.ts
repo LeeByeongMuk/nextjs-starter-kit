@@ -35,13 +35,19 @@ export interface SessionRecovery {
 export function useSession(recovery: SessionRecovery) {
   const [state, setState] = useState<SessionState>('checking');
   const pending = useRef<AbortController | null>(null);
+  const signingOut = useRef<AbortController | null>(null);
   const active = useRef<number | null>(null);
   const revokedThrough = useRef(0);
   const channel = useRef<BroadcastChannel | null>(null);
 
   const close = useCallback(
     (reason: 'expired' | 'signedOut', discard = false) => {
-      if (discard) recovery.start();
+      // 직접 로그아웃을 확정한 뒤 다른 탭의 종료 알림이 먼저 도착할 수 있다.
+      if (
+        discard ||
+        (signingOut.current && signingOut.current === pending.current)
+      )
+        recovery.start();
       else if (active.current !== null) recovery.interrupt();
       active.current = null;
       pending.current?.abort();
@@ -171,6 +177,7 @@ export function useSession(recovery: SessionRecovery) {
     if (typeof state !== 'number' || active.current !== state) return;
     const controller = new AbortController();
     pending.current = controller;
+    signingOut.current = controller;
     const { signal } = controller;
     let expiresAt = state;
     try {
@@ -182,6 +189,8 @@ export function useSession(recovery: SessionRecovery) {
     } catch (error) {
       if (signal.aborted) return;
       throw error;
+    } finally {
+      if (signingOut.current === controller) signingOut.current = null;
     }
     close('signedOut', true);
     channel.current?.postMessage({ type: 'logout', expiresAt });
