@@ -24,7 +24,7 @@ export default function usePostDetail(deleted: boolean) {
     isFetching,
   } = usePost({
     deleted,
-    refetchOnReconnect: !isDeleteDisabled && !deletingElsewhere,
+    refetchOnReconnect: !isDeleteDisabled,
   });
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();

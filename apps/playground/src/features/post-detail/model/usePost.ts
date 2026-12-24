@@ -20,6 +20,8 @@ export default function usePost({
     queryKey: ['post', { id, userId }],
     queryFn: () => fetchPost({ id }),
     enabled: userId !== undefined && !deleted,
-    refetchOnReconnect,
+    // 삭제 성공 시 비운 캐시만 제외하고 진행 중에 실패한 조회는 재시도한다.
+    refetchOnReconnect: query =>
+      refetchOnReconnect && query.state.data !== null,
   });
 }
