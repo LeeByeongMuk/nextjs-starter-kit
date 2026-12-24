@@ -3,6 +3,7 @@ import {
   postApi,
   PostDraftContext,
   type PostFormInput,
+  PostFormSchema,
   savePost,
 } from '@entities/post';
 import { ConfirmDialog, toast } from '@frontend-kit/ui';
@@ -45,6 +46,14 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
               }
             : undefined,
         pending => {
+          // 저장 응답만 잃고 같은 글을 다시 읽었다면 서버의 최신 버전을 그대로 쓴다.
+          if (
+            pending.original &&
+            PostFormSchema.keyof().options.every(
+              field => getValues(field) === pending.fields[field]
+            )
+          )
+            return;
           // 재로그인 중 다른 탭에서 수정한 글을 덮어쓰지 않도록 원래 버전을 유지한다.
           original.current = pending.original;
           requestId.current = pending.requestId;

@@ -228,6 +228,40 @@ test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 
   await expect(title).toHaveValue('재시도 중인 초안');
 });
 
+test('수정 응답을 잃어도 재로그인 후 이미 저장된 글을 이어서 수정한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  await page.goto(api.url + '/posts/1/edit');
+  await api.login(page);
+  const title = page.getByLabel('제목', { exact: true });
+  const body = page.getByLabel('본문', { exact: true });
+  await title.fill('응답을 잃은 수정');
+  await page.route(
+    '**/api/posts/1',
+    async route => {
+      expect(route.request().method()).toBe('PUT');
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 }
+  );
+  await button(page, '저장').click();
+  await expect(page.getByText(/게시글을 저장하지 못했습니다/)).toBeVisible();
+  await context.clearCookies();
+  await button(page, '저장').click();
+  await api.login(page);
+  await expect(title).toHaveValue('응답을 잃은 수정');
+  await body.fill('다음에 수정한 본문');
+  await button(page, '저장').click();
+  await expect(page.locator('#post-1')).toContainText('응답을 잃은 수정');
+  await page.reload();
+  await page.getByRole('button', { name: /응답을 잃은 수정/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('다음에 수정한 본문');
+});
+
 test('인증이 끊겨 저장할 수 없던 초안을 복원해도 다른 탭의 수정을 덮어쓰지 않는다', async ({
   api,
   page,
