@@ -1,72 +1,78 @@
 import {
+  linkSync,
   lstatSync,
   mkdtempSync,
   readFileSync,
   renameSync,
-  rmSync,
+  rmdirSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const output = join(import.meta.dirname, '../template.json');
+const preserve = '현재 조립 결과와 다른 template.json을 보존합니다.';
 
-function isSnapshot(snapshot, template) {
-  if (snapshot?.format !== 1 || !snapshot.files) return false;
-  const read = name =>
-    JSON.parse(Buffer.from(snapshot.files[name], 'base64').toString('utf8'));
-  const manifest = read('package.json');
-  const lock = read('package-lock.json');
+function matches(file, expected) {
+  const stat = lstatSync(file);
   return (
-    manifest.name === `${template}-app` &&
-    manifest.dependencies?.['@frontend-kit/ui'] === 'file:vendor/ui' &&
-    lock.name === manifest.name &&
-    lock.packages?.['']?.name === manifest.name &&
-    read('vendor/ui/package.json').name === '@frontend-kit/ui'
+    stat.isFile() &&
+    stat.nlink === 1 &&
+    expected.some(
+      bytes => stat.size === bytes.length && readFileSync(file).equals(bytes)
+    )
   );
 }
 
-function isGenerated(contents) {
-  try {
-    const bundle = JSON.parse(contents);
-    if (bundle.format === 1) return isSnapshot(bundle, 'next');
-    return (
-      bundle.format === 2 &&
-      isSnapshot(bundle.templates?.next, 'next') &&
-      isSnapshot(bundle.templates?.admin, 'admin')
-    );
-  } catch {
-    return false;
-  }
-}
+function removeGenerated(file, expected) {
+  if (!lstatSync(file, { throwIfNoEntry: false })) return;
+  if (!matches(file, expected)) throw new Error(preserve);
 
-function checkOutput(file) {
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return false;
-  if (
-    !stat.isFile() ||
-    stat.nlink !== 1 ||
-    !isGenerated(readFileSync(file, 'utf8'))
-  ) {
-    throw new Error('CLI가 생성한 파일이 아니므로 template.json을 보존합니다.');
-  }
-  return true;
-}
-
-/** 중단된 패키징의 결과만 완성된 새 파일로 교체한다. */
-export function writeTemplate(bundle, file = output) {
+  // 첫 검사 후 경로가 바뀌어도 실제로 옮긴 파일만 다시 확인해 삭제한다.
   const directory = mkdtempSync(join(dirname(file), '.pack-'));
+  const saved = join(directory, 'template.json');
   try {
-    const staged = join(directory, 'template.json');
-    writeFileSync(staged, JSON.stringify(bundle), { flag: 'wx' });
-    checkOutput(file);
-    renameSync(staged, file);
+    renameSync(file, saved);
+    if (!matches(saved, expected)) throw new Error(preserve);
+    unlinkSync(saved);
+  } catch (error) {
+    if (lstatSync(saved, { throwIfNoEntry: false })) {
+      try {
+        linkSync(saved, file);
+        unlinkSync(saved);
+      } catch {
+        throw new Error(`기존 파일을 다음 경로에 보존했습니다: ${saved}`, {
+          cause: error,
+        });
+      }
+    }
+    rmdirSync(directory);
+    throw error;
+  }
+  rmdirSync(directory);
+}
+
+/** 이번 조립본과 완전히 일치하는 이전 출력만 교체한다. */
+export function writeTemplate(bundle, file = output) {
+  const bytes = Buffer.from(JSON.stringify(bundle));
+  const expected = [bytes];
+  if (bundle.format === 2) {
+    expected.push(Buffer.from(JSON.stringify(bundle.templates.next)));
+  }
+  const directory = mkdtempSync(join(dirname(file), '.pack-'));
+  const staged = join(directory, 'template.json');
+  try {
+    writeFileSync(staged, bytes, { flag: 'wx' });
+    removeGenerated(file, expected);
+    // 검사 후 새로 생긴 파일도 덮어쓰지 않는다.
+    linkSync(staged, file);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    if (lstatSync(staged, { throwIfNoEntry: false })) unlinkSync(staged);
+    rmdirSync(directory);
   }
 }
 
-/** 패키징 도중 다른 파일로 바뀌었다면 삭제하지 않는다. */
-export function cleanTemplate(file = output) {
-  if (checkOutput(file)) unlinkSync(file);
+/** 패키징 중 바뀐 파일은 사용자에게 남긴다. */
+export function cleanTemplate(bundle, file = output) {
+  removeGenerated(file, [Buffer.from(JSON.stringify(bundle))]);
 }

@@ -36,7 +36,7 @@ npm run dev
 
 생성한 앱은 자기 `package-lock.json`과 `vendor/`의 UI·ESLint·TypeScript 설정으로 설치됩니다. 공통 패키지의 소스는 생성 시점의 킷을 기준으로 조립되므로 이후에는 생성 앱에서 직접 수정하고 독립적으로 버전 관리합니다. CLI는 기존 경로나 심볼릭 링크를 덮어쓰지 않습니다.
 
-CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-kit/cli`로 만든 tarball을 사용합니다. 패키징 과정은 현재 잠금 버전으로 독립 템플릿을 조립합니다. `packages/cli/template.json`에 이전 조립 결과가 아닌 파일이나 링크가 있으면 보존하고 중단합니다. 해당 파일을 다른 경로에 보관한 뒤 다시 실행하세요.
+CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-kit/cli`로 만든 tarball을 사용합니다. 패키징 과정은 현재 잠금 버전으로 독립 템플릿을 조립합니다. `packages/cli/template.json`이 현재 조립본과 다르거나 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
 
 ```bash
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next

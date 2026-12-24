@@ -34,11 +34,30 @@ describe('패키징 재시도와 정리', () => {
     expect(JSON.parse(readFileSync(file, 'utf8')).format).toBe(1);
     writeTemplate(template, file);
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(template));
-    cleanTemplate(file);
+    cleanTemplate(template, file);
     expect(existsSync(file)).toBe(false);
     writeTemplate(template, file);
-    cleanTemplate(file);
+    cleanTemplate(template, file);
     expect(existsSync(file)).toBe(false);
+  });
+
+  test('원본 형식이더라도 파일이나 내용이 바뀐 템플릿은 그대로 둔다', () => {
+    const edited = structuredClone(template);
+    const files = edited.files;
+    files['notes.txt'] = Buffer.from('keep this').toString('base64');
+    const contents = JSON.stringify(edited);
+    writeFileSync(file, contents);
+    expect(() => writeTemplate(template, file)).toThrow('보존');
+    expect(() => cleanTemplate(template, file)).toThrow('보존');
+    expect(readFileSync(file, 'utf8')).toBe(contents);
+  });
+
+  test('패키징 이후 내용이 추가된 파일은 정리하지 않는다', () => {
+    writeTemplate(template, file);
+    const contents = readFileSync(file, 'utf8') + '\n';
+    writeFileSync(file, contents);
+    expect(() => cleanTemplate(template, file)).toThrow('보존');
+    expect(readFileSync(file, 'utf8')).toBe(contents);
   });
 
   test.each([
@@ -48,7 +67,7 @@ describe('패키징 재시도와 정리', () => {
   ])('다른 파일을 덮어쓰거나 정리하지 않는다 (%s)', contents => {
     writeFileSync(file, contents);
     expect(() => writeTemplate(template, file)).toThrow('보존');
-    expect(() => cleanTemplate(file)).toThrow('보존');
+    expect(() => cleanTemplate(template, file)).toThrow('보존');
     expect(readFileSync(file, 'utf8')).toBe(contents);
   });
 
@@ -62,7 +81,7 @@ describe('패키징 재시도와 정리', () => {
       else symlinkSync(source, file);
       const original = lstatSync(file);
       expect(() => writeTemplate(template, file)).toThrow('보존');
-      expect(() => cleanTemplate(file)).toThrow('보존');
+      expect(() => cleanTemplate(template, file)).toThrow('보존');
       expect(lstatSync(file).ino).toBe(original.ino);
       if (kind === 'broken') expect(existsSync(source)).toBe(false);
       else expect(readFileSync(source, 'utf8')).toBe(contents);
