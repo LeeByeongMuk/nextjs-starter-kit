@@ -156,6 +156,10 @@ it.each([
   ['x `alpha` y', '`alpha', 'x `alpha` y', ['alpha']],
   ['x `alpha` y', 'alpha`', 'x `alpha` y', ['alpha']],
   ['`one` `two`', '`one` `two', '`` `one` `two ``', ['`one` `two']],
+  ['`a` `b` `c`', '`a` `b', '`` `a` `b `` `c`', ['`a` `b', 'c']],
+  ['`a\\` `b`', 'b', '`a\\` `b`', ['a\\', 'b']],
+  ['`a\\`b` foo', 'foo', '`a\\`b` ``foo``', ['a\\', 'foo']],
+  ['`C:\\`경로', '경로', '`C:\\` `경로`', ['C:\\', '경로']],
   ['기호 ``` 예시 a``b', 'a``b', '기호 ``` 예시 ````a``b````', ['a``b']],
   ['기호 ``` 예시\na``b', 'a``b', '기호 ``` 예시\n````a``b````', ['a``b']],
   ['기호 ``` 예시\n\na``b', 'a``b', '기호 ``` 예시\n\n```a``b```', ['a``b']],
@@ -187,6 +191,19 @@ it.each([
     ).toEqual(codes);
   }
 );
+
+it('인라인 코드의 닫는 구분자를 다음 목록 항목에서 찾지 않는다', () => {
+  const { container } = render(<Field initial={'- foo`\n- `bar`'} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.setSelectionRange(2, 5);
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue('- `foo`\n- `bar`');
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(
+    Array.from(container.querySelectorAll('li'), item => item.textContent)
+  ).toEqual(['foo', 'bar']);
+  expect(container.querySelectorAll('li > code')).toHaveLength(2);
+});
 
 it.each(['> 기호 ``` 예시\n> ', '- 기호 ``` 예시\n  '])(
   '인용과 목록에서 앞줄 대신 선택한 부분만 코드로 표시한다 (%s)',

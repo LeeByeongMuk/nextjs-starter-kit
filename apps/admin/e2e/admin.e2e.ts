@@ -104,6 +104,10 @@ test('인라인 코드의 닫힌 구간과 이스케이프된 백틱을 구분�
     ['`GET`요청', '요청', ['GET', '요청']],
     ['```a`b``c```\nx\ny', 'x\ny', ['a`b``c', 'x y']],
     ['\\`foo', 'foo', ['foo']],
+    ['`a` `b` `c`', '`a` `b', ['`a` `b', 'c']],
+    ['`a\\` `b`', 'b', ['a\\', 'b']],
+    ['`a\\`b` foo', 'foo', ['a\\', 'foo']],
+    ['`C:\\`경로', '경로', ['C:\\', '경로']],
   ] as const) {
     await editor.fill(text);
     await editor.evaluate((node: HTMLTextAreaElement, range: string) => {
@@ -116,6 +120,16 @@ test('인라인 코드의 닫힌 구간과 이스케이프된 백틱을 구분�
     await expect(preview.locator('p > code')).toHaveText([...codes]);
     await button(page, '미리보기 닫기').click();
   }
+  await editor.fill('- foo`\n- `bar`');
+  await editor.evaluate((node: HTMLTextAreaElement) =>
+    node.setSelectionRange(2, 5)
+  );
+  await button(page, '인라인 코드').click();
+  await expect(editor).toHaveValue('- `foo`\n- `bar`');
+  await button(page, '미리보기').click();
+  await expect(
+    page.getByRole('region', { name: '미리보기' }).locator('li')
+  ).toHaveText(['foo', 'bar']);
 });
 
 test('보호한 주소를 로그인 뒤 복원하고 여러 탭에서 로그아웃한다', async ({
