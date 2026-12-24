@@ -218,6 +218,31 @@ test('서로 다른 세션에서 회원 변경을 공유하고 이전 버전의 
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });
 
+test('서버가 등록한 뒤 응답만 끊겨도 다시 저장하면 글이 하나만 남는다', async ({
+  api,
+  page,
+}) => {
+  await page.goto(api.url + '/posts/new');
+  await api.login(page);
+  await page.getByLabel('제목', { exact: true }).fill('응답 중단 테스트');
+  await page.getByLabel('본문', { exact: true }).fill('한 번만 등록');
+  await page.route(
+    '**/api/posts',
+    async route => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 }
+  );
+  await button(page, '저장').click();
+  await expect(page.getByText(/게시글을 저장하지 못했습니다/)).toBeVisible();
+  await button(page, '저장').click();
+  const saved = page.getByRole('button', { name: /응답 중단 테스트/ });
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toBeFocused();
+});
+
 test('서버 게시글 작성·상세·수정·삭제와 목록으로의 초점 복귀', async ({
   api,
   page,

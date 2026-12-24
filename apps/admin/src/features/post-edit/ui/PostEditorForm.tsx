@@ -25,6 +25,7 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
   const { isDirty } = methods.formState;
   const navigate = useNavigate();
   const saved = useRef(false);
+  const requestId = useRef<string | undefined>(undefined);
   const blocker = useBlocker(() => isDirty && !saved.current);
 
   useEffect(() => {
@@ -46,10 +47,11 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
     if (saved.current) return;
     toast.dismiss();
     return run(
-      async () =>
-        isApiMode()
-          ? (await postApi.save(input, post)).id
-          : savePost(input, post),
+      async () => {
+        if (!isApiMode()) return savePost(input, post);
+        if (!post) requestId.current ??= crypto.randomUUID();
+        return (await postApi.save(input, post, requestId.current)).id;
+      },
       id => {
         saved.current = true;
         toast.success(

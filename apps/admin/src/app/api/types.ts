@@ -45,10 +45,12 @@ export const CreateMemberReqSchema = MemberFieldsSchema.strict();
 export const UpdateMemberReqSchema = CreateMemberReqSchema.extend(version);
 
 /** 게시글 작성자는 서버에서 결정한다. */
-export const CreatePostReqSchema = PostFormSchema.strict();
+export const CreatePostReqSchema = PostFormSchema.strict().extend({
+  requestId: z.uuidv4().optional(),
+});
 
 /** 게시글의 마지막 조회 이후 변경을 감지한다. */
-export const UpdatePostReqSchema = CreatePostReqSchema.extend(version);
+export const UpdatePostReqSchema = PostFormSchema.strict().extend(version);
 
 /** 상세 검증 오류는 응답 본문에 노출하지 않는다. */
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {

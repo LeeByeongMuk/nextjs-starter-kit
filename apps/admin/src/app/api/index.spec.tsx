@@ -351,6 +351,41 @@ it('회원 등록 후 중복 이메일과 동시 수정을 검증하고 다른 �
   expect(updated.joinedAt).toBe(created.joinedAt);
 });
 
+it('같은 등록을 재시도하면 처음 만든 게시글만 반환하고 목록 버전을 유지한다', async () => {
+  const cookie = await login();
+  const requestId = randomUUID();
+  const create = (body: unknown) =>
+    send('/api/posts', { method: 'POST', cookie, body });
+  const list = async () =>
+    page.parse((await send('/api/posts', { cookie })).data);
+  expect((await create({ ...post, requestId: 'invalid' })).status).toBe(400);
+  const input = { ...post, requestId };
+  const [first, retry] = await Promise.all([create(input), create(input)]);
+  const saved = postRecord.parse(first.data);
+  expect(retry.data).toEqual(first.data);
+  expect(first.data).not.toHaveProperty('requestId');
+  const after = await list();
+  expect(after.total).toBe(samplePosts.length + 1);
+  expect((await create(input)).data).toEqual(first.data);
+  expect((await create({ ...input, title: '다른 제목' })).status).toBe(409);
+  expect(await list()).toEqual(after);
+  const path = '/api/posts/' + saved.id;
+  const update = { ...post, version: saved.version, title: '수정한 제목' };
+  const changed = postRecord.parse(
+    (await send(path, { cookie, method: 'PUT', body: update })).data
+  );
+  expect((await create(input)).status).toBe(409);
+  await send(path, {
+    method: 'DELETE',
+    cookie,
+    body: { version: changed.version },
+  });
+  expect((await create(input)).status).toBe(404);
+  expect((await list()).total).toBe(samplePosts.length);
+  const fresh = await create({ ...post, requestId: randomUUID() });
+  expect(postRecord.parse(fresh.data).id).not.toBe(saved.id);
+});
+
 it('게시글 작성, 수정, 삭제 시 버전과 목록 변경을 분리하고 오래된 삭제를 차단한다', async () => {
   const cookie = await login();
   const other = await login();

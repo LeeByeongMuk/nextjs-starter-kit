@@ -54,11 +54,11 @@ export function createResource<Item extends { id: string }, Fields>(
     }
   }
 
-  async function save(input: Fields, original?: Item) {
+  async function save(input: Fields, original?: Item, requestId?: string) {
     const url = original ? `${path}/${IdSchema.parse(original.id)}` : path;
     const body = {
       ...fields.parse(input),
-      ...(original && VersionSchema.parse(original)),
+      ...(original ? VersionSchema.parse(original) : { requestId }),
     };
     const data = await requestAdmin(url, {
       method: original ? 'PUT' : 'POST',
