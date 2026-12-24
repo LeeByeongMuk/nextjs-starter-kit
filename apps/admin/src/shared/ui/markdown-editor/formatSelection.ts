@@ -15,13 +15,24 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
   const marker = markers[format];
   if (format === 'bold' || format === 'italic' || format === 'code') {
     const range = value.slice(start, end);
-    const selected = range.trim();
+    let selected = range.trim();
     const from = start + range.indexOf(selected);
     const to = from + selected.length;
     let delimiter = marker;
     if (format === 'code') {
-      for (const [ticks] of selected.matchAll(/`+/g)) {
+      const runs = new Set(selected.match(/`+/g));
+      for (const ticks of runs) {
         if (ticks.length >= delimiter.length) delimiter = ticks + marker;
+      }
+      // 줄 첫머리의 백틱 3개 이상은 첫 줄에 다른 백틱이 없으면 코드 블록을 연다.
+      if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
+        const prefix = value.slice(value.lastIndexOf('\n', from - 1) + 1, from);
+        if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
+          if (!runs.has('`')) delimiter = '`';
+          else if (!runs.has('``')) delimiter = '``';
+          // 짧은 구분자가 모두 본문에 있으면 인라인 코드의 줄바꿈 규칙을 적용한다.
+          else selected = selected.replaceAll('\n', ' ');
+        }
       }
     }
     const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';

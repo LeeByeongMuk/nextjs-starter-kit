@@ -41,6 +41,48 @@ it.each([
   expect(codes[0].textContent).toBe(text);
 });
 
+it.each([
+  ['', 'alpha\nx``y\nomega', '`'],
+  ['', '  "alpha"\nx``y  ', '`'],
+  ['앞 문단\n\n', "   'alpha'\nx```y  ", '`'],
+  ['> ', '  alpha\n``x``\nomega  ', '`'],
+  ['- ', 'alpha\nx`a```y', '``'],
+  ['문장 중간 ', 'alpha\nx`a``y', '```'],
+])(
+  '여러 줄의 인라인 코드를 코드 블록으로 열지 않는다 (%s%s)',
+  (before, range, delimiter) => {
+    const { container } = render(<Field initial={before + range} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(before.length, before.length + range.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    const selected = range.trim();
+    expect(editor.value).toBe(
+      before + range.replace(selected, delimiter + selected + delimiter)
+    );
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      selected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(container.querySelector('pre')).toBeNull();
+    const codes = container.querySelectorAll('code');
+    expect(codes).toHaveLength(1);
+    expect(codes[0].textContent).toBe(selected.replaceAll('\n', ' '));
+  }
+);
+
+it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드로 표시한다', () => {
+  const text = '  "alpha"\nx`a``y  ';
+  const { container } = render(<Field initial={text} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+  editor.select();
+  fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+  expect(editor).toHaveValue('  ```"alpha" x`a``y```  ');
+  fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+  expect(container.querySelector('p > code')?.textContent).toBe(
+    '"alpha" x`a``y'
+  );
+});
+
 it('줄 단위 서식은 선택 시작 줄부터 적용하고 끝에 걸친 빈 선택은 제외한다', () => {
   render(<Field initial={'목차\n첫 항목\n둘째 항목\n예외'} />);
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
