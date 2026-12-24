@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   closeSync,
   fstatSync,
@@ -15,6 +16,7 @@ import {
 import { basename, dirname, join } from 'node:path';
 
 const output = join(import.meta.dirname, '../template.json');
+const stageDirectory = /^\.pack-[a-zA-Z0-9]{6}$/;
 const preserve = '현재 조립 결과와 다른 template.json을 보존합니다.';
 
 function stageName(stat) {
@@ -31,8 +33,7 @@ function receiptName(stat, target) {
 // 중단된 실행이 남긴 원본만 확인한다. 무관한 디렉터리나 링크는 건드리지 않는다.
 function findStage(parent, name, matches) {
   for (const entry of readdirSync(parent, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/^\.pack-[a-zA-Z0-9]{6}$/.test(entry.name))
-      continue;
+    if (!entry.isDirectory() || !stageDirectory.test(entry.name)) continue;
     const file = join(parent, entry.name, name);
     try {
       const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
@@ -72,24 +73,9 @@ function interruptedCopy(file, bytes, target) {
     receipt.size === BigInt(bytes.length) &&
     readFileSync(source).equals(bytes);
   const receipt = findStage(parent, receiptName(stat, target), sourceMatches);
-  if (receipt)
-    return (
-      readFileSync(file).equals(bytes.subarray(0, Number(stat.size))) && receipt
-    );
-
-  // 배타적으로 생성한 직후 기록을 갱신하기 전에 멈춘 경우다.
-  // FAT 계열의 시각 정밀도 안에서 같은 대상에 생긴 빈 파일만 보관한다.
+  if (!receipt) return false;
   return (
-    stat.size === 0n &&
-    stat.birthtimeNs > 0n &&
-    findStage(
-      parent,
-      `opening-${basename(target)}`,
-      (receipt, source) =>
-        receipt.birthtimeNs <= stat.birthtimeNs &&
-        stat.birthtimeNs <= receipt.mtimeNs + 2_000_000_000n &&
-        sourceMatches(receipt, source)
-    )
+    readFileSync(file).equals(bytes.subarray(0, Number(stat.size))) && receipt
   );
 }
 
@@ -134,29 +120,37 @@ function removeGenerated(file, expected, retry = false) {
   rmdirSync(directory);
 }
 
-// 하드 링크가 없을 때도 검사 후 새로 생긴 파일은 덮어쓰지 않는다.
-function copyExclusive(staged, file, bytes) {
-  const opening = join(dirname(staged), `opening-${basename(file)}`);
-  renameSync(staged, opening);
-  let fd;
-  try {
-    fd = openSync(file, 'wx');
-  } catch (error) {
-    unlinkSync(opening);
-    throw error;
-  }
+// 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
+// 부모가 멈춰도 대상 생성과 기록을 마치고 생성 시각만으로 소유권을 추측하지 않는다.
+function copyExclusive(staged, file) {
+  const directory = dirname(staged);
+  const stat = lstatSync(staged, { bigint: true });
+  if (
+    dirname(directory) !== dirname(file) ||
+    !stageDirectory.test(basename(directory)) ||
+    !lstatSync(directory).isDirectory() ||
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    basename(staged) !== stageName(stat)
+  )
+    throw new Error(preserve);
+  const bytes = readFileSync(staged);
+  const fd = openSync(file, 'wx');
   try {
     const receipt = join(
       dirname(staged),
       receiptName(fstatSync(fd, { bigint: true }), file)
     );
-    // 쓰기를 시작하기 전에 완성본에 대상의 식별자를 붙인다.
-    renameSync(opening, receipt);
+    renameSync(staged, receipt);
     writeFileSync(fd, bytes);
     unlinkSync(receipt);
   } finally {
     closeSync(fd);
   }
+}
+
+if (import.meta.main && process.argv[2] === '--copy-exclusive') {
+  copyExclusive(process.argv[3], process.argv[4]);
 }
 
 /** 이번 조립본을 기록한다. 중단된 복사본은 별도로 보존한다. */
@@ -191,7 +185,13 @@ export function writeTemplate(bundle, file = output) {
         ].includes(error.code)
       )
         throw error;
-      copyExclusive(staged, file, bytes);
+      execFileSync(process.execPath, [
+        import.meta.filename,
+        '--copy-exclusive',
+        staged,
+        file,
+      ]);
+      if (!matches(file, [bytes], dirname(file))) throw new Error(preserve);
     }
   } finally {
     if (lstatSync(staged, { throwIfNoEntry: false })) unlinkSync(staged);

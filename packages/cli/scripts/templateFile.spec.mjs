@@ -92,86 +92,124 @@ describe('패키징 재시도와 정리', () => {
     expect(lstatSync(file).nlink).toBe(1);
   });
 
-  test('하드 링크가 없으면 중단된 복사본을 보관하고 같은 조립본만 다시 쓴다', () => {
-    const run = mode =>
-      spawnSync(
-        process.execPath,
-        [
-          '--input-type=module',
-          '--eval',
-          `
-            import fs from 'node:fs';
-            import { syncBuiltinESMExports } from 'node:module';
-            const [script, target, mode] = process.argv.slice(1);
-            const { writeFileSync: write, openSync, renameSync, fstatSync } = fs;
-            fs.openSync = (path, ...args) => {
-              const fd = openSync(path, ...args);
-              if (mode === 'empty' && path === target) process.exit(78);
-              return fd;
-            };
-            fs.renameSync = (from, to) => {
-              if (mode === 'swap' && from === target) write(target, 'new contents');
-              renameSync(from, to);
-            };
-            fs.fstatSync = (fd, options) => {
-              const stat = fstatSync(fd, options);
-              if (mode === 'unstable') stat.ino = -1n;
+  test('복사 프로세스는 전용 디렉터리 밖의 원본을 가져가지 않는다', () => {
+    const source = join(root, 'user.json');
+    writeFileSync(source, 'original');
+    const result = spawnSync(process.execPath, [
+      join(import.meta.dirname, 'templateFile.mjs'),
+      '--copy-exclusive',
+      source,
+      file,
+    ]);
+    expect(result.status).not.toBe(0);
+    expect(readFileSync(source, 'utf8')).toBe('original');
+    expect(existsSync(file)).toBe(false);
+  });
+
+  function withoutLinks(mode) {
+    return spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import fs from 'node:fs';
+          import child from 'node:child_process';
+          import { syncBuiltinESMExports } from 'node:module';
+          const [script, target, mode] = process.argv.slice(1);
+          const { renameSync, openSync } = fs;
+          const { execFileSync } = child;
+          if (mode !== 'swap') fs.linkSync = () => {
+            if (mode === 'race') fs.writeFileSync(target, 'original', { flag: 'wx' });
+            throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
+          };
+          fs.renameSync = (from, to) => {
+            if (mode === 'swap' && from === target) fs.writeFileSync(target, 'new contents');
+            return renameSync(from, to);
+          };
+          fs.openSync = (path, ...args) => {
+            if (path === target && mode === 'before') process.exit(78);
+            return openSync(path, ...args);
+          };
+          child.execFileSync = (program, args, options) => {
+            if (mode === 'before') process.exit(78);
+            if (mode === 'success' || mode === 'retry-no-time') return execFileSync(program, args, options);
+            const hook = 'data:text/javascript,' + encodeURIComponent([
+              "import fs from 'node:fs';",
+              "import { syncBuiltinESMExports } from 'node:module';",
+              "const { writeFileSync, fstatSync } = fs;",
+              "fs.fstatSync = (fd, options) => {",
+              "  const stat = fstatSync(fd, options);",
+              "  if (process.env.COPY_PROBE === 'unstable') stat.ino = -1n;",
+              "  if (process.env.COPY_PROBE === 'no-time') stat.birthtimeNs = 0n;",
+              "  return stat;",
+              "};",
+              "fs.writeFileSync = (file, bytes, ...args) => {",
+              "  if (typeof file !== 'number') return writeFileSync(file, bytes, ...args);",
+              "  if (process.env.COPY_PROBE !== 'empty') writeFileSync(file, bytes.subarray(0, 1));",
+              "  process.exit(77);",
+              "};",
+              "syncBuiltinESMExports();",
+            ].join('\\n'));
+            return execFileSync(program, ['--import', hook, ...args], { ...options, env: { ...process.env, COPY_PROBE: mode } });
+          };
+          if (mode.endsWith('no-time')) {
+            const lstat = fs.lstatSync;
+            fs.lstatSync = (...args) => {
+              const stat = lstat(...args);
+              if (stat && args[1]?.bigint) stat.birthtimeNs = 0n;
               return stat;
             };
-            if (mode !== 'swap') fs.linkSync = () => {
-              if (mode === 'race') write(target, 'original', { flag: 'wx' });
-              throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
-            };
-            fs.writeFileSync = (file, bytes, options) => {
-              if (['stop', 'unstable'].includes(mode) && typeof file === 'number') {
-                write(file, bytes.subarray(0, 1));
-                process.exit(77);
-              }
-              write(file, bytes, options);
-            };
-            syncBuiltinESMExports();
-            const { writeTemplate } = await import(script);
-            writeTemplate({ format: 1, files: {} }, target);
-          `,
-          new URL('./templateFile.mjs', import.meta.url).href,
-          file,
-          mode,
-        ],
-        { encoding: 'utf8' }
-      );
-    expect(run('stop').status).toBe(77);
-    expect(readFileSync(file, 'utf8')).toBe('{');
-    const snapshot = { format: 1, files: {} };
-    expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
-    expect(() => writeTemplate({ format: 1, files: { a: 'a' } }, file)).toThrow(
-      '보존'
+          }
+          syncBuiltinESMExports();
+          const { writeTemplate } = await import(script);
+          writeTemplate({ format: 1, files: {} }, target);
+        `,
+        new URL('./templateFile.mjs', import.meta.url).href,
+        file,
+        mode,
+      ],
+      { encoding: 'utf8' }
     );
-    writeFileSync(file, 'edited');
-    expect(run('retry').status).not.toBe(0);
-    expect(readFileSync(file, 'utf8')).toBe('edited');
-    writeFileSync(file, '{');
-    const retried = run('retry');
-    expect(retried.status).toBe(0);
-    const saved = retried.stderr.trim().split(': ').at(-1);
-    expect(readFileSync(saved, 'utf8')).toBe('{');
-    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
-    cleanTemplate(snapshot, file);
-    expect(run('empty').status).toBe(78);
+  }
+
+  test.each(['stop', 'unstable', 'empty', 'no-time'])(
+    '복사가 중단된 출력은 원본과 대조해 보관한다 (%s)',
+    mode => {
+      expect(withoutLinks(mode).status).not.toBe(0);
+      const partial = mode === 'empty' ? '' : '{';
+      const snapshot = { format: 1, files: {} };
+      expect(readFileSync(file, 'utf8')).toBe(partial);
+      expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
+      expect(() =>
+        writeTemplate({ format: 1, files: { a: 'a' } }, file)
+      ).toThrow('보존');
+      const retried = withoutLinks(
+        mode === 'no-time' ? 'retry-no-time' : 'success'
+      );
+      expect(retried.status).toBe(0);
+      const saved = retried.stderr.trim().split(': ').at(-1);
+      expect(readFileSync(saved, 'utf8')).toBe(partial);
+      expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+      cleanTemplate(snapshot, file);
+      writeFileSync(file, partial);
+      expect(() => writeTemplate(snapshot, file)).toThrow('보존');
+    }
+  );
+
+  test('출력 생성 전에 중단되면 다음에 생긴 빈 파일에도 손대지 않는다', () => {
+    expect(withoutLinks('before').status).toBe(78);
+    writeFileSync(file, '', { flag: 'wx' });
+    expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('');
-    expect(run('retry').status).toBe(0);
-    cleanTemplate(snapshot, file);
-    writeFileSync(file, '');
-    expect(run('retry').status).not.toBe(0);
-    expect(readFileSync(file, 'utf8')).toBe('');
-    rmSync(file);
-    expect(run('unstable').status).toBe(77);
-    expect(run('retry').status).toBe(0);
-    cleanTemplate(snapshot, file);
-    expect(run('stop').status).toBe(77);
-    expect(run('swap').status).not.toBe(0);
+  });
+
+  test('검사 도중 바뀌었거나 새로 생긴 출력은 보존한다', () => {
+    expect(withoutLinks('stop').status).not.toBe(0);
+    expect(withoutLinks('swap').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('new contents');
     rmSync(file);
-    expect(run('race').status).not.toBe(0);
+    expect(withoutLinks('race').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('original');
   });
 
