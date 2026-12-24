@@ -103,13 +103,27 @@ describe('패키징 재시도와 정리', () => {
             import fs from 'node:fs';
             import { syncBuiltinESMExports } from 'node:module';
             const [script, target, mode] = process.argv.slice(1);
-            const write = fs.writeFileSync;
-            fs.linkSync = () => {
+            const { writeFileSync: write, openSync, renameSync, fstatSync } = fs;
+            fs.openSync = (path, ...args) => {
+              const fd = openSync(path, ...args);
+              if (mode === 'empty' && path === target) process.exit(78);
+              return fd;
+            };
+            fs.renameSync = (from, to) => {
+              if (mode === 'swap' && from === target) write(target, 'new contents');
+              renameSync(from, to);
+            };
+            fs.fstatSync = (fd, options) => {
+              const stat = fstatSync(fd, options);
+              if (mode === 'unstable') stat.ino = -1n;
+              return stat;
+            };
+            if (mode !== 'swap') fs.linkSync = () => {
               if (mode === 'race') write(target, 'original', { flag: 'wx' });
               throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
             };
             fs.writeFileSync = (file, bytes, options) => {
-              if (mode === 'stop' && typeof file === 'number') {
+              if (['stop', 'unstable'].includes(mode) && typeof file === 'number') {
                 write(file, bytes.subarray(0, 1));
                 process.exit(77);
               }
@@ -142,6 +156,21 @@ describe('패키징 재시도와 정리', () => {
     expect(readFileSync(saved, 'utf8')).toBe('{');
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
     cleanTemplate(snapshot, file);
+    expect(run('empty').status).toBe(78);
+    expect(readFileSync(file, 'utf8')).toBe('');
+    expect(run('retry').status).toBe(0);
+    cleanTemplate(snapshot, file);
+    writeFileSync(file, '');
+    expect(run('retry').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('');
+    rmSync(file);
+    expect(run('unstable').status).toBe(77);
+    expect(run('retry').status).toBe(0);
+    cleanTemplate(snapshot, file);
+    expect(run('stop').status).toBe(77);
+    expect(run('swap').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('new contents');
+    rmSync(file);
     expect(run('race').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('original');
   });
