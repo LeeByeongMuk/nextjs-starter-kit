@@ -1,7 +1,10 @@
 import {
+  closeSync,
+  fstatSync,
   linkSync,
   lstatSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -15,48 +18,82 @@ const output = join(import.meta.dirname, '../template.json');
 const preserve = '현재 조립 결과와 다른 template.json을 보존합니다.';
 
 function stageName(stat) {
-  return `ready-${stat.dev}-${stat.ino}.json`;
+  return `ready-${stat.ino}.json`;
 }
 
-// 공개 직후 중단되면 완성된 파일과 임시 원본 두 이름만 남는다.
-// 다른 하드 링크나 임시 디렉터리를 가리키는 심볼릭 링크는 인정하지 않는다.
-function linkedToStage(parent, stat) {
-  if (stat.nlink !== 2n) return false;
+function receiptName(stat) {
+  return `copy-${stat.ino}-${stat.birthtimeNs}.json`;
+}
+
+// 중단된 실행이 남긴 원본만 확인한다. 무관한 디렉터리나 링크는 건드리지 않는다.
+function hasStage(parent, name, matches) {
   return readdirSync(parent, { withFileTypes: true }).some(entry => {
     if (!entry.isDirectory() || !/^\.pack-[a-zA-Z0-9]{6}$/.test(entry.name))
       return false;
-    const staged = lstatSync(join(parent, entry.name, stageName(stat)), {
-      bigint: true,
-      throwIfNoEntry: false,
-    });
-    return (
-      staged?.isFile() && staged.dev === stat.dev && staged.ino === stat.ino
-    );
+    const file = join(parent, entry.name, name);
+    try {
+      const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      return stat?.isFile() && matches(stat, file);
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code))
+        return false;
+      throw error;
+    }
   });
 }
 
 function matches(file, expected, parent) {
   const stat = lstatSync(file, { bigint: true });
-  return (
-    stat.isFile() &&
-    (stat.nlink === 1n || linkedToStage(parent, stat)) &&
-    expected.some(
-      bytes =>
-        stat.size === BigInt(bytes.length) && readFileSync(file).equals(bytes)
-    )
+  if (!stat.isFile()) return false;
+  const linkedToStage =
+    stat.nlink === 2n &&
+    hasStage(
+      parent,
+      stageName(stat),
+      staged => staged.dev === stat.dev && staged.ino === stat.ino
+    );
+  if (stat.nlink !== 1n && !linkedToStage) return false;
+  return expected.some(
+    bytes =>
+      stat.size === BigInt(bytes.length) && readFileSync(file).equals(bytes)
   );
 }
 
-function removeGenerated(file, expected) {
+function interruptedCopy(file, bytes) {
+  const stat = lstatSync(file, { bigint: true });
+  return (
+    stat.isFile() &&
+    stat.nlink === 1n &&
+    stat.size < BigInt(bytes.length) &&
+    hasStage(
+      dirname(file),
+      receiptName(stat),
+      (receipt, source) =>
+        receipt.nlink === 1n &&
+        receipt.size === BigInt(bytes.length) &&
+        readFileSync(source).equals(bytes)
+    ) &&
+    readFileSync(file).equals(bytes.subarray(0, Number(stat.size)))
+  );
+}
+
+function removeGenerated(file, expected, retry = false) {
   if (!lstatSync(file, { throwIfNoEntry: false })) return;
   const parent = dirname(file);
-  if (!matches(file, expected, parent)) throw new Error(preserve);
+  const complete = matches(file, expected, parent);
+  if (!complete && !(retry && interruptedCopy(file, expected[0])))
+    throw new Error(preserve);
 
   // 첫 검사 후 경로가 바뀌어도 실제로 옮긴 파일만 다시 확인해 삭제한다.
   const directory = mkdtempSync(join(dirname(file), '.pack-'));
   const saved = join(directory, 'template.json');
   try {
     renameSync(file, saved);
+    // 부분 복사본은 사용자의 편집과 구별할 수 없으므로 삭제하지 않는다.
+    if (!complete) {
+      console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
+      return;
+    }
     if (!matches(saved, expected, parent)) throw new Error(preserve);
     unlinkSync(saved);
   } catch (error) {
@@ -76,7 +113,24 @@ function removeGenerated(file, expected) {
   rmdirSync(directory);
 }
 
-/** 이번 조립본과 완전히 일치하는 이전 출력만 교체한다. */
+// 하드 링크가 없을 때도 검사 후 새로 생긴 파일은 덮어쓰지 않는다.
+function copyExclusive(staged, file, bytes) {
+  const fd = openSync(file, 'wx');
+  try {
+    const receipt = join(
+      dirname(staged),
+      receiptName(fstatSync(fd, { bigint: true }))
+    );
+    // 쓰기를 시작하기 전에 완성본에 대상의 식별자를 붙인다.
+    renameSync(staged, receipt);
+    writeFileSync(fd, bytes);
+    unlinkSync(receipt);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** 이번 조립본을 기록한다. 중단된 복사본은 별도로 보존한다. */
 export function writeTemplate(bundle, file = output) {
   const bytes = Buffer.from(JSON.stringify(bundle));
   const expected = [bytes];
@@ -93,12 +147,27 @@ export function writeTemplate(bundle, file = output) {
     );
     renameSync(staged, ready);
     staged = ready;
-    removeGenerated(file, expected);
-    // 완성된 파일만 한 번에 공개하고 검사 후 새로 생긴 파일은 덮어쓰지 않는다.
-    linkSync(staged, file);
+    removeGenerated(file, expected, true);
+    try {
+      linkSync(staged, file);
+    } catch (error) {
+      if (
+        ![
+          'ENOTSUP',
+          'EOPNOTSUPP',
+          'ENOSYS',
+          'EPERM',
+          'EXDEV',
+          'EMLINK',
+        ].includes(error.code)
+      )
+        throw error;
+      copyExclusive(staged, file, bytes);
+    }
   } finally {
     if (lstatSync(staged, { throwIfNoEntry: false })) unlinkSync(staged);
-    rmdirSync(directory);
+    // 복사가 중단되면 다음 실행에서 대조할 완성본을 남긴다.
+    if (readdirSync(directory).length === 0) rmdirSync(directory);
   }
 }
 

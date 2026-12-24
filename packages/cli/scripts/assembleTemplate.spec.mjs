@@ -313,6 +313,110 @@ describe('패키징 재시도와 정리', () => {
     expect(existsSync(file)).toBe(false);
   });
 
+  test('다시 마운트하거나 무관한 디렉터리를 읽지 못해도 중단된 연결을 확인한다', () => {
+    const snapshot = { format: 1, files: {} };
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import fs from 'node:fs';
+          import { syncBuiltinESMExports } from 'node:module';
+          import { join, dirname } from 'node:path';
+          const [script, target] = process.argv.slice(1);
+          const snapshot = { format: 1, files: {} };
+          const dir = dirname(target);
+          const denied = join(dir, '.pack-000000');
+          fs.mkdirSync(denied);
+          const { lstatSync, readdirSync, linkSync } = fs;
+          let remounted = false;
+          fs.lstatSync = (path, options) => {
+            if (path.startsWith(denied)) {
+              throw Object.assign(new Error('denied'), { code: 'EACCES' });
+            }
+            const stat = lstatSync(path, options);
+            if (stat && remounted && options?.bigint) stat.dev += 1n;
+            return stat;
+          };
+          fs.readdirSync = (...args) => readdirSync(...args).sort((a, b) => a.name.localeCompare(b.name));
+          fs.linkSync = (from, to) => {
+            linkSync(from, to);
+            if (!remounted && to === target) {
+              // 중단 직후 남은 두 이름을 재현한다.
+              remounted = true;
+              writeTemplate(snapshot, target);
+            }
+          };
+          syncBuiltinESMExports();
+          const { writeTemplate } = await import(script);
+          writeTemplate(snapshot, target);
+        `,
+        new URL('./templateFile.mjs', import.meta.url).href,
+        file,
+      ],
+      { encoding: 'utf8' }
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    expect(lstatSync(file).nlink).toBe(1);
+  });
+
+  test('하드 링크가 없으면 중단된 복사본을 보관하고 같은 조립본만 다시 쓴다', () => {
+    const run = mode =>
+      spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '--eval',
+          `
+            import fs from 'node:fs';
+            import { syncBuiltinESMExports } from 'node:module';
+            const [script, target, mode] = process.argv.slice(1);
+            const write = fs.writeFileSync;
+            fs.linkSync = () => {
+              if (mode === 'race') write(target, 'original', { flag: 'wx' });
+              throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
+            };
+            fs.writeFileSync = (file, bytes, options) => {
+              if (mode === 'stop' && typeof file === 'number') {
+                write(file, bytes.subarray(0, 1));
+                process.exit(77);
+              }
+              write(file, bytes, options);
+            };
+            syncBuiltinESMExports();
+            const { writeTemplate } = await import(script);
+            writeTemplate({ format: 1, files: {} }, target);
+          `,
+          new URL('./templateFile.mjs', import.meta.url).href,
+          file,
+          mode,
+        ],
+        { encoding: 'utf8' }
+      );
+    expect(run('stop').status).toBe(77);
+    expect(readFileSync(file, 'utf8')).toBe('{');
+    const snapshot = { format: 1, files: {} };
+    expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
+    expect(() => writeTemplate({ format: 1, files: { a: 'a' } }, file)).toThrow(
+      '보존'
+    );
+    writeFileSync(file, 'edited');
+    expect(run('retry').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('edited');
+    writeFileSync(file, '{');
+    const retried = run('retry');
+    expect(retried.status).toBe(0);
+    const saved = retried.stderr.trim().split(': ').at(-1);
+    expect(readFileSync(saved, 'utf8')).toBe('{');
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    cleanTemplate(snapshot, file);
+    expect(run('race').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('original');
+  });
+
   test('출력 파일을 공개하다 중단돼도 완성된 내용으로 다시 패키징한다', () => {
     const interrupted = spawnSync(
       process.execPath,
