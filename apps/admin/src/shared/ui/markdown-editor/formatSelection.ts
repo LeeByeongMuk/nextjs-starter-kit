@@ -140,6 +140,7 @@ function codeContext(value: string, from: number, to: number) {
         );
       if (end <= from && node.type === 'image')
         paragraph.fill(' ', imageLabelEnd(value, start, end), end);
+      if (end <= from && node.type === 'html') paragraph.fill(' ', start, end);
     });
     // 제목·인용 등의 표식까지 감싸면 앞 문단이 이어질 수 있다.
     if (from > 0 && (offset === undefined || offset === from))

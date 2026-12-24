@@ -305,6 +305,30 @@ it('목록 안의 제목과 다음 문단에서 백틱이 서로 짝을 이루�
   expect(container.querySelector('li > code')).toHaveTextContent('foo');
 });
 
+it.each(['<!-- ` -->', '<span title="`">xyz</span>'])(
+  'HTML 원문 안의 백틱은 뒤따르는 인라인 코드와 짝짓지 않는다 (%s)',
+  html => {
+    const before = 'x ' + html + ' `` `a` ';
+    const { container } = render(<Field initial={before + 'b'} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.setSelectionRange(before.length, before.length + 1);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(before + '`b`');
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      'b'
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(container.querySelector('p')?.textContent).toContain(html);
+    expect(container.querySelector('p > span')).toBeNull();
+    expect(
+      Array.from(
+        container.querySelectorAll('p > code'),
+        node => node.textContent
+      )
+    ).toEqual(['a', 'b']);
+  }
+);
+
 it('인라인 코드의 닫는 구분자를 다음 목록 항목에서 찾지 않는다', () => {
   const { container } = render(<Field initial={'- foo`\n- `bar`'} />);
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
