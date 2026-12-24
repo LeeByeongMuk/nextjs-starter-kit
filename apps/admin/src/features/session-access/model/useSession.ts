@@ -37,7 +37,7 @@ export function useSession(recovery: SessionRecovery) {
   const pending = useRef<AbortController | null>(null);
   const signingOut = useRef<AbortController | null>(null);
   const active = useRef<number | null>(null);
-  const revokedThrough = useRef(0);
+  const revocation = useRef({ through: 0, recheck: false });
   const channel = useRef<BroadcastChannel | null>(null);
 
   const close = useCallback(
@@ -58,15 +58,25 @@ export function useSession(recovery: SessionRecovery) {
   );
 
   const accept = useCallback(
-    ({
-      expiresAt,
-      draftScope,
-    }: Extract<SessionRes, { authenticated: true }>) => {
-      if (expiresAt <= revokedThrough.current) return close('signedOut');
-      if (expiresAt <= Date.now()) return close('expired');
-      recovery.start(draftScope);
-      active.current = expiresAt;
-      setState(expiresAt);
+    async (initial: SessionRes, signal: AbortSignal) => {
+      let result = initial;
+      while (!signal.aborted) {
+        if (
+          !result.authenticated ||
+          result.expiresAt <= revocation.current.through
+        )
+          return close('signedOut');
+        if (result.expiresAt <= Date.now()) return close('expired');
+        if (!revocation.current.recheck) {
+          recovery.start(result.draftScope);
+          active.current = result.expiresAt;
+          setState(result.expiresAt);
+          return;
+        }
+        // 재확인 중에도 별도의 종료 알림이 올 수 있다.
+        revocation.current.recheck = false;
+        result = await session({ signal });
+      }
     },
     [close, recovery]
   );
@@ -74,19 +84,18 @@ export function useSession(recovery: SessionRecovery) {
   useEffect(() => {
     if (state !== 'checking') return;
     const controller = new AbortController();
-    revokedThrough.current = 0;
+    revocation.current = { through: 0, recheck: false };
     pending.current = controller;
     const { signal } = controller;
-    session({ signal }).then(
-      result => {
+    session({ signal })
+      .then(result => {
         if (signal.aborted) return;
         if (!result.authenticated) setState('anonymous');
-        else accept(result);
-      },
-      () => {
+        else return accept(result, signal);
+      })
+      .catch(() => {
         if (!signal.aborted) setState('failed');
-      }
-    );
+      });
     return () => controller.abort();
   }, [state, accept]);
 
@@ -120,10 +129,11 @@ export function useSession(recovery: SessionRecovery) {
         else if (active.current !== null) void confirmLogout(active.current);
         // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
         else if (pending.current && !pending.current.signal.aborted) {
-          revokedThrough.current = Math.max(
-            revokedThrough.current,
+          revocation.current.through = Math.max(
+            revocation.current.through,
             message.expiresAt
           );
+          if (message.recheck === true) revocation.current.recheck = true;
         }
       };
     }
@@ -175,7 +185,7 @@ export function useSession(recovery: SessionRecovery) {
 
   async function login(password: string) {
     const controller = new AbortController();
-    revokedThrough.current = 0;
+    revocation.current = { through: 0, recheck: false };
     pending.current = controller;
     const result = await session({
       method: 'POST',
@@ -184,7 +194,7 @@ export function useSession(recovery: SessionRecovery) {
     });
     if (!result.authenticated || result.expiresAt <= Date.now())
       throw new Error('로그인 실패');
-    if (!controller.signal.aborted) accept(result);
+    await accept(result, controller.signal);
   }
 
   async function logout() {
@@ -193,13 +203,13 @@ export function useSession(recovery: SessionRecovery) {
     pending.current = controller;
     signingOut.current = controller;
     const { signal } = controller;
-    let expiresAt = state;
+    let revokedExpiresAt: number | undefined;
     try {
       const result = await session({ method: 'DELETE', signal });
       if (signal.aborted || active.current !== state) return;
       if (result.authenticated) throw new Error('로그아웃 실패');
       // 다른 탭의 재로그인으로 현재 쿠키와 이 탭의 만료 시각이 달라질 수 있다.
-      expiresAt = result.revokedExpiresAt ?? state;
+      revokedExpiresAt = result.revokedExpiresAt;
     } catch (error) {
       if (signal.aborted) return;
       throw error;
@@ -207,7 +217,11 @@ export function useSession(recovery: SessionRecovery) {
       if (signingOut.current === controller) signingOut.current = null;
     }
     close('signedOut', true);
-    channel.current?.postMessage({ type: 'logout', expiresAt });
+    channel.current?.postMessage({
+      type: 'logout',
+      expiresAt: revokedExpiresAt ?? state,
+      recheck: revokedExpiresAt === undefined,
+    });
   }
 
   function retry() {

@@ -187,6 +187,22 @@ test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 
   await api.login(tab);
   const title = tab.getByLabel('제목', { exact: true });
   await title.fill('재시도 중인 초안');
+  const checking = await context.newPage();
+  const fetched = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await checking.route(
+    '**/api/session',
+    async route => {
+      const response = await route.fetch();
+      expect((await response.json()).authenticated).toBe(true);
+      fetched.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 }
+  );
+  await checking.goto(url);
+  await fetched.promise;
   await page.route(
     '**/api/session',
     async route => {
@@ -205,6 +221,9 @@ test('로그아웃 응답을 잃고 재시도해도 다른 탭의 새 세션을 
   await expect(page.getByLabel('비밀번호')).toBeVisible();
   await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
   await expect(tab.getByRole('navigation')).toHaveCount(0);
+  release.resolve();
+  await expect(checking.getByLabel('비밀번호')).toBeVisible();
+  await expect(checking.getByRole('navigation')).toHaveCount(0);
   await api.login(tab);
   await expect(title).toHaveValue('재시도 중인 초안');
 });

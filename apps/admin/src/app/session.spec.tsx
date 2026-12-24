@@ -105,7 +105,11 @@ test('세션 조회를 재시도하고 로그인한 뒤에만 원래 작성 화�
   );
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(localStorage.length).toBe(0);
-  expect(broadcast).toHaveBeenCalledWith({ type: 'logout', expiresAt });
+  expect(broadcast).toHaveBeenCalledWith({
+    type: 'logout',
+    expiresAt,
+    recheck: true,
+  });
 });
 
 test('빈 값은 전송하지 않고 인증 실패와 요청 제한을 구분한다', async () => {
@@ -319,28 +323,36 @@ test.each(['401', '절대 만료'])(
   }
 );
 
+function listenForLogout() {
+  let notify: (event: MessageEvent) => void = () => {
+    throw new Error('채널 없음');
+  };
+  class Channel {
+    set onmessage(listener: (event: MessageEvent) => void) {
+      notify = listener;
+    }
+    close = jest.fn();
+  }
+  Object.assign(globalThis, { BroadcastChannel: Channel });
+  return (expiresAt: number, recheck = false) =>
+    notify(
+      new MessageEvent('message', {
+        data: { type: 'logout', expiresAt, recheck },
+      })
+    );
+}
+
 test.each([true, false])(
   '조회 응답 전 수신한 탭 로그아웃을 같은 세션에만 적용한다 (일치 %s)',
   async same => {
-    let notify: (event: MessageEvent) => void = () => {
-      throw new Error('채널 없음');
-    };
-    class Channel {
-      set onmessage(listener: (event: MessageEvent) => void) {
-        notify = listener;
-      }
-      close = jest.fn();
-    }
-    Object.assign(globalThis, { BroadcastChannel: Channel });
+    const notify = listenForLogout();
     const delayed = Promise.withResolvers<Response>();
     const expiresAt = Date.now() + 60000;
     fetchApi.mockReturnValueOnce(delayed.promise);
     visit();
     await screen.findByText('로그인 상태를 확인하고 있습니다.');
-    const message = new MessageEvent('message', {
-      data: { type: 'logout', expiresAt: same ? expiresAt : expiresAt - 1000 },
-    });
-    notify(message);
+    const revoked = same ? expiresAt : expiresAt - 1000;
+    notify(revoked);
     delayed.resolve(Response.json({ authenticated: true, expiresAt }));
     if (same) {
       await screen.findByText('로그아웃했습니다.');
@@ -350,9 +362,48 @@ test.each([true, false])(
       fetchApi.mockResolvedValueOnce(
         Response.json({ authenticated: true, expiresAt })
       );
-      await act(async () => notify(message));
+      await act(async () => notify(revoked));
       expect(fetchApi).toHaveBeenCalledTimes(2);
       expect(screen.getByRole('navigation')).toBeInTheDocument();
+    }
+  }
+);
+
+test.each(['조회', '로그인'])(
+  '%s 도중 종료 시각이 불확실한 알림을 받으면 서버 확인 전에는 관리 화면을 열지 않는다',
+  async action => {
+    const notify = listenForLogout();
+    const delayed = Promise.withResolvers<Response>();
+    const confirmed = Promise.withResolvers<Response>();
+    const expiresAt = Date.now() + 60000;
+    const status = { authenticated: true, expiresAt };
+    if (action === '로그인')
+      fetchApi.mockResolvedValueOnce(Response.json(anonymous));
+    fetchApi
+      .mockReturnValueOnce(delayed.promise)
+      .mockReturnValueOnce(confirmed.promise);
+    visit();
+    if (action === '로그인') {
+      fireEvent.change(await screen.findByLabelText('비밀번호'), {
+        target: { value: 'example' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+      await screen.findByRole('button', { name: '로그인 중…' });
+    } else await screen.findByText('로그인 상태를 확인하고 있습니다.');
+    await act(async () => {
+      notify(expiresAt - 1000, true);
+      delayed.resolve(Response.json(status));
+      await delayed.promise;
+    });
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(fetchApi).toHaveBeenCalledTimes(action === '로그인' ? 3 : 2);
+    if (action === '로그인') {
+      confirmed.resolve(Response.json(anonymous));
+      await screen.findByText('로그아웃했습니다.');
+      expect(screen.queryByRole('navigation')).toBeNull();
+    } else {
+      confirmed.resolve(Response.json(status));
+      await screen.findByRole('navigation');
     }
   }
 );
