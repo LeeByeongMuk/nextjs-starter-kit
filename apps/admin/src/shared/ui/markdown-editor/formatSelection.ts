@@ -9,23 +9,26 @@ const markers = {
   quote: '> ',
 };
 
-function hasCodeBoundary(
-  value: string,
-  from: number,
-  to: number,
-  runs: ReadonlySet<string>
-) {
+function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
   const start = value.lastIndexOf('\n', from - 1) + 1;
   const end = value.indexOf('\n', to);
   const lines = value.slice(start, end < 0 ? undefined : end);
   if (/^[ \t>]*`{3,}[ \t]*$/m.test(lines) && value.trim().includes('\n'))
     return true;
 
-  const closing = value.slice(to).match(/^ ?(`+)/)?.[1];
-  if (!closing || runs.has(closing)) return false;
-  const opening = value[to] === ' ' ? closing + ' ' : closing;
+  // 선택에 한쪽 구분자가 포함될 수 있어 양쪽에 붙은 백틱까지 함께 본다.
+  const space = pad && value[from - 1] === pad && value[to] === pad ? 1 : 0;
+  let left = from - space;
+  let right = to + space;
+  if (value[left - 1] !== '`' && value[right] !== '`') return false;
+  while (value[left] === '`') left++;
+  while (value[right - 1] === '`') right--;
+  const closing = value.slice(right).match(/^`+/)?.[0];
+  if (left >= right || !closing) return false;
   return (
-    value.endsWith(opening, from) && value[from - opening.length - 1] !== '`'
+    value.endsWith(closing, left) &&
+    value[left - closing.length - 1] !== '`' &&
+    !value.slice(left, right).match(/`+/g)?.includes(closing)
   );
 }
 
@@ -38,11 +41,12 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     let selected = range.trim();
     const from = start + range.indexOf(selected);
     const to = from + selected.length;
+    const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';
     let delimiter = marker;
     let reuseOpeningTick = false;
     if (format === 'code') {
+      if (hasCodeBoundary(value, from, to, pad)) return;
       const runs = new Set(selected.match(/`+/g));
-      if (hasCodeBoundary(value, from, to, runs)) return;
       for (const ticks of runs) {
         if (ticks.length >= delimiter.length) delimiter = ticks + marker;
       }
@@ -62,7 +66,6 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
         }
       }
     }
-    const pad = format === 'code' && /^`|`$/.test(selected) ? ' ' : '';
     const opening = reuseOpeningTick ? delimiter.slice(1) : delimiter;
     const closing = value[to] === '`' ? opening : delimiter;
     const offset = opening.length + pad.length;

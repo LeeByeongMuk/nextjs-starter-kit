@@ -143,6 +143,32 @@ it.each([
   }
 );
 
+it.each([
+  ['`GET` POST `PUT`', 'POST', '`GET` `POST` `PUT`', ['GET', 'POST', 'PUT']],
+  ['x `alpha` y', '`alpha', 'x `alpha` y', ['alpha']],
+  ['x `alpha` y', 'alpha`', 'x `alpha` y', ['alpha']],
+] as const)(
+  '일반 문구와 기존 인라인 코드의 경계를 구분한다 (%s, %s)',
+  (text, selected, expected, codes) => {
+    const { container } = render(<Field initial={text} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    const start = text.indexOf(selected);
+    editor.setSelectionRange(start, start + selected.length);
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue(expected);
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      selected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(
+      Array.from(
+        container.querySelectorAll('p > code'),
+        code => code.textContent
+      )
+    ).toEqual(codes);
+  }
+);
+
 it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드로 표시한다', () => {
   const text = '  "alpha"\nx`a``y  ';
   const { container } = render(<Field initial={text} />);
