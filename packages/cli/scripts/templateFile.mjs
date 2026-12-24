@@ -87,7 +87,7 @@ function interruptedCopy(file, bytes, target) {
       )
         return false;
       const time = BigInt(match[2]);
-      return !time || !created(stat) || time === created(stat);
+      return !time || time === stat.birthtimeNs;
     },
     (source, path) =>
       source.nlink === 1n &&
@@ -178,7 +178,7 @@ function checkAppend(fd, file, directory, offset, chunk) {
   const stat = fstatSync(fd, { bigint: true });
   if (stat.size === BigInt(offset + chunk.length)) return;
   if (
-    stat.size < BigInt(offset + chunk.length) ||
+    stat.size < BigInt(chunk.length) ||
     stat.size > 64n * 1024n * 1024n ||
     readSync(fd, Buffer.alloc(1), 0, 1, null)
   )
@@ -201,10 +201,29 @@ function checkAppend(fd, file, directory, offset, chunk) {
   throw new Error(preserve);
 }
 
+function preservePartial(fd, file, bytes, directory) {
+  // 첫 쓰기에서 공간이 소진된 경우에도 열린 복사본만 별도 보관한다.
+  const opened = fstatSync(fd, { bigint: true });
+  const current = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  if (
+    current?.isFile() &&
+    current.nlink === 1n &&
+    current.dev === opened.dev &&
+    current.ino === opened.ino &&
+    current.size < BigInt(bytes.length) &&
+    readFileSync(file).equals(bytes.subarray(0, Number(current.size)))
+  ) {
+    const saved = join(directory, 'partial.json');
+    renameSync(file, saved);
+    console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
+  }
+}
+
 function writeCopy(fd, file, bytes, staged) {
   const directory = dirname(staged);
   let source = staged;
   let offset = 0;
+  let writing = false;
   try {
     while (true) {
       const opened = fstatSync(fd, { bigint: true });
@@ -233,8 +252,10 @@ function writeCopy(fd, file, bytes, staged) {
       }
       // 마지막 바이트까지 추가 모드로만 쓴다. 검사 직후의 편집도 덮어쓰지 않는다.
       const length = source === staged && !offset ? 1 : bytes.length - offset;
+      writing = true;
       const written = writeSync(fd, bytes, offset, length, null);
       if (!written) throw new Error(preserve);
+      writing = false;
       checkAppend(
         fd,
         file,
@@ -244,10 +265,13 @@ function writeCopy(fd, file, bytes, staged) {
       );
       offset += written;
     }
-  } finally {
-    // 정상 종료나 처리한 오류의 기록을 나중에 번호가 재사용된 파일에 적용하지 않는다.
+  } catch (error) {
+    // 보관이 끝나기 전에 중단되면 다음 실행에서 복사 기록을 다시 사용한다.
+    if (writing) preservePartial(fd, file, bytes, directory);
     if (source !== staged) unlinkSync(source);
+    throw error;
   }
+  if (source !== staged) unlinkSync(source);
 }
 
 // 하드 링크가 없는 볼륨에서는 패키징 프로세스와 복사 수명을 분리한다.
@@ -269,23 +293,6 @@ function copyExclusive(staged, file, id) {
   const fd = openSync(file, 'ax+');
   try {
     writeCopy(fd, file, bytes, staged);
-  } catch (error) {
-    // 첫 쓰기에서 공간이 소진된 경우에도 열린 복사본만 별도 보관한다.
-    const opened = fstatSync(fd, { bigint: true });
-    const current = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-    if (
-      current?.isFile() &&
-      current.nlink === 1n &&
-      current.dev === opened.dev &&
-      current.ino === opened.ino &&
-      current.size < BigInt(bytes.length) &&
-      readFileSync(file).equals(bytes.subarray(0, Number(current.size)))
-    ) {
-      const saved = join(directory, 'partial.json');
-      renameSync(file, saved);
-      console.warn(`중단된 파일을 다음 경로에 보존했습니다: ${saved}`);
-    }
-    throw error;
   } finally {
     closeSync(fd);
   }

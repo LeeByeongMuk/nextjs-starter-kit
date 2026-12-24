@@ -143,6 +143,11 @@ describe('패키징 재시도와 정리', () => {
               "const mode = process.env.COPY_PROBE;",
               "const target = process.argv.at(-2);",
               "let copy;",
+              "const unlink = fs.unlinkSync;",
+              "if (mode === 'space-interrupted') fs.unlinkSync = file => {",
+              "  unlink(file);",
+              "  if (file.includes('copy-')) process.exit(75);",
+              "};",
               "fs.openSync = (file, flags, ...args) => {",
               "  const fd = openSync(file, flags, ...args);",
               "  if (flags !== 'ax+' || file !== target) return fd;",
@@ -155,12 +160,18 @@ describe('패키징 재시도와 정리', () => {
               "  if (stat && mode === 'unstable' && stat.size === 0n) stat.ino = -1n;",
               "  if (stat && mode === 'changed') stat.birthtimeNs = stat.ctimeNs;",
               "  if (stat && mode === 'no-time') stat.birthtimeNs = 0n;",
+              "  if (stat && mode === 'birth') stat.birthtimeNs = 91n;",
               "  return stat;",
               "}",
               "fs.fstatSync = (...args) => volume(fstatSync(...args));",
               "fs.lstatSync = (...args) => volume(lstatSync(...args));",
               "fs.writeSync = (fd, bytes, start, length, position) => {",
               "  if (fd !== copy) return writeSync(fd, bytes, start, length, position);",
+              "  if (mode === 'after-prefix' || mode === 'after-empty') {",
+              "    const written = writeSync(fd, bytes, start, length, position);",
+              "    fs.writeFileSync(target, mode === 'after-prefix' ? '{' : '');",
+              "    return written;",
+              "  }",
               "  if (mode === 'after-write') {",
               "    const written = writeSync(fd, bytes, start, length, position);",
               "    fs.appendFileSync(target, Buffer.concat([Buffer.from('added'), bytes]));",
@@ -186,6 +197,10 @@ describe('패키징 재시도와 정리', () => {
               "      if (mode === 'tail-stop') process.exit(77);",
               "      return written;",
               "    }",
+              "  if (mode === 'tail-short') {",
+              "    fs.writeFileSync(target, '{}');",
+              "    return writeSync(fd, bytes, start, length, position);",
+              "  }",
               "  if (mode === 'tail-interleave') {",
               "    fs.writeFileSync(target, Buffer.alloc(bytes.length, 88));",
               "    return writeSync(fd, bytes, start, length, position);",
@@ -194,7 +209,7 @@ describe('패키징 재시도와 정리', () => {
               "    throw Object.assign(new Error('fault'), { code: 'EIO' });",
               "  }",
               "  if (mode.startsWith('space')) {",
-              "    if (mode === 'space-partial') writeSync(fd, bytes, start, 2, position);",
+              "    if (mode !== 'space') writeSync(fd, bytes, start, 2, position);",
               "    throw Object.assign(new Error('full'), { code: 'ENOSPC' });",
               "  }",
               "  if (mode === 'append' || mode === 'edit' || mode === 'replace') {",
@@ -237,6 +252,7 @@ describe('패키징 재시도와 정리', () => {
             fs.lstatSync = (path, options) => {
               const stat = lstat(path, options);
               if (!stat || !options?.bigint || !path.endsWith('template.json')) return stat;
+              if (mode === 'retry-reused') stat.birthtimeNs = stat.ctimeNs;
               if (mode === 'retry-no-time') stat.birthtimeNs = 0n;
               if (mode === 'retry-changed') stat.birthtimeNs += 1000000n;
               return stat;
@@ -323,6 +339,42 @@ describe('패키징 재시도와 정리', () => {
     expect(withoutLinks('success').status).not.toBe(0);
     expect(readFileSync(file)).toEqual(contents);
   });
+
+  test('마지막 쓰기 바로 전에 저장된 짧은 파일에 조립본을 남기지 않는다', () => {
+    expect(withoutLinks('tail-short').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+  });
+
+  test('생성 시각이 다른 파일은 번호가 같아도 옮기지 않는다', () => {
+    expect(withoutLinks('birth').status).not.toBe(0);
+    writeFileSync(file, '');
+    expect(withoutLinks('retry-reused').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('');
+  });
+
+  test('공간 부족을 처리하다 다시 중단돼도 복사를 재시도한다', () => {
+    expect(withoutLinks('space-interrupted').status).not.toBe(0);
+    expect(withoutLinks('success').status).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(
+      JSON.stringify({ format: 1, files: {} })
+    );
+  });
+
+  test.each(['after-empty', 'after-prefix'])(
+    '쓰기 직후 사용자가 줄인 파일은 복사 오류로 간주하지 않는다 (%s)',
+    mode => {
+      expect(withoutLinks(mode).status).not.toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        mode === 'after-prefix' ? '{' : ''
+      );
+      expect(withoutLinks('success').status).not.toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(
+        mode === 'after-prefix' ? '{' : ''
+      );
+    }
+  );
 
   test('쓰기 직후 추가된 내용의 끝이 같은 경우에도 잘라내지 않는다', () => {
     expect(withoutLinks('after-write').status).not.toBe(0);
