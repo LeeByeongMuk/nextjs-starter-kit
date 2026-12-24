@@ -30,8 +30,12 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
         if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
           if (!runs.has('`')) delimiter = '`';
           else if (!runs.has('``')) delimiter = '``';
-          // 짧은 구분자가 모두 본문에 있으면 인라인 코드의 줄바꿈 규칙을 적용한다.
-          else selected = selected.replaceAll('\n', ' ');
+          else {
+            // 인용 도구가 선택 시작점 앞에 남긴 깊이만큼만 다음 줄에서 제외한다.
+            const quote = prefix.match(/^(?:> )+/)?.[0];
+            if (quote) selected = selected.replaceAll('\n' + quote, ' ');
+            selected = selected.replaceAll('\n', ' ');
+          }
         }
       }
     }
@@ -42,7 +46,7 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
       from,
       to
     );
-    textarea.setSelectionRange(from + offset, to + offset);
+    textarea.setSelectionRange(from + offset, from + offset + selected.length);
     return;
   }
 

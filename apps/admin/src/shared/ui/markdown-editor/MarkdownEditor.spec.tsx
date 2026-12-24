@@ -83,6 +83,31 @@ it('짧은 구분자가 모두 쓰인 여러 줄도 하나의 인라인 코드�
   );
 });
 
+it.each([
+  [1, 'alpha\nx`a``y', 'alpha x`a``y'],
+  [2, 'alpha\nx`a``y\nomega', 'alpha x`a``y omega'],
+  [1, 'a > b\n> x`a``y', 'a > b > x`a``y'],
+  [2, 'alpha\n>>x`a``y', 'alpha >>x`a``y'],
+  [0, 'alpha\n> x`a``y', 'alpha > x`a``y'],
+])(
+  '인라인 코드의 줄을 합칠 때 인용 %i단계의 표식만 제외한다 (%s)',
+  (depth, text, expected) => {
+    const { container } = render(<Field initial={text} />);
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
+    editor.select();
+    for (let i = 0; i < depth; i++)
+      fireEvent.click(screen.getByRole('button', { name: '인용' }));
+    fireEvent.click(screen.getByRole('button', { name: '인라인 코드' }));
+    expect(editor).toHaveValue('> '.repeat(depth) + '```' + expected + '```');
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      expected
+    );
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+    expect(container.querySelectorAll('blockquote')).toHaveLength(depth);
+    expect(container.querySelector('p > code')?.textContent).toBe(expected);
+  }
+);
+
 it('줄 단위 서식은 선택 시작 줄부터 적용하고 끝에 걸친 빈 선택은 제외한다', () => {
   render(<Field initial={'목차\n첫 항목\n둘째 항목\n예외'} />);
   const editor = screen.getByRole<HTMLTextAreaElement>('textbox');
