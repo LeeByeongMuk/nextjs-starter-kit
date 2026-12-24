@@ -430,6 +430,31 @@ describe('게시글 상세 페이지 테스트', () => {
         screen.getByText('게시글을 불러오는 중입니다.')
       ).toBeInTheDocument();
       expect(mockPush).not.toHaveBeenCalled();
+
+      const reload = jest.fn(() =>
+        HttpResponse.json({
+          ...postData.getById,
+          data: { ...postData.getById.data, is_editable: true },
+        })
+      );
+      server.use(http.get(getHandlerURI('/api/posts/1'), () => reload()));
+      (useSession as jest.Mock).mockReturnValue({
+        status: 'authenticated',
+        data: { user: { id: '1' } },
+      });
+      view.rerender(<PostDetail />);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(reload).not.toHaveBeenCalled();
+      expect(await screen.findByRole('alert')).toHaveTextContent('글이 없거나');
+      expect(screen.queryByRole('article')).toBeNull();
+      expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+
+      // 다음 방문에서는 다시 서버가 반환하는 글을 표시한다.
+      view.unmount();
+      view = render(<PostDetail />, { wrapper });
+      expect(await screen.findByRole('article')).toBeVisible();
+      expect(reload).toHaveBeenCalledTimes(1);
     });
 
     test('삭제 중 게시판으로 돌아오면 완료 후 목록에서 삭제한 글이 사라진다', async () => {

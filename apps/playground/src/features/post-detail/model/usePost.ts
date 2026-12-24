@@ -8,7 +8,10 @@ import { fetchPost } from '../api/postDetailServices';
 import type { PostRes } from '../api/types';
 
 /** 상세 데이터와 조회 상태를 화면에 제공한다. */
-export default function usePost({ refetchOnReconnect = true } = {}) {
+export default function usePost({
+  deleted = false,
+  refetchOnReconnect = true,
+} = {}) {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
 
@@ -16,7 +19,7 @@ export default function usePost({ refetchOnReconnect = true } = {}) {
   return useQuery<PostRes | null>({
     queryKey: ['post', { id, userId }],
     queryFn: () => fetchPost({ id }),
-    enabled: userId !== undefined,
+    enabled: userId !== undefined && !deleted,
     refetchOnReconnect,
   });
 }
