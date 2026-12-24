@@ -9,7 +9,13 @@ const markers = {
   quote: '> ',
 };
 
-function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
+function hasCodeBoundary(
+  value: string,
+  from: number,
+  to: number,
+  pad: string,
+  closed: boolean
+) {
   const start = value.lastIndexOf('\n', from - 1) + 1;
   const end = value.indexOf('\n', to);
   const lines = value.slice(start, end < 0 ? undefined : end);
@@ -18,6 +24,8 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
     value.trim().includes('\n')
   )
     return true;
+
+  if (closed) return false;
 
   // 선택에 한쪽 구분자가 포함될 수 있어 양쪽에 붙은 백틱까지 함께 본다.
   const space = pad && value[from - 1] === pad && value[to] === pad ? 1 : 0;
@@ -35,14 +43,7 @@ function hasCodeBoundary(value: string, from: number, to: number, pad: string) {
   );
 }
 
-function codeDelimiter(
-  runs: ReadonlySet<string>,
-  adjacent: number,
-  before: string
-) {
-  let length = Math.max(1, adjacent);
-  for (const ticks of runs) length = Math.max(length, ticks.length + 1);
-
+function codeContext(before: string) {
   // 같은 문단에서만 앞의 짝 없는 구분자가 새 코드의 시작을 닫을 수 있다.
   const lines = before.split('\n');
   const block = /^[ \t]*(?:>|#{1,6}(?:[ \t]|$)|`{3,}[^`]*$|~{3,})/;
@@ -58,13 +59,44 @@ function codeDelimiter(
       start--;
     }
   }
-  const paragraph = lines.slice(start).join('\n');
+  return scanTicks(lines.slice(start).join('\n'));
+}
+
+function scanTicks(paragraph: string) {
+  const source = paragraph.replace(/\\[\\`]/g, ' ');
+  const runs: string[] = source.match(/`+/g) ?? [];
   const unpaired = new Set<number>();
-  for (const ticks of paragraph.match(/`+/g) ?? []) {
-    if (!unpaired.delete(ticks.length)) unpaired.add(ticks.length);
+  let adjacent = 0;
+  let closed = false;
+  for (let i = 0; i < runs.length; i++) {
+    // 이미 닫힌 코드 안의 더 짧은 백틱은 구분자가 아니다.
+    const end = runs.indexOf(runs[i], i + 1);
+    if (end !== -1) {
+      i = end;
+      closed = i === runs.length - 1 && source.endsWith('`');
+    } else if (i === runs.length - 1 && source.endsWith('`')) {
+      adjacent = runs[i].length;
+    } else unpaired.add(runs[i].length);
   }
+  return { adjacent, closed, unpaired };
+}
+
+function opensCode(value: string, to: number) {
+  if (value[to] !== '`') return false;
+  const line = value.slice(to).split(/\n[ \t]*\n/, 1)[0];
+  const ticks = line.match(/`+/g);
+  return ticks !== null && ticks.indexOf(ticks[0], 1) !== -1;
+}
+
+function codeDelimiter(
+  runs: ReadonlySet<string>,
+  adjacent: number,
+  unpaired: ReadonlySet<number>
+) {
+  let length = Math.max(1, adjacent);
+  for (const ticks of runs) length = Math.max(length, ticks.length + 1);
   while (unpaired.has(length)) length++;
-  return { delimiter: '`'.repeat(length), unpaired };
+  return '`'.repeat(length);
 }
 
 /** 인라인 서식은 선택한 텍스트에, 블록 서식은 선택 범위가 걸친 줄에 적용한다. */
@@ -80,21 +112,26 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
     let delimiter = marker;
     let left = from;
     let right = to;
+    let before = '';
+    let after = '';
     if (format === 'code') {
-      if (hasCodeBoundary(value, from, to, pad)) return;
+      const context = codeContext(value.slice(0, from));
+      if (hasCodeBoundary(value, from, to, pad, context.closed)) return;
       const runs = new Set(selected.match(/`+/g));
-      while (value[left - 1] === marker) left--;
-      while (value[right] === marker) right++;
+      left -= context.adjacent;
+      // 서로 다른 코드의 경계가 한 묶음의 백틱으로 합쳐지지 않게 한다.
+      if (context.closed) before = ' ';
+      if (opensCode(value, to)) after = ' ';
+      else while (value[right] === marker) right++;
       const adjacent = Math.max(from - left, right - to);
       const prefix = value.slice(value.lastIndexOf('\n', left - 1) + 1, left);
-      const choice = codeDelimiter(runs, adjacent, value.slice(0, left));
-      delimiter = choice.delimiter;
+      delimiter = codeDelimiter(runs, adjacent, context.unpaired);
       if (delimiter.length >= 3 && /^[^`\n]*\n/.test(selected)) {
         if (/^(?:[ \t>]|(?:[-+*]|\d{1,9}[.)])[ \t])*$/.test(prefix)) {
           const short = ['`', '``'].filter(
             tick => tick.length >= adjacent && !runs.has(tick)
           );
-          const safe = short.find(tick => !choice.unpaired.has(tick.length));
+          const safe = short.find(tick => !context.unpaired.has(tick.length));
           if (safe) delimiter = safe;
           else if (short.length) return;
           else {
@@ -106,8 +143,8 @@ export function formatSelection(textarea: HTMLTextAreaElement, format: Format) {
         }
       }
     }
-    const opening = delimiter.slice(from - left);
-    const closing = delimiter.slice(right - to);
+    const opening = before + delimiter.slice(from - left);
+    const closing = delimiter.slice(right - to) + after;
     const offset = opening.length + pad.length;
     textarea.setRangeText(opening + pad + selected + pad + closing, from, to);
     textarea.setSelectionRange(from + offset, from + offset + selected.length);

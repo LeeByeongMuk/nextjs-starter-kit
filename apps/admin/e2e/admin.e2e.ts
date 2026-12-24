@@ -93,6 +93,31 @@ test('기본 모드는 로그인과 API 요청 없이 편집·새로고침·초�
   ).toBe(false);
 });
 
+test('인라인 코드의 닫힌 구간과 이스케이프된 백틱을 구분한다', async ({
+  page,
+  local,
+}) => {
+  await page.goto(local.url + '/posts/new');
+  const editor = page.getByLabel('본문', { exact: true });
+  for (const [text, selected, codes] of [
+    ['`GET`요청`PUT`', '요청', ['GET', '요청', 'PUT']],
+    ['`GET`요청', '요청', ['GET', '요청']],
+    ['```a`b``c```\nx\ny', 'x\ny', ['a`b``c', 'x y']],
+    ['\\`foo', 'foo', ['foo']],
+  ] as const) {
+    await editor.fill(text);
+    await editor.evaluate((node: HTMLTextAreaElement, range: string) => {
+      const start = node.value.indexOf(range);
+      node.setSelectionRange(start, start + range.length);
+    }, selected);
+    await button(page, '인라인 코드').click();
+    await button(page, '미리보기').click();
+    const preview = page.getByRole('region', { name: '미리보기' });
+    await expect(preview.locator('p > code')).toHaveText([...codes]);
+    await button(page, '미리보기 닫기').click();
+  }
+});
+
 test('보호한 주소를 로그인 뒤 복원하고 여러 탭에서 로그아웃한다', async ({
   api,
   page,

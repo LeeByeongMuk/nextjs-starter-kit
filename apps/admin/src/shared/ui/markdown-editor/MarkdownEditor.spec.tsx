@@ -147,6 +147,11 @@ it.each([
 );
 
 it.each([
+  ['요청`GET`', '요청', '`요청` `GET`', ['요청', 'GET']],
+  ['`GET`요청`PUT`', '요청', '`GET` `요청` `PUT`', ['GET', '요청', 'PUT']],
+  ['`GET`요청', '요청', '`GET` `요청`', ['GET', '요청']],
+  ['\\`foo', 'foo', '\\``foo`', ['foo']],
+  ['```a`b``c```\nx\ny', 'x\ny', '```a`b``c```\n`x\ny`', ['a`b``c', 'x y']],
   ['`GET` POST `PUT`', 'POST', '`GET` `POST` `PUT`', ['GET', 'POST', 'PUT']],
   ['x `alpha` y', '`alpha', 'x `alpha` y', ['alpha']],
   ['x `alpha` y', 'alpha`', 'x `alpha` y', ['alpha']],
