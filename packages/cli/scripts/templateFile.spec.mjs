@@ -126,6 +126,7 @@ describe('패키징 재시도와 정리', () => {
           const { execFileSync } = child;
           if (mode !== 'swap') fs.linkSync = () => {
             if (mode === 'race') fs.writeFileSync(target, 'original', { flag: 'wx' });
+            if (mode === 'unsupported') throw Object.assign(new Error('unsupported'), { code: 'EISDIR' });
             throw Object.assign(new Error('no hard links'), { code: 'EPERM' });
           };
           fs.renameSync = (from, to) => {
@@ -134,55 +135,74 @@ describe('패키징 재시도와 정리', () => {
           };
           child.execFileSync = (program, args, options) => {
             if (mode === 'before') process.exit(78);
-            if (mode === 'success' || mode === 'replaced' || mode === 'moved' || mode.startsWith('retry-')) return execFileSync(program, args, options);
+            if (mode === 'success' || mode === 'unsupported' || mode === 'replaced' || mode === 'moved' || mode.startsWith('retry-')) return execFileSync(program, args, options);
             const hook = 'data:text/javascript,' + encodeURIComponent([
               "import fs from 'node:fs';",
               "import { syncBuiltinESMExports } from 'node:module';",
-              "const { writeSync, openSync } = fs;",
-              "fs.openSync = (file, flags, ...args) => {",
-              "  const fd = openSync(file, flags, ...args);",
-              "  if (flags === 'wx' && process.env.COPY_PROBE === 'opened') process.exit(76);",
-              "  if (flags === 'wx' && process.env.COPY_PROBE === 'early') fs.writeFileSync(file, 'user-edited');",
-              "  return fd;",
-              "};",
-              "let first = true;",
+              "const { writeSync, openSync, fstatSync, lstatSync } = fs;",
               "const mode = process.env.COPY_PROBE;",
               "const target = process.argv.at(-2);",
+              "let copy;",
+              "fs.openSync = (file, flags, ...args) => {",
+              "  const fd = openSync(file, flags, ...args);",
+              "  if (flags !== 'ax' || file !== target) return fd;",
+              "  copy = fd;",
+              "  if (mode === 'opened') process.exit(76);",
+              "  if (mode === 'early') fs.writeFileSync(file, 'user-edited');",
+              "  return fd;",
+              "};",
+              "function volume(stat) {",
+              "  if (stat && mode === 'unstable' && stat.size === 0n) stat.ino = -1n;",
+              "  if (stat && mode === 'changed') stat.birthtimeNs = stat.ctimeNs;",
+              "  if (stat && mode === 'no-time') stat.birthtimeNs = 0n;",
+              "  return stat;",
+              "}",
+              "fs.fstatSync = (...args) => volume(fstatSync(...args));",
+              "fs.lstatSync = (...args) => volume(lstatSync(...args));",
               "fs.writeSync = (fd, bytes, start, length, position) => {",
-              "  if (mode === 'short-edit' && first && position === 0) {",
-              "    first = false;",
+              "  if (fd !== copy) return writeSync(fd, bytes, start, length, position);",
+              "  if (mode === 'interleave') {",
+              "    const other = openSync(target, 'r+');",
+              "    writeSync(other, Buffer.from('X'), 0, 1, 0);",
+              "    fs.closeSync(other);",
+              "    return writeSync(fd, bytes, start, length, position);",
+              "  }",
+              "  if (mode === 'short-edit') {",
               "    const written = writeSync(fd, bytes, start, 1, position);",
               "    const other = openSync(target, 'r+');",
               "    writeSync(other, Buffer.from('X'), 0, 1, 1);",
               "    fs.closeSync(other);",
               "    return written;",
               "  }",
-              "  if (mode === 'short-edit') return writeSync(fd, bytes, start, length, position);",
-              "  if (mode === 'tail-error' || mode === 'tail-edit') {",
-              "    if (position === 0) first = false;",
-              "    if (first || !position) return writeSync(fd, bytes, start, length, position);",
-              "    if (start === 0) return writeSync(fd, bytes, start, 1, position);",
+              "  if (mode.startsWith('tail-')) {",
+              "    if (!start) return writeSync(fd, bytes, 0, length - 16, position);",
+              "    if (length === 16) {",
+              "      const written = writeSync(fd, bytes, start, 1, position);",
+              "      if (mode === 'tail-stop') process.exit(77);",
+              "      return written;",
+              "    }",
+              "  if (mode === 'tail-interleave') {",
+              "    fs.writeFileSync(target, Buffer.alloc(bytes.length, 88));",
+              "    return writeSync(fd, bytes, start, length, position);",
+              "  }",
               "    if (mode === 'tail-edit') fs.appendFileSync(target, 'user-added');",
               "    throw Object.assign(new Error('fault'), { code: 'EIO' });",
               "  }",
-              "  if (first && (mode === 'space' || mode === 'space-partial')) {",
+              "  if (mode.startsWith('space')) {",
               "    if (mode === 'space-partial') writeSync(fd, bytes, start, 2, position);",
               "    throw Object.assign(new Error('full'), { code: 'ENOSPC' });",
               "  }",
               "  if (mode === 'append' || mode === 'edit' || mode === 'replace') {",
-              "    const written = writeSync(fd, bytes, start, length, position);",
-              "    if (first) {",
-              "      first = false;",
-              "      if (mode === 'replace') fs.renameSync(target, target+'.old');",
-              "      if (mode === 'append') fs.appendFileSync(target, 'user-added');",
-              "      else fs.writeFileSync(target, 'user-edited');",
-              "    }",
+              "    const written = writeSync(fd, bytes, start, 1, position);",
+              "    if (mode === 'replace') fs.renameSync(target, target+'.old');",
+              "    if (mode === 'append') fs.appendFileSync(target, 'user-added');",
+              "    else fs.writeFileSync(target, 'user-edited');",
               "    return written;",
               "  }",
-              "  if (process.env.COPY_PROBE === 'chunks') return writeSync(fd, bytes, start, Math.min(length, 3), position);",
-              "  if (position !== 0) return writeSync(fd, bytes, start, length, position);",
-              "  if (process.env.COPY_PROBE === 'written') writeSync(fd, bytes, 0, length, 0);",
-              "  else if (process.env.COPY_PROBE !== 'empty') writeSync(fd, bytes, 0, 1, 0);",
+              "  if (mode === 'chunks') return writeSync(fd, bytes, start, Math.min(length, 3), position);",
+              "  if (mode === 'unstable' && !start) return writeSync(fd, bytes, start, length, position);",
+              "  const amount = mode === 'written' ? length - 1 : mode === 'empty' ? 0 : mode === 'stop' ? 4 : 1;",
+              "  if (amount) writeSync(fd, bytes, start, amount, position);",
               "  process.exit(77);",
               "};",
               "syncBuiltinESMExports();",
@@ -214,7 +234,6 @@ describe('패키징 재시도와 정리', () => {
               if (!stat || !options?.bigint || !path.endsWith('template.json')) return stat;
               if (mode === 'retry-no-time') stat.birthtimeNs = 0n;
               if (mode === 'retry-changed') stat.birthtimeNs += 1000000n;
-              if (mode === 'retry-unstable') stat.ino = path === target ? -1n : -2n;
               return stat;
             };
           }
@@ -236,13 +255,14 @@ describe('패키징 재시도와 정리', () => {
       expect(withoutLinks(mode).status).not.toBe(0);
       const snapshot = { format: 1, files: {} };
       const bytes = Buffer.from(JSON.stringify(snapshot));
-      const end = bytes.length - 16;
-      const prefix = mode === 'empty' ? 0 : mode === 'written' ? end : 1;
+      const lengths = {
+        empty: 0,
+        written: bytes.length - 1,
+        stop: 4,
+        unstable: 2,
+      };
       const partial = readFileSync(file);
-      expect(partial.subarray(0, prefix)).toEqual(bytes.subarray(0, prefix));
-      expect(partial.subarray(prefix, end)).toEqual(Buffer.alloc(end - prefix));
-      expect(partial.length).toBe(bytes.length);
-      expect(partial.equals(bytes)).toBe(false);
+      expect(partial).toEqual(bytes.subarray(0, lengths[mode] ?? 1));
       expect(() => cleanTemplate(snapshot, file)).toThrow('보존');
       expect(() =>
         writeTemplate({ format: 1, files: { a: 'a' } }, file)
@@ -259,7 +279,7 @@ describe('패키징 재시도와 정리', () => {
   );
 
   test.each(['space', 'space-partial', 'tail-error'])(
-    '표식 기록에 실패하면 다음 실행에서 다시 패키징한다 (%s)',
+    '첫 쓰기나 마지막 쓰기에 실패하면 다음 실행에서 다시 패키징한다 (%s)',
     mode => {
       expect(withoutLinks(mode).status).not.toBe(0);
       expect(withoutLinks('success').status).toBe(0);
@@ -282,6 +302,35 @@ describe('패키징 재시도와 정리', () => {
     }
   );
 
+  test('검사와 쓰기 사이에 다른 핸들이 남긴 바이트를 덮어쓰지 않는다', () => {
+    expect(withoutLinks('interleave').status).not.toBe(0);
+    const contents = readFileSync(file);
+    expect(contents[0]).toBe('X'.charCodeAt(0));
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file)).toEqual(contents);
+  });
+
+  test('마지막 쓰기 바로 전에 저장된 사용자 내용도 덮어쓰지 않는다', () => {
+    expect(withoutLinks('tail-interleave').status).not.toBe(0);
+    const contents = readFileSync(file);
+    const size = JSON.stringify({ format: 1, files: {} }).length;
+    expect(contents.subarray(0, size)).toEqual(Buffer.alloc(size, 88));
+    expect(withoutLinks('success').status).not.toBe(0);
+    expect(readFileSync(file)).toEqual(contents);
+  });
+
+  test('마지막 쓰기 도중 강제로 종료해도 다음 실행에서 복구한다', () => {
+    expect(withoutLinks('tail-stop').status).not.toBe(0);
+    const contents = readFileSync(file);
+    const retried = withoutLinks('success');
+    expect(retried.status).toBe(0);
+    const saved = retried.stderr.trim().split(': ').at(-1);
+    expect(readFileSync(saved)).toEqual(contents);
+    expect(readFileSync(file, 'utf8')).toBe(
+      JSON.stringify({ format: 1, files: {} })
+    );
+  });
+
   test('본문 쓰기가 나뉘면 다음 쓰기 전에 사용자의 수정을 확인한다', () => {
     expect(withoutLinks('short-edit').status).not.toBe(0);
     const contents = readFileSync(file);
@@ -298,7 +347,17 @@ describe('패키징 재시도와 정리', () => {
     expect(readFileSync(file)).toEqual(contents);
   });
 
-  test('본문과 표식을 여러 번에 나눠 쓰더라도 전체를 기록한다', () => {
+  test('링크 미지원 오류가 EISDIR인 경우에도 새 파일에만 복사한다', () => {
+    const snapshot = { format: 1, files: {} };
+    expect(withoutLinks('unsupported').status).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    cleanTemplate(snapshot, file);
+    writeFileSync(file, 'original');
+    expect(withoutLinks('unsupported').status).not.toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe('original');
+  });
+
+  test('본문을 여러 번에 나눠 쓰더라도 전체를 기록한다', () => {
     expect(withoutLinks('chunks').status).toBe(0);
     const snapshot = { format: 1, files: {} };
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
@@ -319,7 +378,7 @@ describe('패키징 재시도와 정리', () => {
     expect(readFileSync(file, 'utf8')).toBe('');
   });
 
-  test('복사 프로세스가 표시 전에 종료되면 소유권이 불명확한 파일을 보존한다', () => {
+  test('복사 프로세스가 생성 기록 전에 종료되면 소유권이 불명확한 파일을 보존한다', () => {
     expect(withoutLinks('opened').status).not.toBe(0);
     expect(readFileSync(file, 'utf8')).toBe('');
     const original = lstatSync(file).ino;
