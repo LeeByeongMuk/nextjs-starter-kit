@@ -14,7 +14,8 @@ export default function usePostDetail() {
   const id = Number(params.id);
   const userId = useSessionUserId();
 
-  const { mutate, isPending, isSuccess } = useDeletePost();
+  const { mutate, isPending, isSuccess, deletingElsewhere } = useDeletePost(id);
+  const isDeleteDisabled = isPending || isSuccess;
   // 재연결하면 대기하던 삭제가 먼저 끝난다. 이어서 다시 조회하면 화면을 옮기기 전에 오류가 보인다.
   const {
     data,
@@ -22,10 +23,14 @@ export default function usePostDetail() {
     isPending: isPostPending,
     isPaused,
     isFetching,
-  } = usePost({ refetchOnReconnect: !isPending && !isSuccess });
+  } = usePost({
+    refetchOnReconnect: !isDeleteDisabled && !deletingElsewhere,
+  });
   const deleteStarted = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<number>();
-  const canEdit = !!userId && !isError && !isPaused && !!data?.data.is_editable;
+  const waiting = userId === undefined || deletingElsewhere;
+  const post = waiting ? undefined : data?.data;
+  const canEdit = !!userId && !isError && !isPaused && !!post?.is_editable;
   const isDeleteConfirmOpen = deleteTarget === id && canEdit;
   if (deleteTarget !== undefined && !isDeleteConfirmOpen) {
     setDeleteTarget(undefined);
@@ -61,15 +66,16 @@ export default function usePostDetail() {
 
   return {
     id,
-    post: data?.data,
+    post,
     isError:
-      isError ||
-      (data === null && !isPending && !isSuccess && !isFetching && !isPaused),
-    isLoading: isPostPending || isPaused,
+      !waiting &&
+      (isError ||
+        (data === null && !isDeleteDisabled && !isFetching && !isPaused)),
+    isLoading: waiting || isPostPending || isPaused,
     isOffline: isPaused,
     isFetching,
     canEdit,
-    isDeleteDisabled: isPending || isSuccess,
+    isDeleteDisabled,
     isDeleteConfirmOpen,
     handleRedirectBack,
     handleDeletePost,
