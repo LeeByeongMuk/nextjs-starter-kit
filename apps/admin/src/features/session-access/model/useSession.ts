@@ -27,28 +27,42 @@ async function session(options: RequestInit): Promise<SessionRes> {
   return SessionResSchema.parse(await requestAdmin('/session', options));
 }
 
-export function useSession() {
+export interface SessionRecovery {
+  start: (scope?: string) => void;
+  interrupt: () => void;
+}
+
+export function useSession(recovery: SessionRecovery) {
   const [state, setState] = useState<SessionState>('checking');
   const pending = useRef<AbortController | null>(null);
   const active = useRef<number | null>(null);
   const revokedThrough = useRef(0);
   const channel = useRef<BroadcastChannel | null>(null);
 
-  const close = useCallback((reason: 'expired' | 'signedOut') => {
-    active.current = null;
-    pending.current?.abort();
-    toast.dismiss();
-    setState(reason);
-  }, []);
+  const close = useCallback(
+    (reason: 'expired' | 'signedOut', discard = false) => {
+      if (discard) recovery.start();
+      else if (active.current !== null) recovery.interrupt();
+      active.current = null;
+      pending.current?.abort();
+      toast.dismiss();
+      setState(reason);
+    },
+    [recovery]
+  );
 
   const accept = useCallback(
-    (expiresAt: number) => {
+    ({
+      expiresAt,
+      draftScope,
+    }: Extract<SessionRes, { authenticated: true }>) => {
       if (expiresAt <= revokedThrough.current) return close('signedOut');
       if (expiresAt <= Date.now()) return close('expired');
+      recovery.start(draftScope);
       active.current = expiresAt;
       setState(expiresAt);
     },
-    [close]
+    [close, recovery]
   );
 
   useEffect(() => {
@@ -61,7 +75,7 @@ export function useSession() {
       result => {
         if (signal.aborted) return;
         if (!result.authenticated) setState('anonymous');
-        else accept(result.expiresAt);
+        else accept(result);
       },
       () => {
         if (!signal.aborted) setState('failed');
@@ -97,6 +111,7 @@ export function useSession() {
     }
     function suspend(event: PageTransitionEvent) {
       if (!event.persisted) return;
+      recovery.start();
       active.current = null;
       pending.current?.abort();
       // 뒤로 가기 캐시에 보호된 화면이나 입력값이 남지 않게 한다.
@@ -115,7 +130,7 @@ export function useSession() {
       window.removeEventListener('pagehide', suspend);
       window.removeEventListener('pageshow', restore);
     };
-  }, [close]);
+  }, [close, recovery]);
 
   useLayoutEffect(() => {
     if (typeof state !== 'number') return;
@@ -149,7 +164,7 @@ export function useSession() {
     });
     if (!result.authenticated || result.expiresAt <= Date.now())
       throw new Error('로그인 실패');
-    if (!controller.signal.aborted) accept(result.expiresAt);
+    if (!controller.signal.aborted) accept(result);
   }
 
   async function logout() {
@@ -157,16 +172,19 @@ export function useSession() {
     const controller = new AbortController();
     pending.current = controller;
     const { signal } = controller;
+    let expiresAt = state;
     try {
       const result = await session({ method: 'DELETE', signal });
       if (signal.aborted || active.current !== state) return;
       if (result.authenticated) throw new Error('로그아웃 실패');
+      // 다른 탭의 재로그인으로 현재 쿠키와 이 탭의 만료 시각이 달라질 수 있다.
+      expiresAt = result.revokedExpiresAt ?? state;
     } catch (error) {
       if (signal.aborted) return;
       throw error;
     }
-    close('signedOut');
-    channel.current?.postMessage({ type: 'logout', expiresAt: state });
+    close('signedOut', true);
+    channel.current?.postMessage({ type: 'logout', expiresAt });
   }
 
   function retry() {

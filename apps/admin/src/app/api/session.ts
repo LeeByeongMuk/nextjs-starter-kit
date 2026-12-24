@@ -1,4 +1,4 @@
-import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
+import { argon2, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { promisify } from 'node:util';
 
@@ -32,6 +32,7 @@ export async function createSessions(password: string) {
   const expected = await hashPassword(password, salt);
   let verifying = 0;
   const sessions = new Map<string, number>();
+  const draftScope = randomUUID();
   let failures: number[] = [];
   let lastExpiry = 0;
 
@@ -55,7 +56,7 @@ export async function createSessions(password: string) {
     function status() {
       const expiresAt = sessions.get(token);
       if (expiresAt && Date.now() < expiresAt)
-        return { authenticated: true, expiresAt };
+        return { authenticated: true, expiresAt, draftScope };
       sessions.delete(token);
       return { authenticated: false, expiresAt: null };
     }
@@ -95,13 +96,14 @@ export async function createSessions(password: string) {
       lastExpiry = expiresAt;
       sessions.set(value, expiresAt);
       setCookie(value, LIFETIME_SECONDS);
-      return { authenticated: true, expiresAt };
+      return { authenticated: true, expiresAt, draftScope };
     }
 
     function logout() {
+      const revokedExpiresAt = sessions.get(token);
       sessions.delete(token);
       setCookie('', 0);
-      return status();
+      return { ...status(), revokedExpiresAt };
     }
 
     function requireLogin() {

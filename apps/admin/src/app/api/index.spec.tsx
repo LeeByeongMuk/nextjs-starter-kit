@@ -178,11 +178,18 @@ it('세션을 회전하고 만료 또는 로그아웃된 쿠키의 재사용을 
   const { expiresAt } = z
     .object({ authenticated: z.literal(true), expiresAt: z.int() })
     .parse(status.data);
+  const previous = z
+    .object({ expiresAt: z.int(), draftScope: z.uuidv4() })
+    .parse((await send('/api/session', { cookie: other })).data);
+  expect(status.data).toMatchObject({ draftScope: previous.draftScope });
   const logout = await send('/api/session', {
     method: 'DELETE',
     cookie: other,
   });
-  expect(logout.data).toEqual(signedOut);
+  expect(logout.data).toEqual({
+    ...signedOut,
+    revokedExpiresAt: previous.expiresAt,
+  });
   expect(logout.headers['set-cookie']?.[0].split('; ')).toContain('Max-Age=0');
   expect((await send('/api/posts', { cookie: other })).status).toBe(401);
   expect((await send('/api/posts', { cookie: second })).status).toBe(200);

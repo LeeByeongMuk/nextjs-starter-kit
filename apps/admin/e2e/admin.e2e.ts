@@ -131,6 +131,77 @@ test('보호한 주소를 로그인 뒤 복원하고 여러 탭에서 로그아�
   await expect(page.getByLabel('비밀번호')).toBeVisible();
 });
 
+test('다른 탭이 새로 로그인한 뒤에도 종료한 세션에 알림을 보내고 그 탭의 초안만 복원한다', async ({
+  api,
+  page,
+  context,
+}) => {
+  const tab = await context.newPage();
+  const url = api.url + '/posts/new';
+  await Promise.all([page.goto(url), tab.goto(url)]);
+  await expect(tab.getByLabel('비밀번호')).toBeVisible();
+  await api.login(page);
+  await api.login(tab);
+  const title = tab.getByLabel('제목', { exact: true });
+  await page.getByLabel('제목', { exact: true }).fill('직접 로그아웃');
+  await title.fill('다른 탭 초안');
+  await tab.getByLabel('분류', { exact: true }).selectOption('guide');
+  await tab.getByLabel('본문', { exact: true }).fill('작성 중인 본문');
+  await button(page, '로그아웃').click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '로그아웃' })
+    .click();
+  await expect(tab.getByText('로그아웃했습니다.')).toBeVisible();
+  await expect(title).toHaveCount(0);
+  await expect(tab.getByRole('navigation')).toHaveCount(0);
+  expect(
+    await tab.evaluate(() => localStorage.length + sessionStorage.length)
+  ).toBe(0);
+  await api.login(tab);
+  await expect(title).toHaveValue('다른 탭 초안');
+  await expect(tab.getByLabel('분류', { exact: true })).toHaveValue('guide');
+  await expect(tab.getByLabel('본문', { exact: true })).toHaveValue(
+    '작성 중인 본문'
+  );
+  await button(tab, '취소').click();
+  await expect(tab.getByRole('alertdialog')).toBeVisible();
+  await tab
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '취소' })
+    .click();
+  await api.login(page);
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue('');
+});
+
+test('인증이 끊겨 저장할 수 없던 초안을 복원해도 다른 탭의 수정을 덮어쓰지 않는다', async ({
+  api,
+  page,
+  context,
+}) => {
+  const url = api.url + '/posts/1/edit';
+  await page.goto(url);
+  await api.login(page);
+  const title = page.getByLabel('제목', { exact: true });
+  await title.fill('중단된 수정');
+  await context.clearCookies();
+  await button(page, '저장').click();
+  await expect(page.getByLabel('비밀번호')).toBeVisible();
+  const tab = await context.newPage();
+  await tab.goto(url);
+  await api.login(tab);
+  await tab.getByLabel('제목', { exact: true }).fill('새 버전');
+  await button(tab, '저장').click();
+  await expect(tab.locator('#post-1')).toContainText('새 버전');
+  await api.login(page);
+  await expect(title).toHaveValue('중단된 수정');
+  await button(page, '저장').click();
+  await expect(page.getByRole('alert')).toContainText('게시글이 변경');
+  await expect(title).toHaveValue('중단된 수정');
+  await tab.reload();
+  await expect(tab.locator('#post-1')).toContainText('새 버전');
+});
+
 test('서버에서 검색 결과를 8건씩 받고 추가 조회 실패를 복구한다', async ({
   api,
   page,
@@ -237,6 +308,12 @@ test('서버가 등록한 뒤 응답만 끊겨도 다시 저장하면 글이 하
   );
   await button(page, '저장').click();
   await expect(page.getByText(/게시글을 저장하지 못했습니다/)).toBeVisible();
+  await page.context().clearCookies();
+  await button(page, '저장').click();
+  await api.login(page);
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue(
+    '응답 중단 테스트'
+  );
   await button(page, '저장').click();
   const saved = page.getByRole('button', { name: /응답 중단 테스트/ });
   await expect(saved).toHaveCount(1);

@@ -43,7 +43,7 @@ export default function LogoutButton() {
       <ConfirmDialog
         open={open}
         title="로그아웃할까요?"
-        description="같은 브라우저의 다른 탭에서도 로그아웃되며, 저장하지 않은 내용은 사라집니다."
+        description="이 탭에서 저장하지 않은 내용은 사라집니다. 다른 탭도 로그아웃되며 해당 탭의 게시글 초안은 다시 로그인하면 복원됩니다."
         confirmLabel="로그아웃"
         onConfirm={handleLogout}
         onCancel={() => setOpen(false)}

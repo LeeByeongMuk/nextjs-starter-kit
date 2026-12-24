@@ -3,7 +3,11 @@ import { PanelsTopLeft } from 'lucide-react';
 import { type ReactNode, useLayoutEffect } from 'react';
 import { FormProvider } from 'react-hook-form';
 
-import { LogoutContext, useSession } from '../model/useSession';
+import {
+  LogoutContext,
+  type SessionRecovery,
+  useSession,
+} from '../model/useSession';
 import { useSignInForm } from '../model/useSignInForm';
 import SignInForm from './SignInForm';
 
@@ -16,8 +20,13 @@ function SignIn({ login }: { login: (password: string) => Promise<void> }) {
   );
 }
 
-export default function SessionGate({ children }: { children: ReactNode }) {
-  const { state, retry, login, logout } = useSession();
+interface SessionGateProps {
+  children: ReactNode;
+  recovery: SessionRecovery;
+}
+
+export default function SessionGate({ children, recovery }: SessionGateProps) {
+  const { state, retry, login, logout } = useSession(recovery);
   const authenticated = typeof state === 'number';
 
   useLayoutEffect(() => {

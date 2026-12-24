@@ -70,6 +70,7 @@ const adminFiles = [
   'src/entities/post/api/posts.ts',
   'src/entities/post/config/posts.ts',
   'src/entities/post/index.ts',
+  'src/entities/post/model/draft.ts',
   'src/entities/post/model/form.ts',
   'src/entities/post/model/posts.ts',
   'src/features/member-edit/index.ts',

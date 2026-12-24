@@ -1,13 +1,14 @@
 import {
   type Post,
   postApi,
+  PostDraftContext,
   type PostFormInput,
   savePost,
 } from '@entities/post';
 import { ConfirmDialog, toast } from '@frontend-kit/ui';
 import { AdminApiError, isApiMode } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
 import { useBlocker, useNavigate } from 'react-router';
 
@@ -27,6 +28,32 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
   const saved = useRef(false);
   const requestId = useRef<string | undefined>(undefined);
   const blocker = useBlocker(() => isDirty && !saved.current);
+  const draft = useContext(PostDraftContext);
+  const original = useRef(post);
+  const { getValues, reset } = methods;
+
+  useEffect(
+    () =>
+      draft?.connect(
+        post?.id,
+        () =>
+          isDirty && !saved.current
+            ? {
+                original: original.current,
+                fields: getValues(),
+                requestId: requestId.current,
+              }
+            : undefined,
+        pending => {
+          // 재로그인 중 다른 탭에서 수정한 글을 덮어쓰지 않도록 원래 버전을 유지한다.
+          original.current = pending.original;
+          requestId.current = pending.requestId;
+          reset(pending.fields, { keepDefaultValues: true });
+          toast.success('이 탭에서 작성 중이던 게시글을 복원했습니다.');
+        }
+      ),
+    [draft, post?.id, getValues, reset, isDirty]
+  );
 
   useEffect(() => {
     if (!isDirty) return;
@@ -50,7 +77,8 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
       async () => {
         if (!isApiMode()) return savePost(input, post);
         if (!post) requestId.current ??= crypto.randomUUID();
-        return (await postApi.save(input, post, requestId.current)).id;
+        return (await postApi.save(input, original.current, requestId.current))
+          .id;
       },
       id => {
         saved.current = true;

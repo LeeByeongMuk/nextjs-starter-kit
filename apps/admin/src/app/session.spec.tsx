@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BroadcastChannel as TabChannel } from 'node:worker_threads';
 
 import { jest } from '@jest/globals';
@@ -144,6 +145,45 @@ test('세션이 남아 있어도 목록 요청이 거절되면 관리 화면을 
   );
   expect(screen.queryByRole('navigation')).toBeNull();
 });
+
+test.each([true, false])(
+  '재인증한 운영자 범위가 일치할 때만 미완성 초안을 복원한다 (일치 %s)',
+  async same => {
+    const draftScope = randomUUID();
+    const status = {
+      authenticated: true,
+      expiresAt: Date.now() + 60000,
+      draftScope,
+    };
+    fetchApi
+      .mockResolvedValueOnce(Response.json(status))
+      .mockResolvedValueOnce(Response.json({}, { status: 401 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          ...status,
+          draftScope: same ? draftScope : randomUUID(),
+        })
+      );
+    visit();
+    fireEvent.change(await screen.findByLabelText('제목'), {
+      target: { value: '미완성 초안' },
+    });
+    await act(async () => {
+      await expect(requestAdmin('/members')).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: 'example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    expect(await screen.findByLabelText('제목')).toHaveValue(
+      same ? '미완성 초안' : ''
+    );
+  }
+);
 
 test('요청이 없어도 절대 만료 시각이 지나면 로그인 화면으로 돌아온다', async () => {
   jest.useFakeTimers();

@@ -1,8 +1,9 @@
+import { createPostDraft, PostDraftContext } from '@entities/post';
 import { Spinner, Toaster } from '@frontend-kit/ui';
 import { isApiMode } from '@shared/api/admin';
 import { CollectionReadError } from '@shared/lib/collection';
 import { AdminNavigation, ResetSamples } from '@widgets/admin-navigation';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Link,
   Navigate,
@@ -18,10 +19,13 @@ const SessionGate = lazy(async () => ({
 }));
 
 function AdminRoot() {
+  const [draft] = useState(createPostDraft);
   return isApiMode() ? (
     <Suspense fallback={<Spinner />}>
-      <SessionGate>
-        <Layout />
+      <SessionGate recovery={draft}>
+        <PostDraftContext value={draft}>
+          <Layout />
+        </PostDraftContext>
       </SessionGate>
     </Suspense>
   ) : (

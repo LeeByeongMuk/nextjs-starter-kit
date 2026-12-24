@@ -1,5 +1,6 @@
 export { postApi } from './api/posts';
 export { samplePosts } from './config/posts';
+export { createPostDraft, PostDraftContext } from './model/draft';
 export {
   categoryLabels,
   type Post,
