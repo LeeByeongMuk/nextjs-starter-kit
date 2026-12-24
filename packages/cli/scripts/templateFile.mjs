@@ -63,7 +63,7 @@ function matches(file, expected, parent) {
 }
 
 // 변경 시각을 생성 시각으로 돌려주는 볼륨도 있다. 빈 파일의 시각은 절대로 생략하지 않는다.
-function sameCreation(file, stat, time) {
+function sameCreation(file, stat, time, fallback) {
   if (time === stat.birthtimeNs) return true;
   if (!stat.size || !time) return false;
   const fd = openSync(file, 'r');
@@ -72,8 +72,11 @@ function sameCreation(file, stat, time) {
     return (
       current.dev === stat.dev &&
       current.ino === stat.ino &&
-      current.birthtimeNs <= time &&
-      time <= current.ctimeNs
+      time <= current.ctimeNs &&
+      (current.birthtimeNs <= time ||
+        (fallback &&
+          current.birthtimeNs === current.ctimeNs &&
+          stat.birthtimeNs === stat.ctimeNs))
     );
   } finally {
     closeSync(fd);
@@ -92,14 +95,14 @@ function interruptedCopy(file, bytes, target) {
   const receipt = findStage(
     dirname(target),
     name => {
-      const match = /^copy-(\d+)-(\d+)-(.+)$/u.exec(name);
+      const match = /^copy-(\d+)-(\d+)(c?)-(.+)$/u.exec(name);
       if (
         !match ||
-        match[3] !== basename(target) ||
+        match[4] !== basename(target) ||
         BigInt(match[1]) !== stat.ino
       )
         return false;
-      return sameCreation(file, stat, BigInt(match[2]));
+      return sameCreation(file, stat, BigInt(match[2]), match[3] === 'c');
     },
     (source, path) =>
       source.nlink === 1n &&
@@ -289,9 +292,10 @@ function writeCopy(fd, file, bytes, staged) {
 
       // exFAT 등에서 실제 파일 번호가 할당된 뒤에만 복구 원본을 등록한다.
       if (stat.ino > 0n) {
+        const clock = stat.birthtimeNs === stat.ctimeNs ? 'c' : '';
         const receipt = join(
           directory,
-          `copy-${stat.ino}-${stat.birthtimeNs}-${basename(file)}`
+          `copy-${stat.ino}-${stat.birthtimeNs}${clock}-${basename(file)}`
         );
         if (receipt !== source) {
           renameSync(source, receipt);
@@ -315,7 +319,8 @@ function writeCopy(fd, file, bytes, staged) {
     }
   } catch (error) {
     // 보관이 끝나기 전에 중단되면 다음 실행에서 복사 기록을 다시 사용한다.
-    if (writing) preservePartial(fd, file, bytes, directory);
+    if (writing || (source === staged && error.code))
+      preservePartial(fd, file, bytes, directory);
     if (source !== staged && (writing || error.message === preserve))
       unlinkSync(source);
     throw error;
