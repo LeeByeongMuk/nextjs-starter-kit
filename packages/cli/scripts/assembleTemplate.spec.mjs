@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -310,6 +310,44 @@ describe('패키징 재시도와 정리', () => {
     expect(existsSync(file)).toBe(false);
     writeTemplate(bundle, file);
     cleanTemplate(bundle, file);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test('출력 파일을 공개하다 중단돼도 완성된 내용으로 다시 패키징한다', () => {
+    const interrupted = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import fs from 'node:fs';
+          import { syncBuiltinESMExports } from 'node:module';
+          const [script, target] = process.argv.slice(1);
+          const link = fs.linkSync;
+          fs.linkSync = (from, to) => {
+            link(from, to);
+            if (to === target) process.exit(77);
+          };
+          fs.copyFileSync = (from, to) => {
+            if (to !== target) throw new Error('unexpected copy');
+            fs.writeFileSync(to, fs.readFileSync(from).subarray(0, 1), { flag: 'wx' });
+            process.exit(77);
+          };
+          syncBuiltinESMExports();
+          const { writeTemplate } = await import(script);
+          writeTemplate({ format: 1, files: {} }, target);
+        `,
+        new URL('./templateFile.mjs', import.meta.url).href,
+        file,
+      ],
+      { encoding: 'utf8' }
+    );
+    expect(interrupted.status).toBe(77);
+    const snapshot = { format: 1, files: {} };
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(snapshot));
+    writeTemplate(snapshot, file);
+    expect(lstatSync(file).nlink).toBe(1);
+    cleanTemplate(snapshot, file);
     expect(existsSync(file)).toBe(false);
   });
 
