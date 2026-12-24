@@ -94,9 +94,7 @@ export function MembersView() {
             document.activeElement?.matches('body, main, h1') ||
             document.activeElement === registerButton.current
           ) {
-            document
-              .getElementById('member-' + id)
-              ?.focus({ preventScroll: true });
+            document.getElementById('member-' + id)?.focus();
           }
         }}
         action={

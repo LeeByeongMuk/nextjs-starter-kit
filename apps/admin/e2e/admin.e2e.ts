@@ -296,6 +296,33 @@ test('상세 요청을 재시도하고 다른 탭이 수정한 게시글의 삭�
   await expect(editor.locator('#post-1')).toContainText('다른 탭의 최신 공지');
 });
 
+test('더 보기에서 마지막 회원을 저장한 뒤 갱신된 행을 화면 안에서 계속 볼 수 있다', async ({
+  api,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(api.url + '/members?mode=more&page=3');
+  await api.login(page);
+  const row = page.locator('#member-24');
+  await row.click();
+  await page.getByLabel('이름', { exact: true }).fill('수정한 회원');
+  const resume = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/members?*',
+    async route => {
+      await resume.promise;
+      await route.continue();
+    },
+    { times: 1 }
+  );
+  await button(page, '저장').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  resume.resolve();
+  await expect(row).toContainText('수정한 회원');
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+});
+
 test('회원 저장 중 입력을 잠그고 늦은 목록 응답이 검색 초점을 빼앗지 않는다', async ({
   api,
   page,
