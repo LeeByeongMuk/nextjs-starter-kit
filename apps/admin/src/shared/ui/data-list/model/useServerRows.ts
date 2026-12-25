@@ -1,4 +1,4 @@
-import { PAGE_SIZE } from '@shared/config/pagination';
+import { hasPageSize, pageCount } from '@shared/config/pagination';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import type { DataListProps, ListPage } from './types';
@@ -16,8 +16,23 @@ interface ListResult<T> {
   failed: boolean;
 }
 
-function pageCount(total: number) {
-  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+function checkPage<T extends { id: string }>(
+  incoming: ListPage<T>,
+  expected: number,
+  total: number | undefined,
+  seen: Set<string>
+) {
+  if (
+    !incoming.revision ||
+    incoming.page !== expected ||
+    (total !== undefined && incoming.total !== total) ||
+    !hasPageSize(incoming.total, incoming.page, incoming.items.length)
+  )
+    throw new Error('잘못된 페이지입니다.');
+  for (const { id } of incoming.items) {
+    if (seen.has(id)) throw new Error('중복된 항목입니다.');
+    seen.add(id);
+  }
 }
 
 function previousRows<T>(
@@ -77,20 +92,10 @@ export default function useServerRows<T extends { id: string }>({
             restarted = true;
             continue;
           }
-          if (
-            !Number.isSafeInteger(incoming.total) ||
-            incoming.total < 0 ||
-            incoming.page !==
-              (more ? next : Math.min(next, pageCount(incoming.total))) ||
-            (data && incoming.total !== data.total)
-          )
-            throw new Error('잘못된 페이지입니다.');
-          if (more) {
-            for (const { id } of incoming.items) {
-              if (seen.has(id)) throw new Error('중복된 항목입니다.');
-              seen.add(id);
-            }
-          }
+          const expected = more
+            ? next
+            : Math.min(next, pageCount(incoming.total));
+          checkPage(incoming, expected, data?.total, seen);
           data = data
             ? { ...incoming, items: data.items.concat(incoming.items) }
             : incoming;

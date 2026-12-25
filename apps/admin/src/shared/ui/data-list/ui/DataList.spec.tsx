@@ -366,6 +366,49 @@ test.each([
   }
 );
 
+test.each<[string, ListPage<Item>]>([
+  ['일부 행이 누락된 목록', { ...serverPage(1), items: items.slice(0, 7) }],
+  ['마지막 페이지의 초과 행', { ...serverPage(3), items: items.slice(15) }],
+  ['중복된 행', { ...serverPage(1), items: [items[0], ...items.slice(0, 7)] }],
+  ['버전이 없는 목록', serverPage(1, '')],
+])('%s은 표시하지 않고 같은 페이지를 다시 조회한다', async (_, invalid) => {
+  const load = jest
+    .fn<LoadPage>()
+    .mockResolvedValueOnce(invalid)
+    .mockResolvedValueOnce(serverPage(invalid.page));
+  renderList('?page=' + invalid.page, [], load);
+  await screen.findByRole('alert');
+  expect(screen.queryByText(invalid.items[0].label)).not.toBeInTheDocument();
+  click('다시 시도');
+  await screen.findByText(serverPage(invalid.page).items[0].label);
+  expect(load.mock.calls.map(([params]) => params.get('page'))).toEqual([
+    String(invalid.page),
+    String(invalid.page),
+  ]);
+});
+
+test('더 보기의 중간 페이지에서 행이 빠지면 다음 묶음을 건너뛰지 않는다', async () => {
+  const load = jest
+    .fn<LoadPage>()
+    .mockResolvedValueOnce(serverPage(1))
+    .mockResolvedValueOnce({ ...serverPage(2), items: items.slice(8, 15) })
+    .mockResolvedValueOnce(serverPage(2))
+    .mockResolvedValueOnce(serverPage(3));
+  renderList('?mode=more&page=3', [], load);
+  await screen.findByRole('alert');
+  expect(screen.getAllByRole('row')).toHaveLength(9);
+  expect(load).toHaveBeenCalledTimes(2);
+  click('다시 시도');
+  await screen.findByText('Item 19');
+  expect(screen.getAllByRole('row')).toHaveLength(20);
+  expect(load.mock.calls.map(([params]) => params.get('page'))).toEqual([
+    '1',
+    '2',
+    '2',
+    '3',
+  ]);
+});
+
 test('요청한 페이지가 있는데 다른 페이지가 오면 표시하지 않고 재시도한다', async () => {
   const load = jest
     .fn<LoadPage>()

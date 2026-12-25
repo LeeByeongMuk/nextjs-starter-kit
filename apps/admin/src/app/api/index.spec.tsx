@@ -377,6 +377,42 @@ it('회원 등록 후 중복 이메일과 동시 수정을 검증하고 다른 �
   expect(updated.joinedAt).toBe(created.joinedAt);
 });
 
+it('회원 등록 재시도와 다른 요청의 이메일 중복을 구분한다', async () => {
+  const cookie = await login();
+  const input = { ...member, requestId: randomUUID() };
+  const create = (body: unknown) =>
+    send('/api/members', { method: 'POST', cookie, body });
+  const list = async () =>
+    page.parse((await send('/api/members', { cookie })).data);
+  expect((await create({ ...input, requestId: 'invalid' })).status).toBe(400);
+  const [first, retry] = await Promise.all([create(input), create(input)]);
+  const saved = memberRecord.parse(first.data);
+  expect(first.data).not.toHaveProperty('requestId');
+  expect(retry).toMatchObject({ status: 200, data: first.data });
+  const after = await list();
+  expect(after.total).toBe(sampleMembers.length + 1);
+  expect((await create(input)).data).toEqual(first.data);
+  expect(await create({ ...input, requestId: randomUUID() })).toMatchObject({
+    status: 409,
+    data: { code: 'duplicate' },
+  });
+  expect(await create({ ...input, email: 'new@example.com' })).toMatchObject({
+    status: 409,
+    data: { code: 'stale' },
+  });
+  expect(await list()).toEqual(after);
+  const update = (body: unknown) =>
+    send('/api/members/' + saved.id, { method: 'PUT', cookie, body });
+  expect((await update({ ...input, version: saved.version })).status).toBe(400);
+  expect((await update({ ...member, version: saved.version })).status).toBe(
+    200
+  );
+  expect(await create(input)).toMatchObject({
+    status: 409,
+    data: { code: 'stale' },
+  });
+});
+
 it('같은 등록을 재시도하면 처음 만든 게시글만 반환하고 목록 버전을 유지한다', async () => {
   const cookie = await login();
   const requestId = randomUUID();

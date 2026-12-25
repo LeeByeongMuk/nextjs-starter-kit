@@ -2,6 +2,7 @@ import { type Member, memberApi, saveMember } from '@entities/member';
 import { Button, Dialog, toast } from '@frontend-kit/ui';
 import { AdminApiError, isApiMode } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
+import { useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
 
 import type { MemberFormInput } from '../model/form';
@@ -13,7 +14,7 @@ interface MemberDialogProps {
   creating: boolean;
   member?: Member;
   onClose: () => void;
-  onSaved: (members?: Member[]) => void;
+  onSaved: (id: string, members?: Member[]) => void;
 }
 
 /** 회원 정보 저장이 실패해도 대화상자에 입력값을 남겨 재시도할 수 있게 한다. */
@@ -27,6 +28,7 @@ export function MemberDialog({
   const methods = useMemberForm(open, member);
   const missing = !creating && !member;
 
+  const requestId = useRef<string | undefined>(undefined);
   const run = useRequest();
   const server = isApiMode();
 
@@ -51,12 +53,14 @@ export function MemberDialog({
     return run(
       async () => {
         if (!server) return saveMember(fields, member);
-        await memberApi.save(fields, member);
+        if (creating) requestId.current ??= crypto.randomUUID();
+        const { id } = await memberApi.save(fields, member, requestId.current);
+        return { status: 'saved', id, members: undefined } as const;
       },
       next => {
-        if (next?.status === 'stale') return stale();
-        if (next?.status === 'duplicate') return duplicate();
-        onSaved(next?.members);
+        if (next.status === 'stale') return stale();
+        if (next.status === 'duplicate') return duplicate();
+        onSaved(next.id, next.members);
         toast.success(
           creating ? '회원을 등록했습니다.' : '회원 정보를 저장했습니다.'
         );
