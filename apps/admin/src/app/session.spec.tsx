@@ -141,6 +141,53 @@ test('빈 값은 전송하지 않고 인증 실패와 요청 제한을 구분한
   expect(screen.queryByRole('navigation')).toBeNull();
 });
 
+test.each(['로그인', '저장'])(
+  '%s 응답 전 다시 제출해도 입력과 버튼을 잠그고 실패 후 재시도를 허용한다',
+  async operation => {
+    const signingIn = operation === '로그인';
+    const delayed = Promise.withResolvers<Response>();
+    fetchApi
+      .mockResolvedValueOnce(
+        signingIn ? Response.json(anonymous) : authenticated()
+      )
+      .mockReturnValueOnce(delayed.promise)
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    visit();
+    const field = await screen.findByLabelText(signingIn ? '비밀번호' : '제목');
+    const save = screen.getByRole('button', { name: operation });
+    const input = () =>
+      fireEvent.change(field, {
+        target: { value: signingIn ? 'example' : '새 글' },
+      });
+    input();
+    if (!signingIn)
+      fireEvent.change(screen.getByLabelText('본문'), {
+        target: { value: '작성한 본문' },
+      });
+    fireEvent.click(save);
+    await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2));
+    const form = field.closest('form');
+    if (!form) throw new Error('입력 폼이 없습니다.');
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    expect(field).toHaveAttribute('readonly');
+    expect(save).toBeDisabled();
+    if (!signingIn)
+      expect(screen.getByLabelText('본문')).toHaveAttribute('readonly');
+
+    await act(async () => delayed.resolve(Response.json({}, { status: 503 })));
+    await screen.findByRole('alert');
+    expect(field).not.toHaveAttribute('readonly');
+    expect(save).toBeEnabled();
+    if (signingIn) input();
+    else expect(screen.getByLabelText('본문')).toHaveValue('작성한 본문');
+    fireEvent.click(save);
+    await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(3));
+  }
+);
+
 test('세션이 남아 있어도 목록 요청이 거절되면 관리 화면을 닫는다', async () => {
   fetchApi
     .mockResolvedValueOnce(authenticated())

@@ -100,6 +100,7 @@ const adminFiles = [
   'src/shared/lib/collection.spec.tsx',
   'src/shared/lib/collection.ts',
   'src/shared/lib/useCollection.ts',
+  'src/shared/lib/useSingleSubmit.ts',
   'src/shared/ui/data-list/index.ts',
   'src/shared/ui/data-list/model/form.ts',
   'src/shared/ui/data-list/model/types.ts',

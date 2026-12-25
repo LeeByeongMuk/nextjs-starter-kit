@@ -1,6 +1,6 @@
 import { Button, Input, ValidationError } from '@frontend-kit/ui';
 import { AdminApiError } from '@shared/api/admin';
-import { useRef } from 'react';
+import { useSingleSubmit } from '@shared/lib/useSingleSubmit';
 import { useFormContext } from 'react-hook-form';
 
 import type { SignInFormInput } from '../model/form';
@@ -17,11 +17,9 @@ export default function SignInForm({ login }: SignInFormProps) {
     resetField,
     formState: { errors, isSubmitting },
   } = useFormContext<SignInFormInput>();
-  const pending = useRef(false);
+  const handleSignIn = useSingleSubmit(handleSubmit(handleLogin));
 
   async function handleLogin({ password }: SignInFormInput) {
-    if (pending.current) return;
-    pending.current = true;
     try {
       await login(password);
     } catch (error) {
@@ -41,17 +39,11 @@ export default function SignInForm({ login }: SignInFormProps) {
               : '로그인하지 못했습니다. 서버 연결을 확인하고 다시 시도해 주세요.',
         });
       }
-    } finally {
-      pending.current = false;
     }
   }
 
   return (
-    <form
-      method="post"
-      noValidate
-      onSubmit={event => void handleSubmit(handleLogin)(event)}
-    >
+    <form method="post" noValidate onSubmit={handleSignIn}>
       <label htmlFor="password" className="mb-2 block font-semibold">
         비밀번호
       </label>

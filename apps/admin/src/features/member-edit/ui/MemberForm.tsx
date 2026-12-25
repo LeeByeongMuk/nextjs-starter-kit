@@ -1,6 +1,7 @@
 import { roleLabels, statusLabels } from '@entities/member';
 import { Button, Input, ValidationError } from '@frontend-kit/ui';
-import { type FormEvent, useId, useRef } from 'react';
+import { useSingleSubmit } from '@shared/lib/useSingleSubmit';
+import { useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import type { MemberFormInput } from '../model/form';
@@ -76,17 +77,7 @@ export default function MemberForm({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useFormContext<MemberFormInput>();
-  const submitting = useRef(false);
-  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submitting.current) return;
-    submitting.current = true;
-    try {
-      await handleSubmit(onSave)(event);
-    } finally {
-      submitting.current = false;
-    }
-  };
+  const handleSave = useSingleSubmit(handleSubmit(onSave));
 
   return (
     <form noValidate onSubmit={handleSave} className="mt-5 space-y-4">
