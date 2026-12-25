@@ -1,5 +1,6 @@
 import { readPosts } from '@entities/post';
 import { jest } from '@jest/globals';
+import { saveCollection } from '@shared/lib/collection';
 import {
   fireEvent,
   render,
@@ -37,6 +38,22 @@ it('상세를 열면 주소에 선택이 남고 수정과 닫기는 목록 조�
   expect(router.state.location.search).toBe(
     '?category=notice&status=published'
   );
+});
+
+it('삭제 확인 중 다른 탭에서 제목만 바꾸고 수정 시각이 같아도 글을 남긴다', async () => {
+  mount('/posts?post=1');
+  const detail = await screen.findByRole('dialog');
+  fireEvent.click(within(detail).getByRole('button', { name: '삭제' }));
+  const [first, ...others] = readPosts();
+  const updated = { ...first, title: '다른 탭에서 바꾼 제목' };
+  saveCollection('posts', [updated, ...others]);
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: '삭제',
+    })
+  );
+  expect(await within(detail).findByRole('alert')).toHaveTextContent('최신 글');
+  expect(readPosts()[0]).toEqual(updated);
 });
 
 it('삭제를 취소하거나 저장에 실패하면 글이 남고 재시도 성공 후에는 사라진다', async () => {

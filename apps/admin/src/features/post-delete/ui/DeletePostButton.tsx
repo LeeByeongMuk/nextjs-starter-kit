@@ -1,6 +1,6 @@
-import { deletePost, type Post, postApi } from '@entities/post';
+import { deletePost, isPostConflict, type Post, postApi } from '@entities/post';
 import { Button, ConfirmDialog, toast } from '@frontend-kit/ui';
-import { AdminApiError, isApiMode } from '@shared/api/admin';
+import { isApiMode } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -37,7 +37,7 @@ export default function DeletePostButton({
       error => {
         setDeleting(false);
         setFailure(
-          error instanceof AdminApiError && [404, 409].includes(error.status)
+          isPostConflict(error)
             ? '게시글이 변경되었거나 이미 삭제되었습니다. 최신 글을 확인해 주세요.'
             : '게시글을 삭제하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.'
         );

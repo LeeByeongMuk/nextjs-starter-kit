@@ -1,3 +1,4 @@
+import { AdminApiError } from '@shared/api/admin';
 import { readCollection, saveCollection } from '@shared/lib/collection';
 import { z } from 'zod';
 
@@ -13,13 +14,23 @@ export function readPosts() {
   return readCollection('posts', PostsSchema, samplePosts);
 }
 
+class PostConflictError extends Error {}
+
+/** 저장 공간이나 연결 오류와 구분해 최신 글을 확인하도록 안내한다. */
+export function isPostConflict(error: unknown) {
+  return (
+    error instanceof PostConflictError ||
+    (error instanceof AdminApiError && [404, 409].includes(error.status))
+  );
+}
+
 function checkVersion(posts: Post[], original: Post) {
+  const latest = posts.find(post => post.id === original.id);
   if (
-    !posts.some(
-      post => post.id === original.id && post.updatedAt === original.updatedAt
-    )
+    !latest ||
+    PostSchema.keyof().options.some(field => latest[field] !== original[field])
   ) {
-    throw new Error('게시글이 변경되었거나 삭제되었습니다.');
+    throw new PostConflictError('게시글이 변경되었거나 삭제되었습니다.');
   }
 }
 

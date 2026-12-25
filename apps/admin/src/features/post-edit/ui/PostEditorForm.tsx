@@ -1,4 +1,5 @@
 import {
+  isPostConflict,
   type Post,
   postApi,
   PostDraftContext,
@@ -7,7 +8,7 @@ import {
   savePost,
 } from '@entities/post';
 import { ConfirmDialog, toast } from '@frontend-kit/ui';
-import { AdminApiError, isApiMode } from '@shared/api/admin';
+import { isApiMode } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
 import { useContext, useEffect, useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
@@ -97,10 +98,8 @@ export default function PostEditorForm({ post, listUrl }: PostEditorFormProps) {
         returnToList(id);
       },
       error => {
-        const stale =
-          error instanceof AdminApiError && [404, 409].includes(error.status);
         methods.setError('root.save', {
-          message: stale
+          message: isPostConflict(error)
             ? '게시글이 변경되었거나 삭제되었습니다. 작성한 내용을 복사한 뒤 최신 글을 확인해 주세요.'
             : isApiMode()
               ? '게시글을 저장하지 못했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.'

@@ -10,4 +10,4 @@ export {
   PostSchema,
   statusLabels,
 } from './model/form';
-export { deletePost, readPosts, savePost } from './model/posts';
+export { deletePost, isPostConflict, readPosts, savePost } from './model/posts';

@@ -1,5 +1,6 @@
 import { readPosts } from '@entities/post';
 import { jest } from '@jest/globals';
+import { saveCollection } from '@shared/lib/collection';
 import {
   fireEvent,
   render,
@@ -74,6 +75,20 @@ it('저장 실패 후 입력을 유지하고 재시도하면 새 게시글과 �
     status: 'published',
     category: 'update',
   });
+});
+
+it('수정 시각이 같아도 다른 탭에서 쓴 본문을 덮어쓰지 않고 입력을 유지한다', async () => {
+  mount('/posts/1/edit');
+  fireEvent.change(screen.getByLabelText('제목'), {
+    target: { value: '내가 입력한 제목' },
+  });
+  const [first, ...others] = readPosts();
+  const updated = { ...first, body: '다른 탭에서 작성한 본문' };
+  saveCollection('posts', [updated, ...others]);
+  fireEvent.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('최신 글');
+  expect(screen.getByLabelText('제목')).toHaveValue('내가 입력한 제목');
+  expect(readPosts()[0]).toEqual(updated);
 });
 
 it('기존 글의 제목만 바꾸면 본문과 작성자가 유지된다', async () => {
