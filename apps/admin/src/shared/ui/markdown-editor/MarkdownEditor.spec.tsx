@@ -102,6 +102,11 @@ it.each([
   ['alpha\n```\nbeta\n```', 'alpha\n```\nbeta\n```'],
   ['```\nbeta\n```', '```'],
   ['```js\nbeta\n```', '```js'],
+  ['```js\nbeta\n```', 'beta'],
+  ['~~~js\nbeta\n~~~', 'eta'],
+  ['~~~js\nbeta\n~~~', '~~~'],
+  ['> ```js\n> beta\n> ```', 'beta'],
+  ['    beta', 'beta'],
   ['- ```js\n  beta\n  ```', '- ```js'],
 ])('코드 블록의 경계와 다음 문단을 유지한다 (%s, %s)', (block, selected) => {
   const text = block + '\n\n다음 문단';

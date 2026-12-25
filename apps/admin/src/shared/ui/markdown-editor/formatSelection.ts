@@ -68,6 +68,7 @@ function scanTicks(paragraph: string) {
 
 interface MarkdownNode {
   type: string;
+  value?: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
   children?: MarkdownNode[];
 }
@@ -124,9 +125,12 @@ function codeContext(value: string, from: number, to: number) {
       offset = start;
   }
 
-  if (paragraph.includes('`') || value[to] === '`') {
+  if (/`|~~~| {4}|\t/.test(value)) {
     inspectMarkdown(value, (node, start, end) => {
       findBlock(node, start, end);
+      // 본문 없이 단독으로 입력한 표식은 그 자체를 인라인 코드로 감쌀 수 있다.
+      if (node.type === 'code' && start < to && from < end)
+        inside ||= !!node.value || value.slice(start, end).includes('\n');
       if (node.type === 'inlineCode') {
         inside ||= start < from && to < end;
         opens ||= start === to;
