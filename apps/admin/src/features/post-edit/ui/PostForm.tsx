@@ -4,6 +4,7 @@ import {
   statusLabels,
 } from '@entities/post';
 import { Button, Input, ValidationError } from '@frontend-kit/ui';
+import { useSingleSubmit } from '@shared/lib/useSingleSubmit';
 import { MarkdownEditor } from '@shared/ui/markdown-editor';
 import { Controller, useFormContext } from 'react-hook-form';
 
@@ -25,9 +26,10 @@ export default function PostForm({ onSave, onCancel }: PostFormProps) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useFormContext<PostFormInput>();
+  const handleSave = useSingleSubmit(handleSubmit(onSave));
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSave)} className="mt-6 space-y-5">
+    <form noValidate onSubmit={handleSave} className="mt-6 space-y-5">
       <div>
         <label htmlFor="title" className="mb-2 block text-sm font-semibold">
           제목
