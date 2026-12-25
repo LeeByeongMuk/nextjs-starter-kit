@@ -24,12 +24,14 @@ export default function PostDetailActions({
       </Button>
       {isEditable && (
         <>
-          <Link
-            href={`/post/${id}/update`}
-            className="inline-flex min-h-11 items-center rounded bg-accent px-5 py-2 text-sm font-semibold text-inverse hover:bg-accent-hover"
-          >
-            수정
-          </Link>
+          {!isDeleteDisabled && (
+            <Link
+              href={`/post/${id}/update`}
+              className="inline-flex min-h-11 items-center rounded bg-accent px-5 py-2 text-sm font-semibold text-inverse hover:bg-accent-hover"
+            >
+              수정
+            </Link>
+          )}
           <button
             type="button"
             aria-disabled={isDeleteDisabled}

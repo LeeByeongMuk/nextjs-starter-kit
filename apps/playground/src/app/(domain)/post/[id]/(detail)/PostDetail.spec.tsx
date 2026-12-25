@@ -562,6 +562,7 @@ describe('게시글 상세 페이지 테스트', () => {
 
       await waitFor(() => expect(deleteRequest).toHaveBeenCalledWith('1'));
       expect(trigger).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
       expect(trigger).toHaveFocus();
       fireEvent.click(trigger);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -617,6 +618,10 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(mockPush).not.toHaveBeenCalled();
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-disabled', 'false');
+      expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute(
+        'href',
+        '/post/1/update'
+      );
 
       const retry = await openConfirm();
       fireEvent.click(within(retry).getByRole('button', { name: '삭제' }));
