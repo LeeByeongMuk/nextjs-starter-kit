@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 
 import {
   assembleBundle,
@@ -610,6 +610,36 @@ describe('패키징 재시도와 정리', () => {
       expect(() => writeTemplate(snapshot, file)).toThrow('보존');
     }
   );
+
+  test('다음 형식으로 패키징할 때 같은 Next 원본의 부분 복사본만 보관한다', () => {
+    expect(withoutLinks('stop').status).not.toBe(0);
+    const partial = readFileSync(file);
+    const next = { format: 1, files: {} };
+    const upgraded = { format: 2, templates: { next, admin: next } };
+    const changed = {
+      format: 2,
+      templates: { next: { ...next, files: { changed: 'YQ==' } }, admin: next },
+    };
+    expect(() => writeTemplate(changed, file)).toThrow('보존');
+    expect(readFileSync(file)).toEqual(partial);
+    const warn = import.meta.jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => {});
+    try {
+      writeTemplate(upgraded, file);
+      expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(upgraded));
+      cleanTemplate(upgraded, file);
+      expect(existsSync(file)).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const saved = warn.mock.calls[0][0].split(': ').at(-1);
+      expect(readFileSync(saved)).toEqual(partial);
+      expect(readFileSync(join(dirname(saved), 'source.json'), 'utf8')).toBe(
+        JSON.stringify(next)
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
 
   test.each(['space', 'space-partial', 'tail-error'])(
     '첫 쓰기나 마지막 쓰기에 실패하면 다음 실행에서 다시 패키징한다 (%s)',

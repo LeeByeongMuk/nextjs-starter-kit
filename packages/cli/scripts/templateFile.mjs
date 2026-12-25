@@ -83,7 +83,7 @@ function sameCreation(file, stat, time, fallback) {
   }
 }
 
-function interruptedCopy(file, bytes, target) {
+function interruptedCopy(file, bytes) {
   const stat = lstatSync(file, { bigint: true });
   if (
     !stat.isFile() ||
@@ -93,13 +93,13 @@ function interruptedCopy(file, bytes, target) {
   )
     return false;
   const receipt = findStage(
-    dirname(target),
+    dirname(file),
     name => name.startsWith('copy-'),
     (source, path) => {
       const match = /^copy-(\d+)-(\d+)(c?)-(.+)$/u.exec(basename(path));
       if (
         !match ||
-        match[4] !== basename(target) ||
+        match[4] !== basename(file) ||
         BigInt(match[1]) !== stat.ino ||
         source.nlink !== 1n ||
         source.size !== BigInt(bytes.length)
@@ -150,8 +150,13 @@ function removeGenerated(file, expected, retry = false) {
   if (!lstatSync(file, { throwIfNoEntry: false })) return;
   const parent = dirname(file);
   const complete = matches(file, expected, parent);
-  const receipt =
-    !complete && retry && interruptedCopy(file, expected[0], file);
+  let receipt;
+  if (!complete && retry) {
+    for (const bytes of expected) {
+      receipt = interruptedCopy(file, bytes);
+      if (receipt) break;
+    }
+  }
   if (!complete && !receipt) throw new Error(preserve);
 
   // 첫 검사 후 경로가 바뀌어도 실제로 옮긴 파일만 다시 확인해 삭제한다.
