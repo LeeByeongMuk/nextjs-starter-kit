@@ -316,8 +316,15 @@ describe('게시글 상세 페이지 테스트', () => {
       try {
         fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
         await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        expect(
+          await screen.findByText('연결되면 게시글 삭제를 요청합니다.')
+        ).toHaveAttribute('role', 'status');
+        expect(deleteRequest).not.toHaveBeenCalled();
         (useParams as jest.Mock).mockReturnValue({ id: '2' });
         view.rerender(<PostDetail />);
+        expect(
+          screen.queryByText('연결되면 게시글 삭제를 요청합니다.')
+        ).toBeNull();
       } finally {
         act(() => onlineManager.setOnline(true));
       }
@@ -392,6 +399,38 @@ describe('게시글 상세 페이지 테스트', () => {
       }
     );
 
+    test('연결 대기 중 같은 글을 다시 열면 조회와 삭제를 구분하고 실패 후 안내를 닫는다', async () => {
+      const deletion = Promise.withResolvers<Response>();
+      const remove = jest.fn(() => deletion.promise);
+      server.use(http.delete(getHandlerURI('/api/posts/1'), () => remove()));
+      const confirm = await openConfirm();
+      onlineManager.setOnline(false);
+      try {
+        fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
+        await waitFor(() => expect(queryClient.isMutating()).toBe(1));
+        view.unmount();
+        view = render(<PostDetail />, { wrapper });
+        expect(await screen.findByRole('status')).toHaveTextContent(
+          '연결되면 게시글 삭제를 요청합니다.'
+        );
+        expect(screen.queryByRole('article')).toBeNull();
+        expect(remove).not.toHaveBeenCalled();
+        act(() => onlineManager.setOnline(true));
+        expect(
+          await screen.findByText('게시글을 삭제하는 중입니다.')
+        ).toBeVisible();
+        await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+      } finally {
+        act(() => onlineManager.setOnline(true));
+        deletion.resolve(new HttpResponse(null, { status: 500 }));
+      }
+      expect(await screen.findByRole('article')).toBeVisible();
+      expect(screen.queryByText('게시글을 삭제하는 중입니다.')).toBeNull();
+      expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
     test('재진입 중 삭제가 실패하면 본문과 편집 동작이 돌아온다', async () => {
       const deletion = Promise.withResolvers<Response>();
       const remove = jest.fn(() => deletion.promise);
@@ -405,8 +444,10 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(screen.queryByRole('article')).toBeNull();
       expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
       expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+      expect(screen.getByText('게시글을 삭제하는 중입니다.')).toBeVisible();
       deletion.resolve(new HttpResponse(null, { status: 500 }));
       expect(await screen.findByRole('article')).toBeVisible();
+      expect(screen.queryByText('게시글을 삭제하는 중입니다.')).toBeNull();
       expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
       expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled();
       expect(mockPush).not.toHaveBeenCalled();
@@ -564,6 +605,7 @@ describe('게시글 상세 페이지 테스트', () => {
       expect(trigger).toHaveAttribute('aria-disabled', 'true');
       expect(screen.queryByRole('link', { name: '수정' })).toBeNull();
       expect(trigger).toHaveFocus();
+      expect(screen.getByText('게시글을 삭제하는 중입니다.')).toBeVisible();
       fireEvent.click(trigger);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(mockPush).not.toHaveBeenCalled();

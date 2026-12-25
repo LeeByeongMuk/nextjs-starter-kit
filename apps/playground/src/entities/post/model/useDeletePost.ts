@@ -1,11 +1,7 @@
 'use client';
 
 import { toast } from '@frontend-kit/ui';
-import {
-  useIsMutating,
-  useMutation,
-  useMutationState,
-} from '@tanstack/react-query';
+import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { fetchDeletePost } from '../api/postDeleteServices';
@@ -28,7 +24,10 @@ export function useDeletedDuringVisit(id: number) {
 /** 게시글을 삭제하고 완료를 알린다. */
 export default function useDeletePost(id: number) {
   const mutationKey = deleteKey(id);
-  const pendingCount = useIsMutating({ mutationKey });
+  const pending = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: mutation => (mutation.state.isPaused ? 'paused' : 'sending'),
+  });
   const { mutate, isPending, isSuccess } = useMutation({
     mutationKey,
     mutationFn: fetchDeletePost,
@@ -42,6 +41,7 @@ export default function useDeletePost(id: number) {
   return {
     mutate,
     isDeleteDisabled: isPending || isSuccess,
-    deletingElsewhere: !isPending && pendingCount > 0,
+    deletingElsewhere: !isPending && pending.length > 0,
+    deleteProgress: pending[0],
   };
 }

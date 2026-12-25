@@ -31,6 +31,7 @@ function PostDetailContent({ deleted }: { deleted: boolean }) {
     post,
     isError,
     isOffline,
+    deleteProgress,
     isLoading,
     isFetching,
     canEdit,
@@ -66,9 +67,16 @@ function PostDetailContent({ deleted }: { deleted: boolean }) {
       >
         <span aria-hidden="true">←</span> 게시판
       </Link>
-      {isOffline ? (
+      {deleteProgress ? (
+        <p role="status">
+          {deleteProgress === 'paused'
+            ? '연결되면 게시글 삭제를 요청합니다.'
+            : '게시글을 삭제하는 중입니다.'}
+        </p>
+      ) : isOffline ? (
         <p role="status">네트워크에 연결되면 게시글을 불러옵니다.</p>
-      ) : (
+      ) : null}
+      {!isOffline && (
         <PostDetail post={post} isLoading={isFetching || isLoading} />
       )}
 
