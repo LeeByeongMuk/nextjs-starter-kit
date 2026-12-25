@@ -22,6 +22,70 @@ test('기본 모드는 브라우저 저장을 사용하고 서버 요청은 같�
   expect(headers.has('Content-Type')).toBe(false);
 });
 
+test.each(['응답 전', '본문 수신 중'])(
+  '조회 %s에 시간 제한을 넘기면 취소 이유를 유지하고 재요청하지 않는다',
+  async phase => {
+    const timeout = new AbortController();
+    const caller = new AbortController();
+    const reason = new DOMException('조회 시간 초과', 'TimeoutError');
+    jest.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal);
+    const fetchApi = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => {
+        const abort = () => {
+          timeout.abort(reason);
+          throw new Error('연결이 끊겼습니다.');
+        };
+        if (phase === '응답 전') return abort();
+        const response = Response.json({});
+        jest.spyOn(response, 'json').mockImplementation(async () => abort());
+        return response;
+      });
+    await expect(
+      requestAdmin('/posts/1', { signal: caller.signal })
+    ).rejects.toBe(reason);
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(15_000);
+    expect(fetchApi.mock.calls[0][1]?.signal?.reason).toBe(reason);
+    expect(caller.signal.aborted).toBe(false);
+    expect(fetchApi).toHaveBeenCalledTimes(1);
+  }
+);
+
+test('조회 취소가 먼저면 시간 제한이나 뒤늦은 미인증 응답이 세션에 영향을 주지 않는다', async () => {
+  const caller = new AbortController();
+  const timeout = new AbortController();
+  jest.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    caller.abort();
+    timeout.abort();
+    return Response.json({}, { status: 401 });
+  });
+  const expire = jest.fn();
+  const stop = watchUnauthorized(expire);
+  try {
+    await expect(
+      requestAdmin('/members', { signal: caller.signal })
+    ).rejects.toBe(caller.signal.reason);
+    expect(expire).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
+test.each(['POST', 'PUT', 'DELETE'])(
+  '%s 요청에는 조회 시간 제한을 적용하지 않는다',
+  async method => {
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
+    const { signal } = new AbortController();
+    const send = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({}));
+    await requestAdmin('/posts', { method, signal });
+    expect(send.mock.calls[0][1]?.signal).toBe(signal);
+    expect(timeout).not.toHaveBeenCalled();
+  }
+);
+
 test('JSON 변경 요청의 충돌 코드를 보존한다', async () => {
   const fetchApi = jest
     .spyOn(globalThis, 'fetch')

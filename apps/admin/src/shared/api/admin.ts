@@ -22,6 +22,13 @@ export function watchUnauthorized(listener: () => void) {
   };
 }
 
+// 변경 요청은 중단한 뒤에도 서버에 반영될 수 있어 조회에만 시간 제한을 둔다.
+function requestSignal({ method = 'GET', signal }: RequestInit) {
+  if (method.toUpperCase() !== 'GET') return signal;
+  const timeout = AbortSignal.timeout(15_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 export async function requestAdmin(
   path: string,
   options: RequestInit = {}
@@ -30,34 +37,39 @@ export async function requestAdmin(
   headers.set('X-Admin-Request', '1');
   if (options.body != null) headers.set('Content-Type', 'application/json');
   const listener = onUnauthorized;
+  const signal = requestSignal(options);
   let response;
   try {
     response = await fetch('/api' + path, {
       ...options,
+      signal,
       headers,
       credentials: 'same-origin',
       mode: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
     });
-  } catch (error) {
-    if (options.signal?.aborted) throw error;
+  } catch {
+    signal?.throwIfAborted();
     throw new AdminApiError(0, 'NETWORK_ERROR');
   }
 
+  signal?.throwIfAborted();
   // 이전 세션의 늦은 응답이 새 로그인을 취소하지 않게 한다.
   if (
     response.status === 401 &&
     path !== '/session' &&
-    listener === onUnauthorized &&
-    !options.signal?.aborted
+    listener === onUnauthorized
   ) {
     listener?.();
   }
-  return readResponse(response);
+  return readResponse(response, signal);
 }
 
-async function readResponse(response: Response): Promise<unknown> {
+async function readResponse(
+  response: Response,
+  signal?: AbortSignal | null
+): Promise<unknown> {
   if (
     response.headers
       .get('content-type')
@@ -71,8 +83,10 @@ async function readResponse(response: Response): Promise<unknown> {
   try {
     data = await response.json();
   } catch {
+    signal?.throwIfAborted();
     throw new AdminApiError(response.status, 'INVALID_RESPONSE');
   }
+  signal?.throwIfAborted();
   if (!response.ok) {
     const code =
       data &&
