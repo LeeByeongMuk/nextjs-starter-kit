@@ -12,8 +12,14 @@ export function invalidatePostQueries(
     predicate: ({ queryKey: [, params] }) =>
       !Object.hasOwn(params ?? {}, 'visit'),
   });
+  const detail = { queryKey: ['post', { id }] };
+  if (deleted) {
+    // 상세 화면을 다시 열었을 때 진행 중인 조회가 삭제 전 본문을 되살리지 않도록 한다.
+    void client.cancelQueries(detail);
+    client.setQueriesData(detail, () => null);
+  }
   void client.invalidateQueries({
-    queryKey: ['post', { id }],
+    ...detail,
     refetchType: deleted ? 'none' : 'active',
   });
 }

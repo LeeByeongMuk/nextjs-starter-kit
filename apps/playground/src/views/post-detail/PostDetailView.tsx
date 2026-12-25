@@ -1,6 +1,7 @@
 'use client';
 
 import { useSessionUserId } from '@entities/auth';
+import { useDeletedDuringVisit } from '@entities/post';
 import {
   PostDetail,
   PostDetailActions,
@@ -13,11 +14,18 @@ import { useParams } from 'next/navigation';
 /** 조회 오류와 로딩을 분리한 읽기 화면이다. */
 export default function PostDetailView() {
   const { id } = useParams<{ id: string }>();
-  const userId = useSessionUserId();
-  return <PostDetailContent key={JSON.stringify({ id, userId })} />;
+  return <PostVisit key={id} id={Number(id)} />;
 }
 
-function PostDetailContent() {
+function PostVisit({ id }: { id: number }) {
+  const userId = useSessionUserId();
+  const deleted = useDeletedDuringVisit(id);
+  return (
+    <PostDetailContent key={JSON.stringify({ userId })} deleted={deleted} />
+  );
+}
+
+function PostDetailContent({ deleted }: { deleted: boolean }) {
   const {
     id,
     post,
@@ -32,7 +40,7 @@ function PostDetailContent() {
     handleDeletePost,
     handleCancelDeletePost,
     handleConfirmDeletePost,
-  } = usePostDetail();
+  } = usePostDetail(deleted);
 
   if (isError)
     return (
