@@ -116,6 +116,16 @@ function codeContext(value: string, from: number, to: number) {
   let opens = false;
   let closed = false;
 
+  function overlapsCodeBlock(node: MarkdownNode, start: number, end: number) {
+    // 본문 없이 단독으로 입력한 표식은 그 자체를 인라인 코드로 감쌀 수 있다.
+    return (
+      node.type === 'code' &&
+      start < to &&
+      from < end &&
+      (!!node.value || value.slice(start, end).includes('\n'))
+    );
+  }
+
   function findBlock(node: MarkdownNode, start: number, end: number) {
     if (
       start <= from &&
@@ -128,9 +138,7 @@ function codeContext(value: string, from: number, to: number) {
   if (/`|~~~| {4}|\t/.test(value)) {
     inspectMarkdown(value, (node, start, end) => {
       findBlock(node, start, end);
-      // 본문 없이 단독으로 입력한 표식은 그 자체를 인라인 코드로 감쌀 수 있다.
-      if (node.type === 'code' && start < to && from < end)
-        inside ||= !!node.value || value.slice(start, end).includes('\n');
+      inside ||= overlapsCodeBlock(node, start, end);
       if (node.type === 'inlineCode') {
         inside ||= start < from && to < end;
         opens ||= start === to;
