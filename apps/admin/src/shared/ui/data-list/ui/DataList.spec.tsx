@@ -339,6 +339,49 @@ test('추가 조회가 실패해도 첫 묶음을 유지하고 실패한 페이�
   ]);
 });
 
+test.each([
+  { reason: '첫 페이지에 있던 ID', page: 3 },
+  { reason: '앞 페이지와 다른 총건수', page: 2 },
+])(
+  '같은 버전의 $reason는 추가하지 않고 해당 페이지부터 복구한다',
+  async ({ page }) => {
+    const invalid = serverPage(page);
+    if (page === 3) invalid.items[0] = { ...invalid.items[0], id: items[0].id };
+    else invalid.total -= 1;
+    const load = jest.fn<LoadPage>(async params => {
+      const requested = Number(params.get('page'));
+      return requested === page ? invalid : serverPage(requested);
+    });
+    renderList('?mode=more&page=' + page, [], load);
+    await screen.findByRole('alert');
+    expect(screen.getAllByRole('row')).toHaveLength((page - 1) * 8 + 1);
+    expect(screen.getByText('Item 1')).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(page);
+    load.mockResolvedValueOnce(serverPage(page));
+    click('다시 시도');
+    await screen.findByText(page === 3 ? 'Item 19' : 'Item 16');
+    expect(load).toHaveBeenCalledTimes(page + 1);
+    expect(load.mock.calls[page][0].get('page')).toBe(String(page));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  }
+);
+
+test('요청한 페이지가 있는데 다른 페이지가 오면 표시하지 않고 재시도한다', async () => {
+  const load = jest
+    .fn<LoadPage>()
+    .mockResolvedValueOnce(serverPage(1))
+    .mockResolvedValueOnce(serverPage(2));
+  renderList('?page=2', [], load);
+  await screen.findByRole('alert');
+  expect(screen.queryByText('Item 1')).not.toBeInTheDocument();
+  click('다시 시도');
+  await screen.findByText('Item 9');
+  expect(load.mock.calls.map(([params]) => params.get('page'))).toEqual([
+    '2',
+    '2',
+  ]);
+});
+
 test('이전 요청을 취소하고 늦은 응답이 필터 결과를 바꾸지 않게 한다', async () => {
   const delayed = Promise.withResolvers<ListPage<Item>>();
   const load = jest
@@ -404,7 +447,7 @@ test('행이 렌더된 뒤 알리고 콜백이 바뀌어도 갱신 키가 바뀔
   const load = jest
     .fn<LoadPage>()
     .mockResolvedValueOnce(serverPage(3))
-    .mockResolvedValueOnce(serverPage(1));
+    .mockResolvedValueOnce({ ...serverPage(1), total: 8 });
   function list(refreshKey: number) {
     return (
       <MemoryRouter initialEntries={['/?page=9999']}>

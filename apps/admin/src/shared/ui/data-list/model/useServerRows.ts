@@ -35,7 +35,7 @@ function previousRows<T>(
     return result.data;
 }
 
-export default function useServerRows<T>({
+export default function useServerRows<T extends { id: string }>({
   search,
   page,
   more,
@@ -59,6 +59,7 @@ export default function useServerRows<T>({
       // StrictMode에서 바로 정리되는 첫 효과는 요청을 시작하지 않는다.
       await Promise.resolve();
       let data = previous;
+      const seen = new Set(data?.items.map(item => item.id));
       let restarted = false;
       try {
         while (!signal.aborted) {
@@ -71,6 +72,7 @@ export default function useServerRows<T>({
           // 변경 도중에는 한 번만 처음부터 읽고, 계속 바뀌면 사용자가 재시도한다.
           if (data && incoming.revision !== data.revision) {
             data = undefined;
+            seen.clear();
             if (restarted) throw new Error('목록이 다시 바뀌었습니다.');
             restarted = true;
             continue;
@@ -78,9 +80,17 @@ export default function useServerRows<T>({
           if (
             !Number.isSafeInteger(incoming.total) ||
             incoming.total < 0 ||
-            (more && incoming.page !== next)
+            incoming.page !==
+              (more ? next : Math.min(next, pageCount(incoming.total))) ||
+            (data && incoming.total !== data.total)
           )
             throw new Error('잘못된 페이지입니다.');
+          if (more) {
+            for (const { id } of incoming.items) {
+              if (seen.has(id)) throw new Error('중복된 항목입니다.');
+              seen.add(id);
+            }
+          }
           data = data
             ? { ...incoming, items: data.items.concat(incoming.items) }
             : incoming;
