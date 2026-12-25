@@ -1,4 +1,8 @@
-import { MAX_SEARCH_LENGTH, PAGE_SIZE } from '@shared/config/pagination';
+import {
+  MAX_SEARCH_LENGTH,
+  PAGE_SIZE,
+  pageCount,
+} from '@shared/config/pagination';
 import {
   type ColumnDef,
   createPaginatedRowModel,
@@ -88,7 +92,7 @@ export default function useListRows<T extends { id: string }>({
     );
   }, [items, searchText, query, activeFilters, loadPage]);
 
-  const pages = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+  const pages = pageCount(data.length);
   const pageParam = params.get('page') ?? '';
   const requested = /^[1-9]\d*$/.test(pageParam) ? Number(pageParam) : 1;
   const page = Math.min(requested, pages);

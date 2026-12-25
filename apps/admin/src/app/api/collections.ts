@@ -12,7 +12,7 @@ import {
   samplePosts,
   statusLabels as postStatus,
 } from '@entities/post';
-import { PAGE_SIZE } from '@shared/config/pagination';
+import { PAGE_SIZE, pageCount } from '@shared/config/pagination';
 
 import { ApiError } from './http';
 import {
@@ -47,7 +47,7 @@ function paginate<T>(
     );
   }
   const total = rows.length;
-  const page = Math.min(query.page, Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const page = Math.min(query.page, pageCount(total));
   const offset = (page - 1) * PAGE_SIZE;
   return {
     items: rows.slice(offset, offset + PAGE_SIZE),

@@ -1,4 +1,4 @@
-import { PAGE_SIZE } from '@shared/config/pagination';
+import { hasPageSize, PAGE_SIZE } from '@shared/config/pagination';
 import { z } from 'zod';
 
 import { AdminApiError, requestAdmin } from './admin';
@@ -31,10 +31,8 @@ export function createResource<Item extends { id: string }, Fields>(
   async function list(params: URLSearchParams, signal: AbortSignal) {
     const data = await requestAdmin(`${path}?${params}`, { signal });
     const page = PageResSchema.parse(data);
-    const offset = (page.page - 1) * PAGE_SIZE;
     if (
-      page.page > Math.max(1, Math.ceil(page.total / PAGE_SIZE)) ||
-      page.items.length !== Math.min(PAGE_SIZE, page.total - offset) ||
+      !hasPageSize(page.total, page.page, page.items.length) ||
       new Set(page.items.map(item => item.id)).size !== page.items.length
     )
       throw new Error('목록과 페이지 정보가 일치하지 않습니다.');
