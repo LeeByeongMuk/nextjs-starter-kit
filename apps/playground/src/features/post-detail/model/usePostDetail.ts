@@ -14,7 +14,8 @@ export default function usePostDetail(deleted: boolean) {
   const id = Number(params.id);
   const userId = useSessionUserId();
 
-  const { mutate, isDeleteDisabled, deletingElsewhere } = useDeletePost(id);
+  const { mutate, isDeleteDisabled, deletingElsewhere, deleteProgress } =
+    useDeletePost(id);
   // 재연결하면 대기하던 삭제가 먼저 끝난다. 이어서 다시 조회하면 화면을 옮기기 전에 오류가 보인다.
   const {
     data: response,
@@ -74,6 +75,7 @@ export default function usePostDetail(deleted: boolean) {
         (data === null && !isDeleteDisabled && !isFetching && !isPaused)),
     isLoading: waiting || isPostPending || isPaused,
     isOffline: isPaused,
+    deleteProgress: userId ? deleteProgress : undefined,
     isFetching,
     canEdit,
     isDeleteDisabled,
