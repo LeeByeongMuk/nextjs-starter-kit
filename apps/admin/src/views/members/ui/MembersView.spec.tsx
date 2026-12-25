@@ -118,10 +118,70 @@ test('등록 시 빈 이름과 잘못된 이메일 및 대소문자만 다른 �
   await waitForClose();
   const row = screen.getByRole('button', { name: /고은솔/ });
   expect(row).toHaveTextContent('eunsol.ko@example.com');
+  expect(row).toHaveFocus();
   fireEvent.click(row);
   const created = await getDialog();
   expect(created.getByLabelText('역할')).toHaveValue('member');
   expect(created.getByLabelText('상태')).toHaveValue('pending');
+});
+
+test('현재 필터에 없는 회원을 등록하면 검색 조건과 등록 버튼의 초점을 유지한다', async () => {
+  const { router } = renderMembers('?status=active');
+  fireEvent.click(screen.getByRole('button', { name: '회원 등록' }));
+  const dialog = await getDialog('회원 등록');
+  fireEvent.change(dialog.getByLabelText('이름'), {
+    target: { value: '대기 회원' },
+  });
+  fireEvent.change(dialog.getByLabelText('이메일'), {
+    target: { value: 'pending@example.com' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: '등록' }));
+  await waitForClose();
+  expect(router.state.location.search).toBe('?status=active');
+  expect(screen.queryByRole('button', { name: /대기 회원/ })).toBeNull();
+  expect(screen.getByRole('button', { name: '회원 등록' })).toHaveFocus();
+});
+
+test('서버에서 등록한 회원은 목록을 다시 읽은 뒤 응답 ID로 초점을 찾는다', async () => {
+  const fields = {
+    name: '가상 회원',
+    email: 'focus@example.com',
+    role: 'member',
+    status: 'pending',
+  };
+  const saved = { ...fields, id: '48', version: '1', joinedAt: '2026-12-24' };
+  const refresh = Promise.withResolvers<Response>();
+  const api = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      Response.json({ items: [], total: 0, page: 1, revision: '1' })
+    )
+    .mockResolvedValueOnce(Response.json(saved))
+    .mockReturnValueOnce(refresh.promise);
+  Object.assign(globalThis, { __ADMIN_API__: true });
+  try {
+    renderMembers();
+    await screen.findByText('등록된 회원이 없습니다.');
+    fireEvent.click(screen.getByRole('button', { name: '회원 등록' }));
+    const dialog = await getDialog('회원 등록');
+    fireEvent.change(dialog.getByLabelText('이름'), {
+      target: { value: fields.name },
+    });
+    fireEvent.change(dialog.getByLabelText('이메일'), {
+      target: { value: fields.email },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: '등록' }));
+    await waitForClose();
+    expect(screen.getByRole('button', { name: '회원 등록' })).toHaveFocus();
+    refresh.resolve(
+      Response.json({ items: [saved], total: 1, page: 1, revision: '2' })
+    );
+    const row = await screen.findByRole('button', { name: /가상 회원/ });
+    expect(row).toHaveFocus();
+  } finally {
+    api.mockRestore();
+    Object.assign(globalThis, { __ADMIN_API__: false });
+  }
 });
 
 test('저장에 실패해도 수정값을 유지하고 다시 저장할 수 있다', async () => {

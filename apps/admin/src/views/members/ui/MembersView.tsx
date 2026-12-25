@@ -195,8 +195,9 @@ export function MembersView() {
             open={selected !== null}
             creating={selected === 'new'}
             member={member}
-            onSaved={next => {
-              if (!next) savedId.current = selected;
+            onSaved={(id, next) => {
+              previous.current = id;
+              if (!next) savedId.current = id;
               update(next);
             }}
             onClose={close}

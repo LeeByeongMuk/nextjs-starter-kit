@@ -14,7 +14,7 @@ interface MemberDialogProps {
   creating: boolean;
   member?: Member;
   onClose: () => void;
-  onSaved: (members?: Member[]) => void;
+  onSaved: (id: string, members?: Member[]) => void;
 }
 
 /** 회원 정보 저장이 실패해도 대화상자에 입력값을 남겨 재시도할 수 있게 한다. */
@@ -54,12 +54,13 @@ export function MemberDialog({
       async () => {
         if (!server) return saveMember(fields, member);
         if (creating) requestId.current ??= crypto.randomUUID();
-        await memberApi.save(fields, member, requestId.current);
+        const { id } = await memberApi.save(fields, member, requestId.current);
+        return { status: 'saved', id, members: undefined } as const;
       },
       next => {
-        if (next?.status === 'stale') return stale();
-        if (next?.status === 'duplicate') return duplicate();
-        onSaved(next?.members);
+        if (next.status === 'stale') return stale();
+        if (next.status === 'duplicate') return duplicate();
+        onSaved(next.id, next.members);
         toast.success(
           creating ? '회원을 등록했습니다.' : '회원 정보를 저장했습니다.'
         );

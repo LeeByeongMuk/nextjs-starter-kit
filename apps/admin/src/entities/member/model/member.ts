@@ -97,24 +97,17 @@ export function saveMember(
     )
   )
     return { status: 'duplicate' } as const;
+  const savedId =
+    id ??
+    String(
+      members.reduce((max, member) => Math.max(max, Number(member.id)), 0) + 1
+    );
   const next = id
     ? members.map(member =>
         member.id === id ? { ...member, ...fields } : member
       )
-    : [
-        {
-          ...fields,
-          id: String(
-            members.reduce(
-              (max, member) => Math.max(max, Number(member.id)),
-              0
-            ) + 1
-          ),
-          joinedAt: today(),
-        },
-        ...members,
-      ];
+    : [{ ...fields, id: savedId, joinedAt: today() }, ...members];
   const checked = MembersSchema.parse(next);
   saveCollection('members', checked);
-  return { status: 'saved', members: checked } as const;
+  return { status: 'saved', id: savedId, members: checked } as const;
 }

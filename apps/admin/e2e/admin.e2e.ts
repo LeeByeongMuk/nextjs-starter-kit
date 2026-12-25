@@ -684,9 +684,9 @@ test('회원 등록 응답을 잃어도 같은 창에서 다시 등록하면 한
   await expect(email).toHaveValue('retry@example.com');
   await button(page, '등록').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /등록 재시도/ })).toHaveCount(
-    1
-  );
+  const saved = page.getByRole('button', { name: /등록 재시도/ });
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toBeFocused();
   await button(page, '회원 등록').click();
   await page.getByLabel('이름', { exact: true }).fill('등록 재시도');
   await email.fill('retry@example.com');
