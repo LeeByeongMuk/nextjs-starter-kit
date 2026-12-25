@@ -59,6 +59,7 @@ function paginate<T>(
 
 function createTable<T extends { id: string }>(seed: T[]) {
   const rows = seed.map(row => ({ ...row, version: randomUUID() }));
+  const creations = new Map<string, { id: string; version: string }>();
   let revision = randomUUID();
 
   function get(id: string) {
@@ -73,10 +74,25 @@ function createTable<T extends { id: string }>(seed: T[]) {
     return row;
   }
 
-  function save(data: T, previous?: (typeof rows)[number]) {
+  function replay(requestId: string | undefined, fields: Partial<T>) {
+    const receipt = requestId && creations.get(requestId);
+    if (!receipt) return;
+    const saved = current(receipt.id, receipt.version);
+    for (const key in fields) {
+      if (Object.hasOwn(fields, key) && fields[key] !== saved[key])
+        throw new ApiError(409, 'stale');
+    }
+    return saved;
+  }
+
+  function save(data: T, previous?: (typeof rows)[number], requestId?: string) {
     const next = { ...data, version: randomUUID() };
     if (previous) rows[rows.indexOf(previous)] = next;
-    else rows.unshift(next);
+    else {
+      rows.unshift(next);
+      if (requestId)
+        creations.set(requestId, { id: next.id, version: next.version });
+    }
     revision = randomUUID();
     return next;
   }
@@ -92,6 +108,7 @@ function createTable<T extends { id: string }>(seed: T[]) {
     rows,
     get,
     current,
+    replay,
     save,
     remove,
     get revision() {
@@ -104,7 +121,6 @@ function createTable<T extends { id: string }>(seed: T[]) {
 export function createCollections() {
   const members = createTable(sampleMembers);
   const posts = createTable(samplePosts);
-  const creations = new Map<string, { id: string; version: string }>();
   let nextMemberId =
     Math.max(0, ...members.rows.map(member => Number(member.id))) + 1;
 
@@ -147,9 +163,11 @@ export function createCollections() {
   }
 
   function saveMember(body: unknown, id?: string) {
-    const { version, ...fields } = id
-      ? parse(UpdateMemberReqSchema, body)
+    const { version, requestId, ...fields } = id
+      ? { ...parse(UpdateMemberReqSchema, body), requestId: undefined }
       : { ...parse(CreateMemberReqSchema, body), version: undefined };
+    const saved = members.replay(requestId, fields);
+    if (saved) return saved;
     const previous = id && version ? members.current(id, version) : undefined;
     if (
       members.rows.some(
@@ -167,26 +185,15 @@ export function createCollections() {
         previous?.joinedAt ??
         new Intl.DateTimeFormat('sv-SE').format(new Date()),
     };
-    return members.save(member, previous);
+    return members.save(member, previous, requestId);
   }
 
   function savePost(body: unknown, id?: string) {
     const { version, requestId, ...fields } = id
       ? { ...parse(UpdatePostReqSchema, body), requestId: undefined }
       : { ...parse(CreatePostReqSchema, body), version: undefined };
-    const receipt = requestId && creations.get(requestId);
-    if (receipt) {
-      const saved = posts.current(receipt.id, receipt.version);
-      if (
-        saved.title !== fields.title ||
-        saved.body !== fields.body ||
-        saved.status !== fields.status ||
-        saved.category !== fields.category
-      ) {
-        throw new ApiError(409, 'stale');
-      }
-      return saved;
-    }
+    const saved = posts.replay(requestId, fields);
+    if (saved) return saved;
     const previous = id && version ? posts.current(id, version) : undefined;
     const post: Post = {
       ...fields,
@@ -194,11 +201,7 @@ export function createCollections() {
       author: previous?.author ?? '운영팀',
       updatedAt: new Date().toISOString(),
     };
-    const saved = posts.save(post, previous);
-    if (requestId) {
-      creations.set(requestId, { id: saved.id, version: saved.version });
-    }
-    return saved;
+    return posts.save(post, previous, requestId);
   }
 
   return {

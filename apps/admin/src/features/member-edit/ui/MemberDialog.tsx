@@ -2,6 +2,7 @@ import { type Member, memberApi, saveMember } from '@entities/member';
 import { Button, Dialog, toast } from '@frontend-kit/ui';
 import { AdminApiError, isApiMode } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
+import { useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
 
 import type { MemberFormInput } from '../model/form';
@@ -27,6 +28,7 @@ export function MemberDialog({
   const methods = useMemberForm(open, member);
   const missing = !creating && !member;
 
+  const requestId = useRef<string | undefined>(undefined);
   const run = useRequest();
   const server = isApiMode();
 
@@ -51,7 +53,8 @@ export function MemberDialog({
     return run(
       async () => {
         if (!server) return saveMember(fields, member);
-        await memberApi.save(fields, member);
+        if (creating) requestId.current ??= crypto.randomUUID();
+        await memberApi.save(fields, member, requestId.current);
       },
       next => {
         if (next?.status === 'stale') return stale();

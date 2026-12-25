@@ -33,21 +33,22 @@ export const PostsReqSchema = z.strictObject({
 /** 로그인 실패 응답에는 입력값을 반영하지 않는다. */
 export const LoginReqSchema = z.strictObject({ password: z.string() });
 
+const creation = { requestId: z.uuidv4().optional() };
 const version = { version: z.string().min(1).max(128) };
 
 /** 삭제에도 마지막으로 조회한 버전이 필요하다. */
 export const DeletePostReqSchema = z.strictObject(version);
 
 /** 등록 시 서버가 생성하는 회원 정보는 받지 않는다. */
-export const CreateMemberReqSchema = MemberFieldsSchema.strict();
+export const CreateMemberReqSchema =
+  MemberFieldsSchema.strict().extend(creation);
 
 /** 수정 시 서버가 생성하는 회원 정보 중 버전만 받는다. */
-export const UpdateMemberReqSchema = CreateMemberReqSchema.extend(version);
+export const UpdateMemberReqSchema =
+  MemberFieldsSchema.strict().extend(version);
 
 /** 게시글 작성자는 서버에서 결정한다. */
-export const CreatePostReqSchema = PostFormSchema.strict().extend({
-  requestId: z.uuidv4().optional(),
-});
+export const CreatePostReqSchema = PostFormSchema.strict().extend(creation);
 
 /** 게시글의 마지막 조회 이후 변경을 감지한다. */
 export const UpdatePostReqSchema = PostFormSchema.strict().extend(version);

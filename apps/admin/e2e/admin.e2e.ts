@@ -660,6 +660,40 @@ test('서로 다른 세션에서 회원 변경을 공유하고 이전 버전의 
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });
 
+test('회원 등록 응답을 잃어도 같은 창에서 다시 등록하면 한 명만 보인다', async ({
+  api,
+  page,
+}) => {
+  await page.goto(api.url + '/members');
+  await api.login(page);
+  await button(page, '회원 등록').click();
+  await page.getByLabel('이름', { exact: true }).fill('등록 재시도');
+  const email = page.getByLabel('이메일', { exact: true });
+  await email.fill('retry@example.com');
+  await page.route(
+    '**/api/members',
+    async route => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 }
+  );
+  await button(page, '등록').click();
+  await expect(page.getByText(/저장하지 못했습니다/)).toBeVisible();
+  await expect(email).toHaveValue('retry@example.com');
+  await button(page, '등록').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /등록 재시도/ })).toHaveCount(
+    1
+  );
+  await button(page, '회원 등록').click();
+  await page.getByLabel('이름', { exact: true }).fill('등록 재시도');
+  await email.fill('retry@example.com');
+  await button(page, '등록').click();
+  await expect(page.getByText(/이미 등록된 이메일/)).toBeVisible();
+});
+
 test('서버가 등록한 뒤 응답만 끊겨도 다시 저장하면 글이 하나만 남는다', async ({
   api,
   page,
