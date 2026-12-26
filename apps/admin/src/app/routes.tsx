@@ -1,3 +1,4 @@
+import { BoardDraftContext, createBoardDraft } from '@entities/board';
 import { createPostDraft, PostDraftContext } from '@entities/post';
 import { Spinner, Toaster } from '@frontend-kit/ui';
 import { isApiMode } from '@shared/api/admin';
@@ -18,13 +19,32 @@ const SessionGate = lazy(async () => ({
   default: (await import('@features/session-access')).SessionGate,
 }));
 
+function createDrafts() {
+  const post = createPostDraft();
+  const board = createBoardDraft();
+  return {
+    post,
+    board,
+    start(scope?: string) {
+      post.start(scope);
+      board.start(scope);
+    },
+    interrupt() {
+      post.interrupt();
+      board.interrupt();
+    },
+  };
+}
+
 function AdminRoot() {
-  const [draft] = useState(createPostDraft);
+  const [draft] = useState(createDrafts);
   return isApiMode() ? (
     <Suspense fallback={<Spinner />}>
       <SessionGate recovery={draft}>
-        <PostDraftContext value={draft}>
-          <Layout />
+        <PostDraftContext value={draft.post}>
+          <BoardDraftContext value={draft.board}>
+            <Layout />
+          </BoardDraftContext>
         </PostDraftContext>
       </SessionGate>
     </Suspense>

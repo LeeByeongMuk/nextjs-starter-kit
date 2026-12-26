@@ -1,4 +1,8 @@
-import { initialWorkspace } from '@entities/board';
+import {
+  BoardDraftContext,
+  createBoardDraft,
+  initialWorkspace,
+} from '@entities/board';
 import { type BoardLayout, defaultBoard } from '@frontend-kit/core/board';
 import { jest } from '@jest/globals';
 import { AdminRoleContext } from '@shared/api/admin';
@@ -43,17 +47,93 @@ function confirm(name: string) {
   );
 }
 
-function visit(role: 'admin' | 'viewer' = 'admin') {
+function visit(
+  role: 'admin' | 'viewer' = 'admin',
+  recovery: ReturnType<typeof createBoardDraft> | null = null
+) {
   const router = createMemoryRouter([
     { path: '/', Component: PageBuilderView },
     { path: '/exit', element: <p>목록으로 이동</p> },
   ]);
   render(
     <AdminRoleContext.Provider value={role}>
-      <RouterProvider router={router} />
+      <BoardDraftContext value={recovery}>
+        <RouterProvider router={router} />
+      </BoardDraftContext>
     </AdminRoleContext.Provider>
   );
 }
+
+function interrupted(version: string, title: string) {
+  const recovery = createBoardDraft();
+  recovery.start('first');
+  const disconnect = recovery.connect({
+    version,
+    layout: { ...defaultBoard.layout, title },
+  });
+  recovery.interrupt();
+  disconnect();
+  recovery.start('first');
+  return recovery;
+}
+
+test('같은 계정의 미완성 입력을 복구한 뒤 수정한 내용만 저장한다', async () => {
+  const recovery = interrupted('initial', '');
+  visit('admin', recovery);
+  expect(await title()).toHaveValue('');
+  expect(screen.getByText(/편집하던 내용을 복구/)).toBeVisible();
+  expect(button('임시 저장')).toBeDisabled();
+  expect(recovery.read()).toBeUndefined();
+  await change('새 제목');
+  click('임시 저장');
+  await screen.findByText('초안을 저장했습니다.');
+  recovery.interrupt();
+  expect(recovery.read()).toBeUndefined();
+});
+
+test('복구할 입력이 오래된 버전이면 덮어쓰지 않고 원문을 보여 준다', async () => {
+  visit('admin', interrupted('old', '내 변경'));
+  expect(await title()).toHaveValue('내 변경');
+  expect(screen.getByRole('alert')).toHaveTextContent('다른 곳에서');
+  expect(button('임시 저장')).toBeDisabled();
+  expect(button('게시')).toBeDisabled();
+  click('최신 구성');
+  confirm('불러오기');
+  await waitFor(() =>
+    expect(screen.getByRole('textbox')).toHaveValue('공지 홈')
+  );
+});
+
+test('다른 계정으로 로그인하거나 로그아웃하면 복구본을 비운다', () => {
+  for (const next of ['second', undefined]) {
+    const recovery = interrupted('initial', '이전 계정');
+    expect(recovery.read()?.layout.title).toBe('이전 계정');
+    recovery.start(next);
+    recovery.start('first');
+    expect(recovery.read()).toBeUndefined();
+  }
+});
+
+test('이미 반영된 입력을 복구할 때는 최신 버전으로 다음 편집을 저장한다', async () => {
+  visit('admin', interrupted('old', '공지 홈'));
+  await change('다음 변경');
+  click('임시 저장');
+  expect(await screen.findByText('초안을 저장했습니다.')).toBeVisible();
+});
+
+test('확인한 내용과 다른 입력은 게시하지 않는다', async () => {
+  visit();
+  await change('검토한 구성');
+  click('게시');
+  fireEvent.change(screen.getByLabelText('페이지 제목'), {
+    target: { value: '다른 구성' },
+  });
+  confirm('게시하기');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '게시할 내용이 바뀌었습니다.'
+  );
+  expect(screen.getByText(/현재 게시본 0/)).toBeVisible();
+});
 
 const published = {
   ...defaultBoard,

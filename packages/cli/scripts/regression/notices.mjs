@@ -28,7 +28,7 @@ const heading = (page, name) =>
   page.getByRole('heading', { name, level: 1, exact: true });
 
 async function login(page, url, password) {
-  await page.goto(url);
+  if (url) await page.goto(url);
   const field = page.getByLabel('비밀번호', { exact: true });
   await field.focus();
   await page.keyboard.insertText(password);
@@ -171,7 +171,7 @@ async function publishedTitle(web, url, origin, title, revision) {
   await checkWidth(web);
 }
 
-async function verifyBuilder(admin, viewer, web, url, origin) {
+async function verifyBuilder(admin, viewer, web, url, origin, password) {
   const initial = '공지 홈';
   const title = '이달의 소식';
   const field = page => page.getByRole('textbox', { name: '페이지 제목' });
@@ -201,7 +201,17 @@ async function verifyBuilder(admin, viewer, web, url, origin) {
     await button(other, '최신 구성').click();
     await button(other.getByRole('alertdialog'), '불러오기').click();
     await expect(field(other)).toHaveValue(title);
+    await field(admin).fill('게시 전 변경');
+    await admin.context().clearCookies();
+    await button(admin, '임시 저장').click();
+    await login(admin, null, password);
+    await expect(field(admin)).toHaveValue('게시 전 변경');
+    await field(admin).fill(title);
     await button(admin, '게시').click();
+    await expect(admin.getByRole('alertdialog')).toBeVisible();
+    await admin.keyboard.press('Meta+z');
+    await admin.keyboard.press('Control+z');
+    await expect(field(admin)).toHaveValue(title);
     await button(admin.getByRole('alertdialog'), '게시하기').click();
     await expect(admin.getByText('구성을 게시했습니다.')).toBeVisible();
     await publishedTitle(web, url, origin, title, 1);
@@ -268,7 +278,14 @@ async function exercise(browser, origin, url, passwords) {
   await expect(feed).not.toContainText(updated, { timeout: 15000 });
   await expect(feed.getByRole('status')).toContainText('수신 중');
   await live.close();
-  await verifyBuilder(admin, viewer, web, url, origin);
+  await verifyBuilder(
+    admin,
+    viewer,
+    web,
+    url,
+    origin,
+    passwords.ADMIN_PASSWORD
+  );
   expect(errors).toEqual([]);
 }
 

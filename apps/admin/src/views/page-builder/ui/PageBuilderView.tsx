@@ -1,6 +1,7 @@
+import type { BoardLayout } from '@frontend-kit/core/board';
 import { Button, ConfirmDialog, Spinner } from '@frontend-kit/ui';
 import { isApiMode, useReadOnly } from '@shared/api/admin';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { type BoardSession, loadSession } from '../api/board';
 import { useWorkspace } from '../model/useWorkspace';
@@ -12,7 +13,9 @@ interface WorkspaceProps {
 }
 
 type Confirmation =
-  { action: 'restore'; revision: number } | { action: 'publish' | 'reload' };
+  | { action: 'restore'; revision: number }
+  | { action: 'publish'; layout: BoardLayout }
+  | { action: 'reload' };
 
 function confirmationText(pending: Confirmation) {
   if (pending.action === 'restore')
@@ -37,15 +40,40 @@ function confirmationText(pending: Confirmation) {
   };
 }
 
+function useEditorShortcuts(blocked: boolean) {
+  useLayoutEffect(() => {
+    function guard(event: KeyboardEvent) {
+      const modal =
+        event.target instanceof Element &&
+        event.target.closest(
+          'dialog[open],[role="alertdialog"],[role="dialog"]'
+        );
+      if (!blocked && !modal) return;
+      // Puck은 편집기가 inert일 때도 document에서 실행 취소와 블록 삭제를 처리한다.
+      if (
+        ['Delete', 'Backspace'].includes(event.code) ||
+        ((event.metaKey || event.ctrlKey) &&
+          ['KeyZ', 'KeyY', 'KeyI'].includes(event.code))
+      ) {
+        event.stopPropagation();
+      }
+    }
+    window.addEventListener('keydown', guard, true);
+    return () => window.removeEventListener('keydown', guard, true);
+  }, [blocked]);
+}
+
 function Workspace({ session, reload }: WorkspaceProps) {
   const editor = useWorkspace(session.workspace);
   const { blocker, workspace, feedback, pending, dirty, invalid } = editor;
   const [confirm, setConfirm] = useState<Confirmation>();
+  const blocked = pending || !!confirm || blocker.state === 'blocked';
+  useEditorShortcuts(blocked);
   const locked = pending || feedback?.status === 'conflict';
 
   function proceed() {
     setConfirm(undefined);
-    if (confirm?.action === 'publish') editor.save('publish');
+    if (confirm?.action === 'publish') editor.save('publish', confirm.layout);
     if (confirm?.action === 'restore') editor.restore(confirm.revision);
     if (confirm?.action === 'reload') reload();
   }
@@ -76,7 +104,9 @@ function Workspace({ session, reload }: WorkspaceProps) {
           </Button>
           <Button
             disabled={locked || !editor.canPublish}
-            onClick={() => setConfirm({ action: 'publish' })}
+            onClick={() =>
+              setConfirm({ action: 'publish', layout: editor.draft })
+            }
             aria-haspopup="dialog"
           >
             게시
@@ -101,10 +131,10 @@ function Workspace({ session, reload }: WorkspaceProps) {
           12개까지 넣을 수 있습니다.
         </p>
       )}
-      <div inert={pending}>
+      <div inert={blocked}>
         <BoardEditor
           key={workspace.version}
-          initial={workspace.draft}
+          initial={editor.initial}
           notices={session.notices}
           onChange={editor.change}
           readOnly={false}

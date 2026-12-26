@@ -6,6 +6,7 @@ export const boardFiles = {
     'src/app/api/session.ts',
     'src/app/routes.tsx',
     'src/entities/board/index.ts',
+    'src/entities/board/model/draft.ts',
     'src/entities/board/model/workspace.ts',
     'src/entities/board/model/workspace.spec.tsx',
     'src/views/page-builder/api/board.ts',
@@ -79,9 +80,21 @@ function detachBuilder(files, manifest) {
     ],
     ['{ handle, requireAdmin, requireLogin }', '{ handle, requireLogin }']
   );
-  replace(files, 'src/app/routes.tsx', [
-    /      \{\n        path: 'board',[\s\S]*?\n      \},\n/,
-  ]);
+  replace(
+    files,
+    'src/app/routes.tsx',
+    [
+      "import { BoardDraftContext, createBoardDraft } from '@entities/board';\n",
+    ],
+    [/function createDrafts\(\) \{[\s\S]*?\n\}\n\n/],
+    ['useState(createDrafts)', 'useState(createPostDraft)'],
+    ['value={draft.post}', 'value={draft}'],
+    [
+      /          <BoardDraftContext value=\{draft.board\}>[\s\S]*?<\/BoardDraftContext>/,
+      '          <Layout />',
+    ],
+    [/      \{\n        path: 'board',[\s\S]*?\n      \},\n/]
+  );
   replace(
     files,
     'src/widgets/admin-navigation/ui/AdminNavigation.tsx',
