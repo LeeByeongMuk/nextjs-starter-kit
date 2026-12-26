@@ -1,0 +1,299 @@
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { assembleTemplate } from '../scripts/assembleTemplate.mjs';
+import { additions } from './add.mjs';
+import {
+  createProject,
+  parseCreateArgs,
+  projectEntries,
+} from './createProject.mjs';
+import { parseOptions } from './options.mjs';
+import { readProject } from './preset.mjs';
+import { runProjectTool } from './projectTools.mjs';
+
+let directory, target;
+const snapshots = new Map();
+const get = template => snapshots.get(template);
+const run = (...args) => runProjectTool(args, get);
+const file = path => join(target, path);
+const read = path => readFileSync(file(path));
+const json = path => JSON.parse(read(path));
+const write = (path, value) =>
+  writeFileSync(file(path), JSON.stringify(value, null, 2) + '\n');
+const record = '.frontend-kit.json';
+
+beforeAll(() => {
+  for (const template of ['next', 'admin', 'mobile'])
+    snapshots.set(template, assembleTemplate(template));
+}, 90000);
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'kit-update-'));
+  target = join(directory, 'demo-app');
+});
+afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+function create(template, ...flags) {
+  const project = parseCreateArgs([
+    'create',
+    target,
+    '--template',
+    template,
+    ...flags,
+  ]);
+  createProject(project, get(template));
+  return project;
+}
+
+function files() {
+  return new Map(
+    readdirSync(target, { recursive: true })
+      .filter(path => lstatSync(file(path)).isFile())
+      .map(path => [path.replaceAll('\\', '/'), read(path)])
+  );
+}
+
+function expectUnchanged(previous) {
+  const actual = files();
+  expect([...actual.keys()].sort()).toEqual([...previous.keys()].sort());
+  expect(
+    [...previous]
+      .filter(([path, data]) => !data.equals(actual.get(path)))
+      .map(([path]) => path)
+  ).toEqual([]);
+}
+
+function expectCreated(template, ...flags) {
+  const project = {
+    name: 'demo-app',
+    ...parseOptions(['--template', template, ...flags], 'demo-app'),
+  };
+  const expected = new Map(
+    projectEntries(get(template), project).map(({ segments, content }) => [
+      segments.join('/'),
+      content,
+    ])
+  );
+  expectUnchanged(expected);
+}
+
+test.each([
+  ['next', 'tailwind', 'kit'],
+  ['admin', 'css-modules', 'none'],
+])(
+  '%s의 미리보기는 파일을 쓰지 않고 A2UI 추가 결과는 처음부터 선택한 앱과 동일하다',
+  async (template, style, ui) => {
+    const flags = ['--style', style, '--ui', ui];
+    create(template, ...flags);
+    const before = files();
+    const planned = await run('add', target, 'a2ui', '--dry-run');
+    expect(planned.lines.join('\n')).toMatch(
+      /예정[\s\S]+package-lock\.json[\s\S]+npm ci/
+    );
+    expectUnchanged(before);
+    await run('add', target, 'a2ui');
+    expectCreated(template, ...flags, '--a2ui');
+    expect((await run('add', target, 'a2ui')).lines.join('')).toContain(
+      '변경된 파일이 없습니다'
+    );
+  },
+  90000
+);
+
+test('도구를 한 번에 또는 순차로 추가하고 EAS 모드를 합친 결과가 같다', async () => {
+  const flags = [
+    '--display-name',
+    '현장 앱',
+    '--scheme',
+    'kit',
+    '--bundle-id',
+    'com.example.work',
+  ];
+  create('mobile', ...flags);
+  await run('add', target, 'eas', '--eas', 'local');
+  await run('add', target, 'xcode,fastlane,eas', '--eas', 'cloud');
+  await run('add', target, 'gradle,fastlane');
+  expectCreated(
+    'mobile',
+    ...flags,
+    '--delivery',
+    'xcode,gradle,fastlane,eas',
+    '--eas',
+    'local,cloud'
+  );
+  const current = readProject(target);
+  expect(current.options.bundleId).toBe('com.example.work');
+  expect(current.options.androidPackage).toBe('com.example.appdemoapp');
+  expect((await run('add', target, 'eas')).lines[0]).toContain('이미');
+}, 30000);
+
+test('앱 코드와 별도 npm 스크립트는 유지하고 생성 명령과 겹치면 중단한다', async () => {
+  create('mobile', '--platforms', 'ios');
+  const custom = file('src/app/index.tsx');
+  writeFileSync(custom, '사용자 화면');
+  const manifest = json('package.json');
+  manifest.scripts.custom = 'echo custom';
+  manifest.scripts['ios:build'] = 'echo blocked';
+  write('package.json', manifest);
+  await expect(run('add', target, 'xcode')).rejects.toThrow(/충돌/);
+  expect(json('package.json')).toEqual(manifest);
+  expect(existsSync(file('scripts/xcode.mjs'))).toBe(false);
+  delete manifest.scripts['ios:build'];
+  write('package.json', manifest);
+  await run('add', target, 'xcode');
+  expect(readFileSync(custom, 'utf8')).toBe('사용자 화면');
+  expect(json('package.json').scripts).toMatchObject({
+    custom: 'echo custom',
+    'ios:build': 'node scripts/xcode.mjs build',
+  });
+});
+
+test.each(['README.md', '.gitignore', 'app.json', 'fastlane/Fastfile'])(
+  '기존 파일 충돌 시 다른 변경도 남기지 않는다 (%s)',
+  async path => {
+    create('mobile');
+    if (path.startsWith('fastlane/')) {
+      mkdirSync(file('fastlane'));
+    }
+    writeFileSync(file(path), '사용자 변경');
+    const previous = files();
+    await expect(run('add', target, 'fastlane')).rejects.toThrow(path);
+    expectUnchanged(previous);
+  }
+);
+
+test('예전 앱은 원래 설정과 잠금을 확인한 뒤 새 생성 기록만 만든다', async () => {
+  create('mobile', '--platforms', 'android');
+  const original = read(record);
+  unlinkSync(file(record));
+  const previous = files();
+  await expect(run('adopt', target, '--template', 'mobile')).rejects.toThrow();
+  const flags = ['--template', 'mobile', '--platforms', 'android'];
+  await run('adopt', target, ...flags, '--dry-run');
+  expectUnchanged(previous);
+  await run('adopt', target, ...flags);
+  expect(read(record)).toEqual(original);
+  await expect(run('adopt', target, ...flags)).rejects.toThrow(record);
+  await run('add', target, 'gradle');
+  expectCreated('mobile', ...flags.slice(2), '--delivery', 'gradle');
+});
+
+test('저장한 프리셋은 새 ID를 받고 기존 파일을 덮어쓰지 않는다', async () => {
+  create(
+    'mobile',
+    '--display-name',
+    '현장',
+    '--scheme',
+    'field',
+    '--delivery',
+    'fastlane',
+    '--bundle-id',
+    'io.example.work'
+  );
+  const path = join(directory, 'team.json');
+  await run('preset', 'save', target, path);
+  const bytes = readFileSync(path, 'utf8');
+  expect(bytes).not.toMatch(/field|현장|io\.example|demo-app|demoapp/);
+  expect(bytes).toContain('fastlane');
+  await expect(run('preset', 'save', target, path)).rejects.toThrow('이미');
+  expect(readFileSync(path, 'utf8')).toBe(bytes);
+  const project = parseCreateArgs([
+    'create',
+    join(directory, 'new-app'),
+    '--preset',
+    path,
+    '--bundle-id',
+    'io.example.office',
+  ]);
+  expect(project.options.bundleId).toBe('io.example.office');
+  expect(project.options.androidPackage).toBe('com.example.appnewapp');
+  expect(project.options.displayName).toBeUndefined();
+});
+
+test.each([
+  ['next', 'fastlane'],
+  ['admin', 'xcode'],
+  ['admin', 'a2ui', '--eas', 'local'],
+  ['mobile', 'gradle'],
+  ['mobile', 'fastlane', '--eas', 'local'],
+  ['mobile', 'eas', '--eas', 'local', '--eas', 'cloud'],
+  ['mobile', 'xcode,xcode'],
+  ['mobile', 'a2ui'],
+  ['mobile', 'xcode', 'fastlane'],
+  ['mobile', 'eas', '--install'],
+])('지원하지 않는 설정을 거부한다 (%s %s)', (template, ...args) => {
+  const project = {
+    name: 'app',
+    ...parseOptions(
+      [
+        '--template',
+        template,
+        ...(template === 'mobile' ? ['--platforms', 'ios'] : []),
+      ],
+      'app'
+    ),
+  };
+  expect(() => additions(project, args)).toThrow();
+});
+
+test('잘못된 구성과 계정 정보가 있는 파일의 내용은 출력하지 않는다', async () => {
+  create('mobile');
+  writeFileSync(file('package.json'), '{hidden-sample-data');
+  await expect(run('add', target, 'fastlane')).rejects.toThrow(
+    /^앱의 package\.json 파일을 확인해 주세요/
+  );
+  await expect(
+    run('preset', 'save', target, join(directory, 'missing.json'))
+  ).rejects.toThrow(/package\.json/);
+  expect(existsSync(join(directory, 'missing.json'))).toBe(false);
+  write('package.json', { name: 'other' });
+  await expect(run('add', target, 'fastlane')).rejects.toThrow(/일치/);
+  await expect(
+    run('preset', 'save', target, join(directory, 'missing.json'))
+  ).rejects.toThrow(/일치/);
+});
+
+test('연결된 앱 파일과 대상 폴더를 거부한다', async () => {
+  create('mobile');
+  const linked = join(directory, 'linked');
+  symlinkSync(target, linked, 'dir');
+  await expect(run('adopt', linked, '--template', 'mobile')).rejects.toThrow(
+    /링크/
+  );
+  unlinkSync(file('package.json'));
+  symlinkSync(file(record), file('package.json'));
+  await expect(run('add', target, 'fastlane')).rejects.toThrow(/package\.json/);
+});
+
+test('실행 파일에서 도움말과 진단 결과에 맞는 종료 코드를 제공한다', () => {
+  create('next');
+  const call = (...args) =>
+    spawnSync(process.execPath, ['src/bin.mjs', ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, npm_config_user_agent: 'npm/11.20.0' },
+    });
+  expect(call('add', '--help').stdout).toContain('frontend-kit adopt');
+  const status = call('doctor', target);
+  expect(status.status).toBe(0);
+  expect(status.stdout).toContain('package-lock.json');
+  unlinkSync(file('package-lock.json'));
+  expect(call('doctor', target).status).toBe(1);
+  const bad = call('preset', 'save', target, join(directory, 'team.txt'));
+  expect(bad.status).toBe(1);
+  expect(bad.stderr).toContain('.json');
+  expect(call('doctor').status).toBe(1);
+  expect(call('add', target, '--install').status).toBe(1);
+}, 30000);

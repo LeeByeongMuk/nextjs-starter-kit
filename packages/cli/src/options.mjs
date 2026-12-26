@@ -74,6 +74,7 @@ const allowed = {
 export function help() {
   return `${usage}
 터미널에서 frontend-kit create만 실행하면 단계별로 설정할 수 있습니다.
+  --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
   Next.js / Admin
@@ -88,7 +89,15 @@ export function help() {
     --display-name <앱 표시 이름> --scheme <URL 스킴>
     --platforms ios,android --bundle-id <iOS ID> --android-package <패키지명>
     --delivery ${Object.keys(deliveryLabels).join(',')} --eas local,cloud
-여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.`;
+여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.
+
+기존 독립 앱 관리
+  frontend-kit doctor <경로>
+  frontend-kit preset save <경로> <파일.json>
+  frontend-kit add <경로> a2ui [--dry-run]
+  frontend-kit add <경로> xcode,gradle,fastlane,eas [--eas local,cloud] [--dry-run]
+  frontend-kit adopt <경로> --template next|admin|mobile [기존 생성 옵션] [--dry-run]
+add는 선택한 기능만 추가합니다. 생성 기록이 없는 이전 앱은 원래 설정으로 adopt를 먼저 실행하세요.`;
 }
 
 function flags(args) {

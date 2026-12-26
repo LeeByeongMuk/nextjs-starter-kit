@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { parseCreateArgs } from './createProject.mjs';
 import { diagnostics, installPackages } from './environment.mjs';
 import { help, parseOptions, summary } from './options.mjs';
+import { presetBytes } from './preset.mjs';
 import { Cancelled, terminal } from './terminal.mjs';
 import { wizard } from './wizard.mjs';
 
@@ -298,4 +299,49 @@ test('모바일 전용 UI와 스타일의 호환성을 검증한다', () => {
     expect(summary(project)).toContain('React Native Reusables');
     expect(project.options.style).toBe(style);
   }
+});
+
+test('프리셋을 열어 새 앱의 이름·식별자만 다시 받고 생성 전 선택을 확인한다', async () => {
+  const preset = join(directory, 'profile.json');
+  writeFileSync(
+    preset,
+    presetBytes({
+      name: 'first',
+      ...mobile(
+        '--platforms',
+        'ios',
+        '--delivery',
+        'fastlane,xcode',
+        '--display-name',
+        '테스트'
+      ),
+    })
+  );
+  const ui = answers(
+    ['second', directory, preset, '새 서비스', 'dev.my.app', 'second'],
+    ['preset', 'no', 'create']
+  );
+  const project = await wizard(ui, parseCreateArgs, () => []);
+  expect(project.options).toMatchObject({
+    platforms: ['ios'],
+    delivery: ['xcode', 'fastlane'],
+    displayName: '새 서비스',
+    bundleId: 'dev.my.app',
+    scheme: 'second',
+    install: false,
+  });
+  expect(ui.lines.join(' ')).toContain('새 서비스');
+  expect(existsSync(project.target)).toBe(false);
+});
+
+test('프리셋 입력을 취소하면 재시도 질문으로 돌아가지 않는다', async () => {
+  const ui = answers(['demo', directory], ['preset']);
+  const prompt = ui.text;
+  ui.text = async (label, initial) => {
+    if (label.includes('프리셋')) throw new Cancelled();
+    return prompt(label, initial);
+  };
+  await expect(wizard(ui, parseCreateArgs, () => [])).rejects.toThrow(
+    Cancelled
+  );
 });

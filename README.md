@@ -92,7 +92,7 @@ npm run create
 ```
 
 1. 앱 이름과 상위 폴더를 입력하세요. 기본 상위 폴더는 이 저장소의 바깥인 `..`입니다.
-2. 웹 서비스, 관리자 또는 모바일 중 하나를 고르고 추천 설정이나 직접 설정을 선택하세요. 방향키로 이동하고 복수 선택은 Space, 확정은 Enter를 사용하세요.
+2. 웹 서비스, 관리자 또는 모바일 중 하나를 고르고 추천 설정이나 직접 설정을 선택하세요. [저장한 프리셋](#기존-앱-관리와-설정-재사용)을 불러올 수도 있습니다. 방향키로 이동하고 복수 선택은 Space, 확정은 Enter를 사용하세요.
 3. 필요한 개발 도구와 설치 여부를 확인하세요. 설정을 수정하거나 취소할 수 있습니다. 최종 확인 전에는 앱 폴더를 만들지 않습니다.
 4. 생성한 폴더로 이동하세요. 설치를 생략했다면 `npm ci`를 실행하고, 개발 서버는 `npm run dev`로 시작하세요.
 
@@ -124,6 +124,36 @@ npm run create -- ../portal --template next --ui base --a2ui
 ```
 
 독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
+
+### 기존 앱 관리와 설정 재사용
+
+생성한 앱에는 선택한 설정을 기록한 `.frontend-kit.json`이 있습니다. 이 파일도 앱과 함께 버전 관리하세요. 아래 명령은 킷 저장소에서 실행합니다. 압축 패키지에서는 `npm run kit --` 부분을 `frontend-kit`으로 바꾸세요.
+
+```sh
+npm run create -- ../events --template next --style scss
+npm run kit -- doctor ../events
+npm run kit -- add ../events a2ui --dry-run
+npm run kit -- add ../events a2ui
+npm run kit -- preset save ../events ../team.json
+npm run create -- ../support --preset ../team.json
+```
+
+- `doctor`는 필요한 도구와 선택한 스타일·UI·배포 파일, 앱의 패키지와 잠금 파일을 확인합니다. 실패하면 항목 앞에 `!`를 표시하고 종료 코드 1을 반환합니다. 설치 전 `node_modules`가 없는 상태는 안내만 합니다. 앱의 스크립트나 설치 명령을 실행하지 않습니다.
+- `add`는 웹에 `a2ui`를, 모바일에 대상 플랫폼용 빌드 도구를 추가합니다. 이미 있는 기능은 유지합니다. `--dry-run`으로 변경될 파일을 먼저 확인하세요. 패키지 잠금이 바뀌면 해당 앱에서 `npm ci`를 실행하세요.
+- `preset save`는 새 JSON 파일에 앱 종류와 재사용할 선택만 저장합니다. 경로·이름·URL 스킴·플랫폼 식별자·설치 여부와 환경 파일은 포함하지 않습니다. 대화형으로 만들려면 `npm run create`에서 **저장한 프리셋 불러오기**를 선택하세요.
+
+모바일 도구는 여러 개를 함께 추가할 수 있습니다. EAS 모드도 기존 선택과 합칩니다. 앱의 표시 이름과 식별자는 새 앱을 만들 때 지정하세요.
+
+```sh
+npm run create -- ../field-app --template mobile --platforms ios --delivery xcode
+npm run kit -- add ../field-app fastlane,eas --eas local,cloud
+npm run kit -- preset save ../field-app ../ios-team.json
+npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example.fieldtwo
+```
+
+생성 기록이 없는 이전 앱은 `npm run kit -- adopt ../my-service --template next --dry-run`에 원래 생성 옵션을 붙이세요. 현재 킷으로 만든 `package.json`, `package-lock.json`, `.nvmrc`와 모바일의 `app.json`까지 일치하면 `--dry-run`을 빼고 생성 기록만 추가할 수 있습니다.
+
+기능 추가 중에는 대상 앱에서 다른 작업을 잠시 멈추세요. CLI는 필요한 파일을 모두 검사한 다음 기존 파일을 임시로 보관하고 한 파일씩 교체합니다. 생성 명령과 겹치지 않는 npm 스크립트는 유지합니다. 수정할 파일에 다른 편집 내용이 있거나 링크·경로 충돌이 있으면 중단합니다. 이런 경우 같은 설정의 새 앱을 별도 폴더에 생성해 변경점을 비교하세요. 하드 링크를 지원하는 볼륨이 필요합니다. 오류가 나면 쓴 파일을 되돌리고, 다른 편집이 감지되면 원본 보관 위치를 알려 줍니다. 프로세스를 강제로 종료했다면 앱 안에 남은 `.frontend-kit-…` 폴더에서 `.original`로 끝나는 파일을 확인한 다음 재시도하세요. 원본 이름의 `/`는 `%2F`로 표시됩니다.
 
 ### A2UI 게시글 검색
 
@@ -173,7 +203,7 @@ npm ci
 npm run dev
 ```
 
-생성한 앱은 자기 `package-lock.json`과 `vendor/`의 UI·ESLint·TypeScript 설정으로 설치됩니다. 공통 패키지의 소스는 생성 시점의 킷을 기준으로 조립되므로 이후에는 생성 앱에서 직접 수정하고 독립적으로 버전 관리합니다. CLI는 기존 경로나 심볼릭 링크를 덮어쓰지 않습니다.
+생성한 앱은 자기 `package-lock.json`과 `vendor/`의 UI·ESLint·TypeScript 설정으로 설치됩니다. 공통 패키지의 소스는 생성 시점의 킷을 기준으로 조립되므로 이후에는 생성 앱에서 직접 수정하고 독립적으로 버전 관리합니다. `create`는 기존 경로나 심볼릭 링크를 덮어쓰지 않습니다.
 
 CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-kit/cli`로 만든 tarball을 사용합니다. 패키징 과정은 현재 잠금 버전으로 독립 템플릿을 조립합니다. 완성된 파일을 `packages/cli/template.json`으로 연결합니다. 연결 직후 중단되어 전용 `.pack-…` 디렉터리에 임시 이름까지 남아도 다시 실행할 수 있습니다.
 
@@ -314,6 +344,7 @@ GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 
 - 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드를 Chromium에서 확인합니다.
 - 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
 - A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
+- 저장소와 압축 CLI의 `add` 적용 전후, 반복 실행, 저장한 프리셋으로 생성한 앱을 대조합니다.
 - 기본 Node 환경에서 생성한 웹 앱 네 가지를 Chromium으로 검사하고 초기 번들 크기를 작업 요약에 기록합니다.
 - 루트 설명과 일반 문서만 변경한 PR은 앱 검사를 생략하고, 생성에 쓰이는 규칙과 템플릿이 변경되면 검사합니다.
 

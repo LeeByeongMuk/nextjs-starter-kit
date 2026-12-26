@@ -26,6 +26,7 @@ on:
       - feat/a2ui
       - feat/mobile-ui-options
       - feat/kit-regression
+      - feat/project-tools
   workflow_dispatch:
 
 concurrency:
@@ -169,6 +170,31 @@ jobs:
           check_profile admin-dashboard --template admin --ui antd --a2ui
           check_profile mobile-field --template mobile --style nativewind --ui reusables --delivery xcode,gradle,fastlane,eas --eas local,cloud
           check_profile mobile-support --template mobile --style uniwind --ui paper --platforms ios --delivery fastlane
+          check_add() {
+            local name="$1" template="$2" features="$3"
+            shift 3
+            npm run create -- "$pack_dir/local/$name" --template "$template"
+            (
+              cd "$pack_dir"
+              packed() {
+                npm exec --yes --offline --cache "$pack_dir/cache-tools" --package "$pack_dir/$tarball" -- frontend-kit "$@"
+              }
+              packed create "$name" --template "$template"
+              packed add "$name" "$features" "$@" --dry-run
+              diff -qr "local/$name" "$name"
+              packed add "$name" "$features" "$@"
+              packed add "$name" "$features" "$@"
+              packed preset save "$name" "$name.json"
+              if [ "$template" != mobile ]; then packed doctor "$name"; fi
+            )
+            npm run kit -- add "$pack_dir/local/$name" "$features" "$@"
+            diff -qr "$pack_dir/local/$name" "$pack_dir/$name"
+            mkdir "$pack_dir/replay-$name"
+            npm run create -- "$pack_dir/replay-$name/$name" --preset "$pack_dir/$name.json"
+            diff -qr "$pack_dir/replay-$name/$name" "$pack_dir/$name"
+          }
+          check_add web-tools next a2ui
+          check_add mobile-tools mobile xcode,gradle,fastlane,eas --eas local,cloud
           for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"

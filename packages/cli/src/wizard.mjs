@@ -9,11 +9,13 @@ import {
   easLabels,
   identifier,
   mobileStyles,
+  parseOptions,
   platformLabels,
   summary,
   templateLabels,
   webStyles,
 } from './options.mjs';
+import { expandPreset } from './preset.mjs';
 import { Cancelled } from './terminal.mjs';
 
 async function nonempty(ui, title, choices, initial) {
@@ -22,6 +24,19 @@ async function nonempty(ui, title, choices, initial) {
     if (values.length) return values;
     ui.write('한 개 이상 선택하세요.');
   }
+}
+
+async function identifyMobile(ui, args, name, platforms) {
+  args.push('--display-name', await ui.text('앱 표시 이름', name));
+  if (platforms.includes('ios'))
+    args.push('--bundle-id', await ui.text('iOS Bundle ID', identifier(name)));
+  if (platforms.includes('android'))
+    args.push(
+      '--android-package',
+      await ui.text('Android 패키지명', identifier(name))
+    );
+  const scheme = /^[a-z]/.test(name) ? name : 'app-' + name;
+  args.push('--scheme', await ui.text('URL 스킴', scheme.replaceAll('_', '-')));
 }
 
 async function configureMobile(ui, args, name) {
@@ -37,16 +52,7 @@ async function configureMobile(ui, args, name) {
     'android',
   ]);
   args.push('--platforms', platforms.join(','));
-  args.push('--display-name', await ui.text('앱 표시 이름', name));
-  if (platforms.includes('ios'))
-    args.push('--bundle-id', await ui.text('iOS Bundle ID', identifier(name)));
-  if (platforms.includes('android'))
-    args.push(
-      '--android-package',
-      await ui.text('Android 패키지명', identifier(name))
-    );
-  const scheme = /^[a-z]/.test(name) ? name : 'app-' + name;
-  args.push('--scheme', await ui.text('URL 스킴', scheme.replaceAll('_', '-')));
+  await identifyMobile(ui, args, name, platforms);
   const delivery = await ui.multi(
     '빌드·배포 설정 (선택 사항)',
     availableDelivery(platforms)
@@ -91,6 +97,7 @@ export async function wizard(ui, parse, inspect = diagnostics) {
   let template = 'next';
   let mode = 'recommended';
   let parent = '..';
+  let preset = '';
   for (;;) {
     name = await ui.text('프로젝트 이름', name);
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
@@ -100,18 +107,33 @@ export async function wizard(ui, parse, inspect = diagnostics) {
       continue;
     }
     parent = await ui.text('생성할 상위 폴더', parent);
-    template = await ui.select('프로젝트 유형', templateLabels, template);
-    mode = await ui.select(
-      '초기 설정',
-      { recommended: '추천 설정으로 시작', custom: '직접 설정' },
-      mode
+    template = await ui.select(
+      '프로젝트 유형',
+      { ...templateLabels, preset: '저장한 프리셋 불러오기' },
+      template
     );
-    const args = ['create', join(parent, name), '--template', template];
-    if (mode === 'custom') await configure(ui, template, args, name);
+    const args = ['create', join(parent, name)];
     let project;
     try {
+      if (template === 'preset') {
+        preset = await ui.text('프리셋 JSON 파일 경로', preset);
+        const flags = expandPreset(['--preset', preset]);
+        const profile = parseOptions(flags, name);
+        args.push(...flags);
+        if (profile.template === 'mobile')
+          await identifyMobile(ui, args, name, profile.options.platforms);
+      } else {
+        mode = await ui.select(
+          '초기 설정',
+          { recommended: '추천 설정으로 시작', custom: '직접 설정' },
+          mode
+        );
+        args.push('--template', template);
+        if (mode === 'custom') await configure(ui, template, args, name);
+      }
       project = parse(args);
     } catch (error) {
+      if (error instanceof Cancelled) throw error;
       ui.write(error.message);
       continue;
     }

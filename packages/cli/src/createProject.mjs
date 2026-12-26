@@ -14,14 +14,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { diagnostics, installPackages } from './environment.mjs';
 import { help, parseOptions, summary, usage } from './options.mjs';
+import { expandPreset, isProjectName, projectMetadata } from './preset.mjs';
 import { applyProfile } from './profile.mjs';
 import { Cancelled, terminal } from './terminal.mjs';
 import { wizard } from './wizard.mjs';
 
 export { templates } from './options.mjs';
 const checkedParents = new WeakMap();
-const packageNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
-const reservedNames = new Set(['node_modules', 'favicon.ico']);
 
 function ensureMissing(path) {
   try {
@@ -40,12 +39,8 @@ export function parseCreateArgs(args) {
     throw new Error(usage);
   const requested = resolve(input);
   const name = basename(requested);
-  const { template, options } = parseOptions(flags, name);
-  if (
-    !packageNamePattern.test(name) ||
-    name.length > 214 ||
-    reservedNames.has(name)
-  ) {
+  const { template, options } = parseOptions(expandPreset(flags), name);
+  if (!isProjectName(name)) {
     throw new Error(
       '프로젝트 이름은 214자 이하의 영문 소문자, 숫자, 점, 밑줄, 하이픈으로 지정해 주세요.'
     );
@@ -108,7 +103,7 @@ function expoConfig(bytes, name) {
   return Buffer.from(source);
 }
 
-function projectEntries(snapshot, project) {
+export function projectEntries(snapshot, project) {
   const { name } = project;
   if (snapshot.format !== 1 || !snapshot.files)
     throw new Error('템플릿 형식이 올바르지 않습니다.');
@@ -125,7 +120,10 @@ function projectEntries(snapshot, project) {
   if (entries['app.json'])
     entries['app.json'] = expoConfig(entries['app.json'], name);
   const files = new Map(Object.entries(entries));
-  if (project.options) applyProfile(project, files, manifest, snapshot);
+  if (project.options) {
+    applyProfile(project, files, manifest, snapshot);
+    files.set('.frontend-kit.json', projectMetadata(project));
+  }
   return [...files].map(([path, content]) => ({
     segments: templateSegments(path),
     content,

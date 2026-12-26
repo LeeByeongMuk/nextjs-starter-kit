@@ -32,6 +32,7 @@
     "test:admin:browser": "npm run test:browser -w @frontend-kit/admin --",
     "tsc": "turbo run tsc check:types",
     "create": "node packages/cli/src/bin.mjs create",
+    "kit": "node packages/cli/src/bin.mjs",
     "setup": "node scripts/setup.mjs",
     "postinstall": "node apps/playground/scripts/patch-toast-ui.mjs",
     "prepare": "node scripts/prepare-husky.mjs",
