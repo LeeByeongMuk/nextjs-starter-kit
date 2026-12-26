@@ -238,7 +238,15 @@ export function applyExtended({ template, options, files, manifest, asset }) {
   if (ui === 'base') {
     baseControl(files, 'Button');
     baseControl(files, 'Input');
-    if (template === 'admin') adaptAdminPortalTests(files);
+    if (template === 'admin') {
+      adaptAdminPortalTests(files);
+      replace(
+        files,
+        'e2e/admin.e2e.ts',
+        "    .getByRole('button', { name: '로그아웃' })\n    .click();",
+        "$&\n  await expect(page.getByRole('alertdialog')).toHaveCount(0);"
+      );
+    }
   } else {
     files.set('vendor/ui/src/Button.tsx', read('Button.tsx'));
     files.set('vendor/ui/src/Input.tsx', read('Input.tsx'));

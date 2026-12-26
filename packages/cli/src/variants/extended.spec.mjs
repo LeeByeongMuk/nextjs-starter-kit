@@ -98,6 +98,9 @@ describe.each(['next', 'admin'])('%s UI 선택', template => {
             "page.getByRole('navigation')).toHaveCount(0)"
           );
           expect(read('e2e/admin.e2e.ts')).toContain('includeHidden: detail');
+          expect(read('e2e/admin.e2e.ts')).toContain(
+            "await expect(page.getByRole('alertdialog')).toHaveCount(0);"
+          );
         }
         for (const path of [entry, css, form])
           expect(files.get(path)).toEqual(original.get(path));
