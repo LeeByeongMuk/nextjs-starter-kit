@@ -26,7 +26,14 @@
     "postpack": "node scripts/cleanTemplate.mjs"
   },
   "devDependencies": {
+    "@emotion/cache": "11.14.0",
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
     "@frontend-kit/eslint-config": "1.0.0",
+    "@mui/material": "9.6.0",
+    "@mui/material-nextjs": "9.6.0",
+    "@radix-ui/react-dialog": "1.3.7",
+    "@radix-ui/react-slot": "1.5.5",
     "eslint": "^9.39.5",
     "jest": "^30.5.2",
     "prettier": "^3.10.3",

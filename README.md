@@ -99,6 +99,8 @@ npm run create
 `npm run setup`은 킷을 개발할 때 사용하는 전체 저장소 설치 명령입니다. CI에서는 아래처럼 경로와 `--template`을 전달하세요. 기본은 파일만 생성하며 `--install`을 붙이면 생성 앱에서 `npm ci`를 실행합니다. 설치 실패 후에는 같은 앱 폴더에서 `npm ci`를 다시 실행하세요. `--dry-run`은 선택과 환경을 먼저 보여 주고 `npm run create -- --help`는 옵션 목록을 출력합니다.
 
 - Next.js와 Admin에서 `--style tailwind`(기본), `--style css-modules`, `--style scss` 중 하나를 선택합니다. 모듈 방식을 고르면 각 컴포넌트 옆에 스타일 파일이 생기고 Tailwind 설정이 빠집니다. SCSS를 선택한 앱에만 Sass가 설치됩니다.
+- `--ui kit`는 기본 공통 UI를 유지합니다. `--ui none`을 고르면 컴포넌트를 앱의 `src/shared/ui/controls`에서 관리합니다. 두 방식 모두 세 가지 스타일을 지원합니다.
+- `--style tailwind`에서 `--ui shadcn`은 Radix 기반 shadcn/ui 소스와 `components.json`을, `--ui mui`는 Material UI와 스타일 설정을 연결합니다. 두 구성 모두 예제 화면에서 버튼, 입력, 대화상자를 사용합니다.
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
 - 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
 - `--delivery xcode,gradle,fastlane,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
@@ -111,7 +113,9 @@ npm run create -- ../phone --template mobile --platforms ios \
   --display-name '모바일 서비스' --scheme myphone --dry-run
 
 npm run create -- ../shop --template next --bundler webpack --style scss
-npm run create -- ../console --template admin --style css-modules
+npm run create -- ../console --template admin --style css-modules --ui none
+npm run create -- ../store --template next --ui shadcn
+npm run create -- ../ops --template admin --ui mui
 ```
 
 독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.

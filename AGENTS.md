@@ -69,6 +69,7 @@ FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문�
 
 - `npm run create`의 대화형 설정과 인자 방식은 `packages/cli/src/options.mjs`의 동일한 조합 검증을 사용한다. 옵션별로 바뀌는 파일은 `src/variants/`와 `template-assets/variants/`에 두고 패키징 허용 목록을 함께 갱신한다.
 - CLI는 저장소 의존성이 없는 상태에서도 오프라인 패키징이 가능해야 한다. 설정 선택만으로 설치·로그인·빌드·배포를 실행하지 않는다. `--install`은 독립 앱의 npm 의존성만 설치한다.
+- 웹에서 Tailwind CSS, CSS Modules, SCSS를 지원한다. 스타일에 맞는 선택지만 표시하고 `--ui none`이면 앱의 `src/shared/ui/controls`를 사용한다. 외부 UI 구현을 고른 경우 폼의 초기화 동작과 대화상자의 초점 이동, 닫은 뒤 복귀를 브라우저에서 확인한다.
 - 생성 경로 충돌과 취소, 패키지·로컬 실행 일치, 옵션별 독립 앱, `npm run test:recovery -w @frontend-kit/cli`를 확인한다.
 
 ## 품질 게이트 (PR-ready)

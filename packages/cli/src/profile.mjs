@@ -1,7 +1,9 @@
 import { updateLock } from './lock.mjs';
+import { applyControls } from './variants/controls.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
 import { applyStyles } from './variants/styles.mjs';
+import { applyWebUi } from './variants/webui.mjs';
 
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
@@ -66,8 +68,11 @@ export function applyProfile(project, files, manifest, snapshot) {
     configureMobile(context);
     applyDelivery(context);
     applyFastlane(context);
+  } else {
+    applyStyles(context);
+    applyWebUi(context);
+    applyControls(context);
   }
-  applyStyles(context);
   if (options.bundler === 'webpack') {
     manifest.scripts.dev = 'next dev --webpack';
     manifest.scripts.build = 'next build --webpack';

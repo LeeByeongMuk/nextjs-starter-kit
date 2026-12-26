@@ -465,6 +465,20 @@ function standardFiles(files, root, template) {
 }
 
 const web = {
+  webui: [
+    'Controls.spec.tsx',
+    'mui/Button.tsx',
+    'mui/Dialog.tsx',
+    'mui/Input.tsx',
+    'mui/MaterialProvider.tsx',
+    'mui/guide.md',
+    'shadcn/Button.tsx',
+    'shadcn/Dialog.tsx',
+    'shadcn/Input.tsx',
+    'shadcn/LICENSE.md',
+    'shadcn/guide.md',
+  ],
+
   styles: [
     'admin/AdminNavigation.module.css',
     'admin/DataList.module.css',
@@ -550,7 +564,17 @@ function selectionRegistry(root, template, base) {
   if (template === 'mobile') return {};
   const { packages } = readJson(root, 'package-lock.json');
   const result = {};
-  for (const name of ['sass']) {
+  const dependencies = [
+    'sass',
+    '@radix-ui/react-slot',
+    '@radix-ui/react-dialog',
+    '@mui/material',
+    '@emotion/react',
+    '@emotion/styled',
+  ];
+  if (template === 'next')
+    dependencies.push('@mui/material-nextjs', '@emotion/cache');
+  for (const name of dependencies) {
     const records = {};
     function visit(path) {
       if (base[path] || records[path]) return;

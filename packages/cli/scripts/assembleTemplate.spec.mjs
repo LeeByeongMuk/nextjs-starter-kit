@@ -793,3 +793,50 @@ describe.each(['next', 'admin'])('%s 스타일 설치', template => {
     15000
   );
 });
+
+test.each([
+  ['next', 'shadcn', '@radix-ui/react-dialog'],
+  ['admin', 'mui', '@mui/material'],
+  ['next', 'none', 'sonner'],
+])(
+  '%s의 %s UI 의존성과 로컬 링크를 다시 계산한다',
+  (template, ui, dependency) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-ui-'));
+    try {
+      const target = join(root, 'app');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        template,
+        '--ui',
+        ui,
+      ]);
+      createProject(project, bundle.templates[template]);
+      const read = name => JSON.parse(readFileSync(join(target, name), 'utf8'));
+      const { packages } = read('package-lock.json');
+      const manifest = read('package.json');
+      expect(packages[''].dependencies).toEqual(manifest.dependencies);
+      expect(packages[`node_modules/${dependency}`]).toBeDefined();
+      expect(packages['node_modules/sass']).toBeUndefined();
+      if (ui === 'none') {
+        expect(packages['vendor/ui']).toBeUndefined();
+        expect(packages['node_modules/@frontend-kit/ui']).toBeUndefined();
+        expect(existsSync(join(target, 'vendor/ui'))).toBe(false);
+      } else {
+        expect(packages['vendor/ui'].dependencies).toEqual(
+          read('vendor/ui/package.json').dependencies
+        );
+        expect(
+          packages[
+            'node_modules/' +
+              (ui === 'mui' ? '@radix-ui/react-dialog' : '@mui/material')
+          ]
+        ).toBeUndefined();
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);

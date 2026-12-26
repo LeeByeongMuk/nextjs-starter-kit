@@ -18,13 +18,25 @@ export const webStyles = {
   'css-modules': 'CSS Modules',
   scss: 'SCSS Modules',
 };
+export const webUi = {
+  kit: '기본 공통 UI',
+  shadcn: 'shadcn/ui',
+  mui: 'Material UI',
+  none: '앱 내부 HTML 컨트롤',
+};
+
+export function availableWebUi(style) {
+  if (style === 'tailwind') return webUi;
+  return { kit: webUi.kit, none: webUi.none };
+}
+
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
 const switches = new Set(['install', 'no-install', 'dry-run']);
 const shared = ['template', ...switches];
 const allowed = {
-  next: ['bundler', 'style'],
-  admin: ['style'],
+  next: ['bundler', 'style', 'ui'],
+  admin: ['style', 'ui'],
   mobile: [
     'platforms',
     'delivery',
@@ -43,6 +55,7 @@ export function help() {
   --dry-run                 설정과 환경만 확인
   Next.js / Admin
     --style ${Object.keys(webStyles).join('|')}
+    --ui ${Object.keys(webUi).join('|')} (모듈 스타일에서는 kit 또는 none)
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
   Mobile
@@ -111,6 +124,14 @@ export function identifier(name) {
   return 'com.example.' + ('app' + name.replace(/[^a-z0-9]/g, '')).slice(0, 64);
 }
 
+const javaKeywords = new Set(
+  `abstract assert boolean break byte case catch char class const continue
+  default do double else enum extends final finally float for goto if implements
+  import instanceof int interface long native new package private protected
+  public return short static strictfp super switch synchronized this throw
+  throws transient try void volatile while true false null`.split(/\s+/)
+);
+
 function validateMobile(input, platforms, delivery) {
   const bundleId = input['bundle-id'];
   const androidPackage = input['android-package'];
@@ -139,6 +160,8 @@ function validateMobile(input, platforms, delivery) {
     throw new Error(
       'Android 패키지 이름은 영문자로 시작하는 두 개 이상의 구간을 점으로 연결하세요.'
     );
+  if (androidPackage?.split('.').some(part => javaKeywords.has(part)))
+    throw new Error('Android 패키지 이름에 Java 예약어를 사용할 수 없습니다.');
   if (input.scheme && !/^[a-z][a-z0-9+.-]*$/.test(input.scheme))
     throw new Error(
       'URL 스킴은 소문자로 시작하고 소문자, 숫자, +, . 또는 -만 사용하세요.'
@@ -194,7 +217,15 @@ export function parseOptions(args, name) {
       bundlerLabels
     );
   if (template === 'mobile') Object.assign(options, mobileOptions(input, name));
-  else options.style = choice('style', input.style ?? 'tailwind', webStyles);
+  else {
+    options.style = choice('style', input.style ?? 'tailwind', webStyles);
+    const available = availableWebUi(options.style);
+    if (Object.hasOwn(webUi, input.ui) && !Object.hasOwn(available, input.ui))
+      throw new Error(
+        `${webUi[input.ui]} 구성은 --style tailwind와 함께 사용하세요. ${webStyles[options.style]}에서는 --ui kit 또는 none을 선택할 수 있습니다.`
+      );
+    options.ui = choice('ui', input.ui ?? 'kit', available);
+  }
   return { template, options };
 }
 
@@ -204,6 +235,7 @@ export function summary({ template, name, target, options }) {
     `생성 위치  ${target}`,
   ];
   if (options.style) lines.push(`스타일     ${webStyles[options.style]}`);
+  if (options.ui) lines.push(`UI         ${webUi[options.ui]}`);
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
   if (template === 'mobile') {

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { diagnostics } from './environment.mjs';
 import {
   availableDelivery,
+  availableWebUi,
   bundlerLabels,
   easLabels,
   identifier,
@@ -57,7 +58,15 @@ async function configure(ui, template, args, name) {
       await ui.select('빌드 도구', bundlerLabels, 'turbopack')
     );
   if (template === 'mobile') await configureMobile(ui, args, name);
-  else args.push('--style', await ui.select('스타일', webStyles, 'tailwind'));
+  else {
+    const style = await ui.select('스타일', webStyles, 'tailwind');
+    args.push(
+      '--style',
+      style,
+      '--ui',
+      await ui.select('UI 구성', availableWebUi(style), 'kit')
+    );
+  }
 }
 
 /** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */

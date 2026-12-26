@@ -38,10 +38,14 @@ test.each([
   ['--scheme', 'Demo'],
   ['--bundle-id', 'foo.$'],
   ['--android-package', 'app.2'],
+  ['--android-package', 'com.example.class'],
+  ['--android-package', 'com.public.app'],
+  ['--android-package', 'app.true'],
   ['--id', 'bad'],
   ['--template', 'next'],
   ['--install', '--no-install'],
   ['--bundler', 'webpack'],
+  ['--ui', 'shadcn'],
   ['--style', 'tailwind'],
   ['--scheme'],
   ['--scheme', '--dry-run'],
@@ -143,6 +147,7 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
       'custom',
       'webpack',
       'scss',
+      'none',
       'yes',
       'back',
       'admin',
@@ -242,3 +247,22 @@ test('웹에서 스타일 이름과 템플릿 범위를 검사한다', () => {
   expect(help()).toContain('--style tailwind|css-modules|scss');
   expect(parseOptions(['--template', 'admin']).options.style).toBe('tailwind');
 });
+
+test.each(['next', 'admin'])(
+  '%s UI와 스타일 조합을 파일 생성 전에 검증한다',
+  template => {
+    const web = (...flags) =>
+      parseOptions(['--template', template, ...flags], 'test');
+    expect(web().options.ui).toBe('kit');
+    expect(web('--ui', 'none', '--style', 'scss').options.ui).toBe('none');
+    for (const ui of ['shadcn', 'mui']) {
+      expect(web('--ui', ui).options.ui).toBe(ui);
+      for (const style of ['scss', 'css-modules']) {
+        expect(() => web('--ui', ui, '--style', style)).toThrow(
+          '--style tailwind'
+        );
+      }
+    }
+    expect(() => web('--ui', 'paper')).toThrow('--ui');
+  }
+);
