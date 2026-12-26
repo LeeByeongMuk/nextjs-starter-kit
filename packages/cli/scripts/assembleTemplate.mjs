@@ -465,6 +465,16 @@ function standardFiles(files, root, template) {
 }
 
 const web = {
+  extended: [
+    'antd/Button.tsx',
+    'antd/Dialog.tsx',
+    'antd/Input.tsx',
+    'antd/styling.md',
+    'antd/usage.md',
+    'base/Dialog.tsx',
+    'base/styling.md',
+    'base/usage.md',
+  ],
   webui: [
     'Controls.spec.tsx',
     'mui/Button.tsx',
@@ -571,9 +581,16 @@ function selectionRegistry(root, template, base) {
     '@mui/material',
     '@emotion/react',
     '@emotion/styled',
+    'antd',
+    '@ant-design/cssinjs',
+    '@base-ui/react',
   ];
   if (template === 'next')
-    dependencies.push('@mui/material-nextjs', '@emotion/cache');
+    dependencies.push(
+      '@mui/material-nextjs',
+      '@emotion/cache',
+      '@ant-design/nextjs-registry'
+    );
   for (const name of dependencies) {
     const records = {};
     function visit(path) {

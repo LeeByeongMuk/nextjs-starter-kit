@@ -22,6 +22,8 @@ export const webUi = {
   kit: '기본 공통 UI',
   shadcn: 'shadcn/ui',
   mui: 'Material UI',
+  antd: 'Ant Design',
+  base: 'Base UI',
   none: '앱 내부 HTML 컨트롤',
 };
 

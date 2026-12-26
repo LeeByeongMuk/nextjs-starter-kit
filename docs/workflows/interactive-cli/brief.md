@@ -22,7 +22,7 @@
 - [x] `AC-03` 플랫폼, 식별자, Xcode, Gradle 및 EAS 로컬·클라우드 선택을 독립 지원한다. 일반 빌드에서 업로드를 실행하지 않는다.
 - [x] `AC-04` Fastlane을 추가한 8가지 iOS 도구 조합과 Android 경로, 인증 누락과 실패 전파를 확인한다.
 - [x] `AC-05` 웹 앱의 Tailwind, CSS Modules, SCSS 및 Next 번들러 선택이 실제 소스와 빌드를 변경한다.
-- [ ] `AC-06` 기본 UI, shadcn/ui, Material UI, Ant Design, Base UI와 외부 키트 없는 구성을 생성한다. 선택된 화면·토큰·문서·의존성이 일치한다.
+- [x] `AC-06` 기본 UI, shadcn/ui, Material UI, Ant Design, Base UI와 외부 키트 없는 구성을 생성한다. 선택된 화면·토큰·문서·의존성이 일치한다.
 - [ ] `AC-07` Playground와 생성 웹 앱에서 외부 계정 없이 A2UI 메시지, 렌더링, 사용자 이벤트, 유효하지 않은 입력을 검사한다.
 - [ ] `AC-08` StyleSheet, NativeWind, Uniwind와 기본 모바일 UI, Paper, React Native Reusables, 기본 컨트롤의 호환 조합을 검증한다.
 - [ ] `AC-09` Node 24.7.0, 최신 24.x와 26에서 오프라인 패키징 및 생성물 일치, 설치·감사·타입·린트·포맷·커버리지·빌드, Expo 진단과 브라우저 동작을 검증한다.
@@ -58,6 +58,8 @@
 - **6A** Next와 Admin에서 CSS Modules와 SCSS를 실제 컴포넌트와 테스트에 연결했다. Node 26.13.1에서 CLI 181개, 독립 Next 17개와 Admin 196개, Chromium 23개가 통과했다. 설치·감사·타입·린트·포맷과 빌드, Webpack + SCSS 및 Admin API 빌드를 확인했다. 오프라인 패키지와 저장소에서 만든 Next CSS Modules와 Admin SCSS 파일을 각각 대조했다. 선택형 Sass는 CLI 개발 의존성으로 잠그고 기본 프로젝트 잠금에서는 제외한다.
 
 - **6B** shadcn/ui와 Material UI, 앱 내부 컨트롤의 10개 조합을 생성해 잠금 파일과 감사 결과를 확인했다. 키트 설치·입력 취소·상위 폴더 교체와 모바일 서명 경로에 대한 검사도 추가했다. CLI 테스트 216개를 통과했다. Next와 Admin에서 버튼·폼·대화상자, 키보드 복귀와 반응형 화면, 독립 빌드를 검증했다. 포털이 열린 상태로 로그인하면 접근성 트리에서 배경이 숨겨지고 닫은 뒤 복원되는지 확인한다. Node 24.7.0, 24.24.0과 26.13.1에서 대표 구성별 오프라인 패키지와 저장소 실행 결과를 대조했다.
+
+- **6C** Ant Design과 Base UI에 입력, 초기화, 대화상자와 키보드 이동 검사를 적용했다. 네 생성물 모두 설치·감사·타입·린트·포맷과 빌드에 성공했다. Next는 각 18개, Admin은 각 197개의 단위 테스트와 23개의 Chromium 검사를 통과했다. Vite의 React와 UI 청크를 분리하고 기본 모드와 API 모드의 재사용을 확인했다. CLI 226개가 통과했고 의존성 정렬 순서만 다를 때 잠금을 다시 계산하지 않는다. Node 24.7.0에서 독립 Next Ant Design과 Admin Base UI의 패키지 결과를 대조했다.
 
 ## 남은 위험
 

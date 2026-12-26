@@ -797,6 +797,8 @@ describe.each(['next', 'admin'])('%s 스타일 설치', template => {
 test.each([
   ['next', 'shadcn', '@radix-ui/react-dialog'],
   ['admin', 'mui', '@mui/material'],
+  ['admin', 'antd', 'antd'],
+  ['next', 'base', '@base-ui/react'],
   ['next', 'none', 'sonner'],
 ])(
   '%s의 %s UI 의존성과 로컬 링크를 다시 계산한다',

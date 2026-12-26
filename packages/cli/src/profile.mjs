@@ -1,6 +1,7 @@
 import { updateLock } from './lock.mjs';
 import { applyControls } from './variants/controls.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
+import { applyExtended } from './variants/extended.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
 import { applyStyles } from './variants/styles.mjs';
 import { applyWebUi } from './variants/webui.mjs';
@@ -71,6 +72,7 @@ export function applyProfile(project, files, manifest, snapshot) {
   } else {
     applyStyles(context);
     applyWebUi(context);
+    applyExtended(context);
     applyControls(context);
   }
   if (options.bundler === 'webpack') {

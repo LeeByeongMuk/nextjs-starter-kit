@@ -255,7 +255,7 @@ test.each(['next', 'admin'])(
       parseOptions(['--template', template, ...flags], 'test');
     expect(web().options.ui).toBe('kit');
     expect(web('--ui', 'none', '--style', 'scss').options.ui).toBe('none');
-    for (const ui of ['shadcn', 'mui']) {
+    for (const ui of ['shadcn', 'mui', 'antd', 'base']) {
       expect(web('--ui', ui).options.ui).toBe(ui);
       for (const style of ['scss', 'css-modules']) {
         expect(() => web('--ui', ui, '--style', style)).toThrow(
