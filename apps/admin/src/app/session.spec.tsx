@@ -22,11 +22,9 @@ const fetchApi = jest.fn<typeof fetch>();
 const anonymous = { authenticated: false, expiresAt: null };
 
 beforeAll(async () => {
-  await Promise.all([
-    import('@views/post-editor'),
-    import('@views/members'),
-    import('@views/posts'),
-  ]);
+  await import('@views/post-editor');
+  await import('@views/members');
+  await import('@views/posts');
   Object.assign(globalThis, {
     __ADMIN_API__: true,
     BroadcastChannel: TabChannel,
