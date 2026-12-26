@@ -567,6 +567,19 @@ function standardFiles(files, root, template) {
 
 const variantAssets = {
   mobile: {
+    fastlane: [
+      'Appfile',
+      'Fastfile',
+      'Gemfile',
+      'Gemfile.lock',
+      'android.env.example',
+      'android.md',
+      'android.rb',
+      'ios.env.example',
+      'ios.md',
+      'ios.rb',
+      'setup.md',
+    ],
     delivery: [
       'ExportOptions.plist',
       'android.md',

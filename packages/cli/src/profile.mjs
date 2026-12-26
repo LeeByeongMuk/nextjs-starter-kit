@@ -1,4 +1,5 @@
 import { applyDelivery } from './variants/delivery.mjs';
+import { applyFastlane } from './variants/fastlane.mjs';
 
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
@@ -62,6 +63,7 @@ export function applyProfile(project, files, manifest, snapshot) {
   if (template === 'mobile') {
     configureMobile(context);
     applyDelivery(context);
+    applyFastlane(context);
   }
   if (options.bundler === 'webpack') {
     manifest.scripts.dev = 'next dev --webpack';

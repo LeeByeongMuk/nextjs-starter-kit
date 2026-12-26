@@ -100,12 +100,13 @@ npm run create
 
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
 - 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
-- `--delivery xcode,gradle,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
+- `--delivery xcode,gradle,fastlane,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
+- `fastlane`을 고르면 배포 도구 버전을 고정한 Gemfile과 플랫폼별 Fastfile을 추가합니다. 앱의 `bundle install`과 `npm run fastlane:ios:build` 등은 생성 후 실행하세요. `beta`와 `release`는 명시한 산출물만 전송하고 자동 심사 요청 및 공개는 하지 않습니다. EAS 로컬 단독 선택 시 별도의 Fastfile은 만들지 않습니다.
 - 필요한 도구는 진단만 합니다. 빌드, 업로드 및 공개는 앱 생성 시 실행되지 않습니다. 전용 명령과 자격 정보 준비 방법은 생성한 README에 있습니다.
 
 ```bash
 npm run create -- ../phone --template mobile --platforms ios \
-  --delivery xcode,eas --eas local,cloud --bundle-id com.example.phone \
+  --delivery xcode,fastlane,eas --eas local,cloud --bundle-id com.example.phone \
   --display-name '모바일 서비스' --scheme myphone --dry-run
 ```
 

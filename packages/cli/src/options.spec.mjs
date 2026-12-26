@@ -221,3 +221,13 @@ test('설치 실패 시 작업 파일을 남기고 재실행 방법을 안내한
     else delete process.env.npm_execpath;
   }
 });
+
+test('Fastlane 자체 설정과 EAS 설치 조건은 별개다', () => {
+  const lines = diagnostics(
+    mobile('--platforms', 'ios', '--delivery', 'fastlane'),
+    host
+  ).join('\n');
+  expect(lines).toContain('Bundler');
+  expect(lines).toContain('Xcode');
+  expect(lines).not.toMatch(/EAS|Android/);
+});

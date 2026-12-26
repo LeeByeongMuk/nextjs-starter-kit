@@ -95,7 +95,7 @@ export function diagnostics({ template, options }, tools = host()) {
   if (template !== 'mobile') return lines;
   const { platforms, delivery, eas } = options;
   const has = name => delivery.includes(name);
-  const local = eas.includes('local');
+  const local = eas.includes('local') || has('fastlane');
   if (platforms.includes('ios') && (local || has('xcode'))) {
     check(
       'Xcode',
@@ -121,6 +121,10 @@ export function diagnostics({ template, options }, tools = host()) {
       tools.sdk(),
       'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'
     );
+  }
+  if (has('fastlane')) {
+    tool('ruby', 'Ruby', 'Ruby 설치 후 ruby --version 확인');
+    tool('bundle', 'Bundler', 'Bundler 설치 후 앱에서 bundle install 실행');
   }
   if (has('eas'))
     tool(

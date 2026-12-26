@@ -711,3 +711,42 @@ test('Next 번들러 선택은 개발과 빌드 양쪽에 적용한다', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('iOS 빌드 도구 여덟 조합은 요청된 경로 및 준비 안내만 만든다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kit-delivery-'));
+  try {
+    for (let mask = 0; mask < 8; mask++) {
+      const tools = ['xcode', 'fastlane', 'eas'].filter(
+        (_, i) => mask & (1 << i)
+      );
+      const args = tools.length ? ['--delivery', tools.join(',')] : [];
+      const target = join(root, 'ios-' + mask);
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        'mobile',
+        '--platforms',
+        'ios',
+        ...args,
+      ]);
+      createProject(project, bundle.templates.mobile);
+      const { scripts } = JSON.parse(
+        readFileSync(join(target, 'package.json'), 'utf8')
+      );
+      expect(!!scripts['ios:build']).toBe(tools.includes('xcode'));
+      expect(!!scripts['eas:ios:cloud']).toBe(tools.includes('eas'));
+      expect(!!scripts['fastlane:ios:beta']).toBe(tools.includes('fastlane'));
+      expect(existsSync(join(target, 'fastlane/Fastfile'))).toBe(
+        tools.includes('fastlane')
+      );
+      expect(scripts['fastlane:android:build']).toBeUndefined();
+      expect(Object.keys(scripts)).not.toContain('postinstall');
+      expect(existsSync(join(target, 'scripts/check-native.mjs'))).toBe(
+        !!(mask & 3)
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

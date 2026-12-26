@@ -8,6 +8,7 @@ export const platformLabels = { ios: 'iOS', android: 'Android' };
 export const deliveryLabels = {
   xcode: 'Xcode 직접 빌드 및 업로드',
   gradle: 'Gradle Android 로컬 빌드',
+  fastlane: 'Fastlane 빌드와 스토어 전송',
   eas: 'Expo EAS',
 };
 export const easLabels = { local: 'Local', cloud: 'Cloud' };
