@@ -62,6 +62,7 @@ describe.each(['next', 'admin'])('%s UI 선택', template => {
       expect(read('vendor/ui/src/Controls.spec.tsx')).toContain(
         'await waitFor(() => expect(input).toHaveFocus())'
       );
+      expect(files.has('vendor/ui/src/Dialog.spec.tsx')).toBe(ui === 'antd');
       expect(read('README.md')).toContain(`## ${label} 구성`);
       expect(read('AGENTS.md')).toContain(label);
       expect(read('.agents/rules/infra/library-decisions.md')).toContain(label);

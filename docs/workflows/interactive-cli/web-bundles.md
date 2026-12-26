@@ -13,7 +13,7 @@ npm run test:generated -- --all
 | next  | chromium | tailwind/kit     |   1069.6 |      23.2 |           311.3 |            기준 |
 | next  | chromium | tailwind/shadcn  |   1125.4 |      24.1 |           329.5 |           +18.2 |
 | next  | chromium | tailwind/mui     |   1229.5 |      24.3 |           365.7 |           +54.4 |
-| next  | chromium | tailwind/antd    |   1399.3 |      24.2 |           424.3 |          +113.0 |
+| next  | chromium | tailwind/antd    |   1399.5 |      24.2 |           424.4 |          +113.1 |
 | next  | chromium | tailwind/base    |   1134.1 |      23.2 |           333.6 |           +22.3 |
 | next  | chromium | tailwind/none    |   1069.6 |      23.2 |           311.3 |            +0.0 |
 | next  | chromium | css-modules/kit  |   1069.9 |       9.7 |           309.0 |            -2.3 |
@@ -23,7 +23,7 @@ npm run test:generated -- --all
 | admin | chromium | tailwind/kit     |    901.5 |      33.8 |           268.1 |            기준 |
 | admin | chromium | tailwind/shadcn  |    957.2 |      34.8 |           287.5 |           +19.4 |
 | admin | chromium | tailwind/mui     |   1057.6 |      34.8 |           321.4 |           +53.3 |
-| admin | chromium | tailwind/antd    |   1199.7 |      34.3 |           364.5 |           +96.4 |
+| admin | chromium | tailwind/antd    |   1199.9 |      34.3 |           364.6 |           +96.5 |
 | admin | chromium | tailwind/base    |    962.5 |      34.1 |           290.0 |           +21.9 |
 | admin | chromium | tailwind/none    |    901.5 |      33.8 |           268.1 |             0.0 |
 | admin | chromium | css-modules/kit  |    900.5 |      12.0 |           264.2 |            -3.9 |

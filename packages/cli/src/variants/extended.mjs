@@ -235,6 +235,8 @@ export function applyExtended({ template, options, files, manifest, asset }) {
   Object.assign(manifest.dependencies, dependencies[ui]);
   files.set(vendorPath, Buffer.from(`${JSON.stringify(vendor, null, 2)}\n`));
   files.set('vendor/ui/src/Dialog.tsx', read('Dialog.tsx'));
+  if (ui === 'antd')
+    files.set('vendor/ui/src/Dialog.spec.tsx', read('Dialog.spec.tsx'));
   if (ui === 'base') {
     baseControl(files, 'Button');
     baseControl(files, 'Input');

@@ -469,6 +469,7 @@ const web = {
   a2ui: ['A2uiView.module.css', 'bindings.json', 'catalog.module.css'],
   extended: [
     'antd/Button.tsx',
+    'antd/Dialog.spec.tsx',
     'antd/Dialog.tsx',
     'antd/Input.tsx',
     'antd/styling.md',

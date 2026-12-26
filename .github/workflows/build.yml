@@ -27,6 +27,7 @@ on:
       - feat/mobile-ui-options
       - feat/kit-regression
       - feat/project-tools
+      - fix/antd-dialog-ime
   workflow_dispatch:
 
 concurrency:

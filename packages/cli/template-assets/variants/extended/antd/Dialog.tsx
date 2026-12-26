@@ -2,11 +2,13 @@
 
 import { Modal } from 'antd';
 import {
+  type CompositionEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useId,
   useLayoutEffect,
+  useRef,
 } from 'react';
 
 interface DialogProps {
@@ -20,11 +22,7 @@ interface DialogProps {
 }
 
 // 문서 마지막 포털에서 브라우저 주소창으로 이동하면 Modal의 focusin 처리가 실행되지 않는다.
-function cycleFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== 'Tab' || event.defaultPrevented) return;
-  const target = event.target;
-  if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target))
-    return;
+function cycleFocus(event: KeyboardEvent<HTMLDivElement>, target: HTMLElement) {
   const controls = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(
       'a[href], button, input, select, textarea, [tabindex], [contenteditable]'
@@ -56,14 +54,42 @@ export default function Dialog({
   children,
 }: DialogProps) {
   const descriptionId = useId();
+  const ignoreEscapeUntil = useRef(0);
+  const interacted = useRef(false);
   useLayoutEffect(() => {
     if (!open) return;
+    ignoreEscapeUntil.current = 0;
+    interacted.current = false;
     const previous = document.activeElement;
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected)
         previous.focus({ preventScroll: true });
     };
   }, [open]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target;
+    if (
+      !(target instanceof HTMLElement) ||
+      !event.currentTarget.contains(target)
+    )
+      return;
+    interacted.current = true;
+    if (event.key === 'Tab' && !event.defaultPrevented)
+      cycleFocus(event, target);
+    if (event.key !== 'Escape') return;
+
+    // Ant Design의 전역 IME 보호 시간이 다음 창의 Esc까지 막으므로 현재 창에만 적용한다.
+    event.stopPropagation();
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.timeStamp < ignoreEscapeUntil.current
+    )
+      return;
+    event.preventDefault();
+    onClose();
+  }
 
   if (!open) return null;
   return (
@@ -73,14 +99,22 @@ export default function Dialog({
       closable={false}
       mask={{ closable: false }}
       focusable={{ trap: true, focusTriggerAfterClose: false }}
-      wrapProps={{ onKeyDown: cycleFocus }}
+      wrapProps={{
+        onKeyDown: handleKeyDown,
+        onPointerDown: () => {
+          interacted.current = true;
+        },
+        onCompositionEnd: (event: CompositionEvent<HTMLDivElement>) => {
+          if (
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target)
+          )
+            ignoreEscapeUntil.current = event.timeStamp + 200;
+        },
+      }}
       afterOpenChange={visible => {
-        const target = initialFocusRef?.current;
-        if (!visible || !target) return;
-        const panel = target.closest('[role="alertdialog"], [role="dialog"]');
-        const active = document.activeElement;
-        // 열림 콜백보다 먼저 Tab으로 옮긴 초점을 유지한다.
-        if (active === panel || !panel?.contains(active)) target.focus();
+        // Modal의 첫 요소 자동 초점과 사용자가 먼저 옮긴 초점을 구분한다.
+        if (visible && !interacted.current) initialFocusRef?.current?.focus();
       }}
       onCancel={onClose}
       transitionName=""
