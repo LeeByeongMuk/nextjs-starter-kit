@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { StrictMode } from 'react';
 
 import AssistantView from './AssistantView';
@@ -157,8 +164,25 @@ it('저장할 수 없는 초안을 명시적으로 버린 뒤에만 새 작업�
   });
   fireEvent.click(button('승인하고 초안 저장'));
   await advance(50);
-  fireEvent.click(button('저장하지 않은 초안 버리기'));
-  expect(button('초안 작성')).toHaveFocus();
+  const discard = button('저장하지 않은 초안 버리기');
+  discard.focus();
+  fireEvent.click(discard);
+  const dialog = await screen.findByRole('alertdialog', {
+    name: '저장하지 않은 초안을 버릴까요?',
+  });
+  const cancel = within(dialog).getByRole('button', { name: '취소' });
+  await waitFor(() => expect(cancel).toHaveFocus());
+  fireEvent.click(cancel);
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  );
+  expect(screen.getByRole('article')).toHaveTextContent(
+    '게시판 글쓰기 권한 안내'
+  );
+  expect(button('다시 저장')).toBeEnabled();
+  fireEvent.click(discard);
+  fireEvent.click(await screen.findByRole('button', { name: '버리기' }));
+  await waitFor(() => expect(button('초안 작성')).toHaveFocus());
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
   expect(sessionStorage.length).toBe(0);
 });

@@ -46,6 +46,33 @@ async function assistant(page) {
   await expect(saved).toBeVisible();
   await page.getByText(title, { exact: true }).click();
   await expect(page.getByText(body, { exact: true })).toBeVisible();
+  await discardUnstoredDraft(page);
+}
+
+async function discardUnstoredDraft(page) {
+  const key = 'frontend-kit:assistant:approved';
+  await page.evaluate(name => sessionStorage.setItem(name, '{'), key);
+  await button(page, '초안 작성').click();
+  const title = '저장하지 못한 공지';
+  await page.getByLabel('공지 제목', { exact: true }).fill(title);
+  await button(page, '승인하고 초안 저장').click();
+
+  const discard = button(page, '저장하지 않은 초안 버리기');
+  const dialog = page.getByRole('alertdialog', {
+    name: '저장하지 않은 초안을 버릴까요?',
+  });
+  await discard.press('Enter');
+  await expect(button(dialog, '취소')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(discard).toBeFocused();
+  await expect(page.getByRole('article')).toContainText(title);
+  await discard.press('Enter');
+  await button(dialog, '버리기').click();
+  await expect(button(page, '초안 작성')).toBeFocused();
+  expect(await page.evaluate(name => sessionStorage.getItem(name), key)).toBe(
+    '{'
+  );
 }
 
 async function openui(page) {

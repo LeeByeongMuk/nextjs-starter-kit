@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmDialog } from '@frontend-kit/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import { posts } from '../api/types';
@@ -24,6 +25,7 @@ const messages = {
 /** 외부 서비스 없이 AG-UI의 실행과 승인, A2UI 미리보기를 체험한다. */
 export default function AssistantView() {
   const [post, setPost] = useState(0);
+  const [discardId, setDiscardId] = useState<string>();
   const {
     phase,
     step,
@@ -43,6 +45,7 @@ export default function AssistantView() {
     phase.name === 'review' ||
     phase.name === 'deciding' ||
     phase.name === 'unsaved';
+  const confirming = phase.name === 'unsaved' && phase.entry.id === discardId;
   const failed = phase.name === 'failed' || phase.name === 'unsaved';
   const retry = phase.name === 'failed' || phase.name === 'stopped';
 
@@ -54,7 +57,7 @@ export default function AssistantView() {
       startButton.current?.focus();
   }, [phase.name]);
 
-  return (
+  const content = (
     <div className={styles.assistant}>
       <h1 tabIndex={-1}>공지 초안 도우미</h1>
       <p className={styles.lead}>
@@ -129,7 +132,7 @@ export default function AssistantView() {
             <button type="button" onClick={retrySave}>
               다시 저장
             </button>
-            <button type="button" onClick={discard}>
+            <button type="button" onClick={() => setDiscardId(phase.entry.id)}>
               저장하지 않은 초안 버리기
             </button>
           </div>
@@ -162,5 +165,22 @@ export default function AssistantView() {
         </details>
       )}
     </div>
+  );
+
+  return (
+    <>
+      {content}
+      <ConfirmDialog
+        open={confirming}
+        title="저장하지 않은 초안을 버릴까요?"
+        description="버린 초안은 복구할 수 없습니다."
+        confirmLabel="버리기"
+        onCancel={() => setDiscardId(undefined)}
+        onConfirm={() => {
+          if (confirming) discard();
+          setDiscardId(undefined);
+        }}
+      />
+    </>
   );
 }
