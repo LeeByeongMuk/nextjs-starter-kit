@@ -27,7 +27,7 @@ function listUnits(root, collection, kind) {
 }
 
 /** 워크스페이스와 독립 생성 앱의 로컬 패키지 공개 API를 확인한다. */
-export default function workspaceConfig(consumerRoot) {
+export default function workspaceConfig(consumerRoot, unsupportedImports = []) {
   const manifest = readManifest(consumerRoot);
   let root = consumerRoot;
   const possibleRoot = resolve(root, '../..');
@@ -61,7 +61,7 @@ export default function workspaceConfig(consumerRoot) {
 
   return {
     plugins: { workspace },
-    settings: { 'workspace/imports': { root, units } },
+    settings: { 'workspace/imports': { root, units, unsupportedImports } },
     rules: { 'workspace/imports': 'error' },
   };
 }

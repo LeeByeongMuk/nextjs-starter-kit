@@ -16,6 +16,12 @@ paths:
 
 <!-- kit-only:start -->
 
+## Mobile과 공통 패키지 테스트
+
+- [Mobile](../architecture/mobile.md)은 Expo Router가 테스트를 경로로 수집하지 않도록 `tests/*.spec.tsx`를 사용한다. `jest-expo`와 React Native Testing Library로 실제 라우팅을 검사하고 `@frontend-kit/ui-native`까지 커버리지에 포함한다.
+- `core`와 `tokens`의 순수 로직은 `test/index.spec.ts`에서 Jest 30과 ts-jest로 검사한다. 이름 검증과 양쪽 팔레트의 일치를 확인한다.
+- 웹 Jest에서 `react`와 `react-dom`의 하위 모듈까지 앱의 설치 경로로 해석한다. 테스트 라이브러리와 공통 UI가 같은 React 인스턴스를 써야 한다.
+
 ## Admin 테스트
 
 `jest.config.mjs`에서 Jest 30과 ts-jest로 ESM을 실행한다. `jest.setup.ts`는 대화상자 동작을 보완하고 테스트마다 토스트와 브라우저 저장소를 비운다. 기본 모드는 브라우저 저장소를 사용한다. 서버 모드의 HTTP 동작은 `src/app/api/index.spec.tsx`에서 임시 루프백 서버를 띄워 검사한다. `createMemoryRouter`로 직접 진입, 조회 조건, 뒤로 가기, 저장 실패와 초점 복귀를 검증한다. 생성 앱과 모노레포 모두 공통 UI 소스를 커버리지에 포함한다.

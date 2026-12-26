@@ -1,8 +1,10 @@
 import {
   closeSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   realpathSync,
   rmdirSync,
   unlinkSync,
@@ -11,7 +13,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** 로컬 생성과 패키징에 사용하는 템플릿 목록. */
-export const templates = ['next', 'admin'];
+export const templates = ['next', 'admin', 'mobile'];
 const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 const packageNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
 const reservedNames = new Set(['node_modules', 'favicon.ico']);
@@ -62,6 +64,51 @@ export function parseCreateArgs(args) {
 const decode = value => Buffer.from(value, 'base64');
 const encodeJson = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
+/** 템플릿을 읽거나 쓸 때 루트 밖으로 벗어날 수 있는 경로를 거부한다. */
+export function templateSegments(path) {
+  const segments = path.split('/');
+  if (
+    segments.some(
+      segment =>
+        !segment ||
+        segment === '.' ||
+        segment === '..' ||
+        /[\\:\0]/.test(segment)
+    )
+  ) {
+    throw new Error(`템플릿에 잘못된 파일 경로가 있습니다: ${path}`);
+  }
+  return segments;
+}
+
+function expoConfig(bytes, name) {
+  const values = { name, slug: name.replaceAll('.', '-') };
+  const remaining = new Set(Object.keys(values));
+  let depth = 0;
+  let inExpo = false;
+  let key;
+
+  // 배열 서식과 플러그인 옵션을 보존하려고 expo 바로 아래의 문자열 값만 바꾼다.
+  const tokens = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]/g;
+  const source = bytes
+    .toString('utf8')
+    .replace(tokens, (token, text, colon) => {
+      if (!text) {
+        depth += token === '{' || token === '[' ? 1 : -1;
+      } else if (colon) {
+        if (depth === 1) inExpo = JSON.parse(text) === 'expo';
+        if (inExpo && depth === 2) key = JSON.parse(text);
+      } else if (inExpo && depth === 2 && remaining.delete(key)) {
+        return JSON.stringify(values[key]);
+      }
+      return token;
+    });
+  const { expo } = JSON.parse(source);
+  if (remaining.size || expo?.name !== name || expo.slug !== values.slug)
+    throw new Error('템플릿의 Expo 프로젝트 설정을 확인해 주세요.');
+  return Buffer.from(source);
+}
+
 function projectEntries(snapshot, name) {
   if (snapshot.format !== 1 || !snapshot.files)
     throw new Error('템플릿 형식이 올바르지 않습니다.');
@@ -75,28 +122,41 @@ function projectEntries(snapshot, name) {
   lock.packages[''].name = name;
   entries['package.json'] = encodeJson(manifest);
   entries['package-lock.json'] = encodeJson(lock);
-  return Object.entries(entries).map(([path, content]) => {
-    const segments = path.split('/');
-    if (
-      segments.some(
-        segment =>
-          !segment ||
-          segment === '.' ||
-          segment === '..' ||
-          /[\\:\0]/.test(segment)
-      )
-    ) {
-      throw new Error(`템플릿에 잘못된 파일 경로가 있습니다: ${path}`);
-    }
-    return { segments, content };
-  });
+  if (entries['app.json'])
+    entries['app.json'] = expoConfig(entries['app.json'], name);
+  return Object.entries(entries).map(([path, content]) => ({
+    segments: templateSegments(path),
+    content,
+  }));
+}
+
+function unchanged({ parent, path, stat, content }) {
+  if (parent && !unchanged(parent)) return false;
+  const current = lstatSync(path, { bigint: true });
+  if (
+    stat.ino <= 0n ||
+    current.dev !== stat.dev ||
+    current.ino !== stat.ino ||
+    current.birthtimeNs !== stat.birthtimeNs
+  )
+    return false;
+  if (stat.isDirectory()) return current.isDirectory();
+  return (
+    current.isFile() &&
+    current.nlink === 1n &&
+    current.ctimeNs === stat.ctimeNs &&
+    current.size === BigInt(content.length) &&
+    readFileSync(path).equals(content)
+  );
 }
 
 function rollback(created) {
   const failures = [];
-  for (const { path, directory } of created.reverse()) {
+  for (const entry of created.reverse()) {
+    const { path, stat } = entry;
     try {
-      if (directory) rmdirSync(path);
+      if (!unchanged(entry)) failures.push(path);
+      else if (stat.isDirectory()) rmdirSync(path);
       else unlinkSync(path);
     } catch (error) {
       if (error.code !== 'ENOENT') failures.push(path);
@@ -109,12 +169,17 @@ function rollback(created) {
 export function createProject({ target, name }, snapshot) {
   const entries = projectEntries(snapshot, name);
   const created = [];
-  const directories = new Set();
+  const directories = new Map();
   const createDirectory = path => {
     if (directories.has(path)) return;
     mkdirSync(path);
-    directories.add(path);
-    created.push({ path, directory: true });
+    const directory = {
+      path,
+      parent: directories.get(dirname(path)),
+      stat: lstatSync(path, { bigint: true }),
+    };
+    directories.set(path, directory);
+    created.push(directory);
   };
 
   try {
@@ -127,9 +192,17 @@ export function createProject({ target, name }, snapshot) {
       }
       const path = join(parent, segments.at(-1));
       const fd = openSync(path, 'wx');
-      created.push({ path, directory: false });
       try {
+        const file = {
+          path,
+          parent: directories.get(parent),
+          stat: fstatSync(fd, { bigint: true }),
+          content: Buffer.alloc(0),
+        };
+        created.push(file);
         writeFileSync(fd, content);
+        file.stat = fstatSync(fd, { bigint: true });
+        file.content = content;
       } finally {
         closeSync(fd);
       }

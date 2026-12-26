@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
         configurePreviewServer: attachApi,
       },
     ],
-    resolve: { tsconfigPaths: true },
+    resolve: { tsconfigPaths: true, dedupe: ['react', 'react-dom'] },
     build: { outDir: api ? 'out/api' : 'build' },
     server: api ? { host: '127.0.0.1', cors: false } : {},
     preview: api ? { host: '127.0.0.1', cors: false } : {},

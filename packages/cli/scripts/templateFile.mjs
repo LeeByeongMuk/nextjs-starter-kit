@@ -379,7 +379,13 @@ export function writeTemplate(bundle, file = output) {
   const bytes = Buffer.from(JSON.stringify(bundle));
   const expected = [bytes];
   if (bundle.format === 2) {
-    expected.push(Buffer.from(JSON.stringify(bundle.templates.next)));
+    const { next, admin, mobile } = bundle.templates;
+    expected.push(Buffer.from(JSON.stringify(next)));
+    if (mobile && admin) {
+      expected.push(
+        Buffer.from(JSON.stringify({ format: 2, templates: { next, admin } }))
+      );
+    }
   }
   const directory = mkdtempSync(join(dirname(file), '.pack-'));
   let staged = join(directory, 'template.json');

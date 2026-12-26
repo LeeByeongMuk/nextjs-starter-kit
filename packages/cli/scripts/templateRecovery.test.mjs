@@ -26,7 +26,7 @@ function verifyReplacement(file, expected, write) {
   verify(file, expected);
 }
 
-for (const name of ['next', 'admin']) {
+for (const name of ['next', 'admin', 'mobile']) {
   test(`${name} 복사 중단 후 재시도와 파일 교체`, t => {
     const root = fs.mkdtempSync(join(tmpdir(), 'kit-recovery-'));
     const file = join(root, 'template.json');
@@ -36,10 +36,12 @@ for (const name of ['next', 'admin']) {
       fs.rmSync(root, { recursive: true, force: true });
     });
 
-    const lock = bundle.templates[name].files['package-lock.json'];
-    const start = bytes.indexOf(lock);
+    const path =
+      name === 'mobile' ? 'src/shared/assets/icon.png' : 'package-lock.json';
+    const content = bundle.templates[name].files[path];
+    const start = bytes.indexOf(content);
     assert.ok(start > 0);
-    const prefix = bytes.subarray(0, start + Math.floor(lock.length / 2));
+    const prefix = bytes.subarray(0, start + Math.floor(content.length / 2));
     const hook = new URL('./fixtures/interruptCopy.mjs', import.meta.url);
     hook.searchParams.set('limit', prefix.length);
     let mode = 'stop';

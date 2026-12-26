@@ -23,6 +23,9 @@ const coverageRoots = [resolve(appRoot, 'src'), uiSource];
 const config: Config = {
   coverageProvider: 'v8',
   moduleNameMapper: {
+    '^react(/.*)?$': dirname(appRequire.resolve('react/package.json')) + '$1',
+    '^react-dom(/.*)?$':
+      dirname(appRequire.resolve('react-dom/package.json')) + '$1',
     '^next-auth/react$': resolve(
       appRoot,
       'src/shared/lib/testing/nextAuthReact.tsx'

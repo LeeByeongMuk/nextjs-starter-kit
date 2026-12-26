@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "scripts": {
@@ -18,6 +18,7 @@
     "tsc": "next typegen && tsc --incremental false"
   },
   "dependencies": {
+    "@frontend-kit/core": "1.0.0",
     "@frontend-kit/ui": "1.0.0",
     "@hookform/resolvers": "^7.0.24",
     "@tanstack/react-query": "^5.108.9",

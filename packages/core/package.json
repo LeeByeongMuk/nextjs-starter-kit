@@ -1,0 +1,35 @@
+{
+  "name": "@frontend-kit/core",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "^24.7.0 || ^26.0.0",
+    "npm": "11.20.x"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --check src test package.json tsconfig.json *.mjs",
+    "prettier:fix": "prettier --write src test package.json tsconfig.json *.mjs",
+    "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
+    "tsc": "tsc --incremental false"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@frontend-kit/eslint-config": "1.0.0",
+    "@frontend-kit/typescript-config": "1.0.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^9.39.5",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
+  }
+}

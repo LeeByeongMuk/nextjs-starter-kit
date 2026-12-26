@@ -12,6 +12,8 @@
     "dev:playground": "npm run dev -w @frontend-kit/playground --",
     "dev:admin": "npm run dev -w @frontend-kit/admin --",
     "dev:admin:api": "npm run dev:api -w @frontend-kit/admin --",
+    "dev:mobile": "npm run dev -w @frontend-kit/mobile --",
+    "doctor:mobile": "npm run doctor -w @frontend-kit/mobile",
     "mock": "npm run mock -w @frontend-kit/playground --",
     "prebuild": "node apps/playground/scripts/patch-toast-ui.mjs --check",
     "build": "turbo run build",
@@ -23,11 +25,11 @@
     "lint": "turbo run lint lint:root",
     "lint:root": "eslint eslint.config.mjs .lintstagedrc.mjs commitlint.config.mjs scripts",
     "lint:fix": "eslint . --fix",
-    "prettier": "turbo run prettier",
+    "prettier": "turbo run prettier check:format",
     "prettier:fix": "turbo run prettier:fix",
     "test": "turbo run test --",
     "test:admin:browser": "npm run test:browser -w @frontend-kit/admin --",
-    "tsc": "turbo run tsc",
+    "tsc": "turbo run tsc check:types",
     "create": "node packages/cli/src/bin.mjs create",
     "setup": "node scripts/setup.mjs",
     "postinstall": "node apps/playground/scripts/patch-toast-ui.mjs",
@@ -55,11 +57,13 @@
     "jest": "^30.5.2",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "turbo": "2.11.17",
     "typescript": "^6.0.3"
   },
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "allowScripts": {

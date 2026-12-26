@@ -1,10 +1,11 @@
 # Frontend Kit
 
-Next.js로 새 서비스를 시작하거나 회원과 게시글을 관리하는 React 백오피스를 독립 프로젝트로 생성할 수 있습니다. Starter와 Admin은 기본 설정으로 바로 실행됩니다. Admin은 비밀번호로 로그인해 서버에서 목록을 조회하는 예제도 제공합니다. 계정 관리와 Mock API는 Playground에서 확인하세요.
+Next.js 웹 서비스, React 백오피스, Expo 모바일 앱을 각각 독립 프로젝트로 만들 수 있습니다. 세 템플릿 모두 인증과 API 서버 없이 시작할 수 있습니다. 계정 관리와 Mock API 예제는 Playground에서 확인하세요.
 
 ## 실행 환경과 설치
 
-- Node.js **26.13.1 LTS** (`.nvmrc`), npm **11.20.0**
+- 기본 개발 환경과 Docker는 Node.js **26.13.1 LTS** (`.nvmrc`), npm **11.20.0**입니다.
+- 지원 범위는 **Node.js 24.7.0 이상인 24.x와 26.x**입니다. Admin API에서 쓰는 [Node의 `crypto.argon2`](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback)가 24.7.0에 추가됐습니다.
 - npm workspaces와 Turbo를 사용하며 정확한 패키지 버전은 루트 `package-lock.json`이 결정합니다.
 
 ```bash
@@ -13,7 +14,24 @@ nvm use
 npm ci
 ```
 
-이 설치로 세 앱과 네 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+다른 지원 버전에서 `npm --version`이 11.20.x가 아니면 nvm에서 사용할 Node를 선택한 뒤 `npm install --global npm@11.20.0`을 실행하고 `npm ci`를 진행하세요. Node 버전마다 동봉된 npm이 다릅니다.
+
+이 설치로 네 앱과 일곱 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+
+## 모바일 앱 실행
+
+```bash
+npm run doctor:mobile
+npm run dev:mobile
+```
+
+첫 명령은 Expo 설정과 설치된 패키지의 호환성을 확인합니다. 두 번째 명령으로 개발 서버를 시작한 뒤 터미널의 QR 코드를 SDK 58과 호환되는 Expo Go에서 열거나 준비된 시뮬레이터를 사용하세요. 개발 서버를 종료하려면 Ctrl+C를 누르세요.
+
+1. **서비스 이름**과 **소개**를 입력하고 **첫 화면 미리보기**를 누르세요. **미리보기에 소개 표시**를 끄면 이름만 표시됩니다.
+2. **다시 편집**을 누르거나 뒤로 가면 입력한 내용이 남습니다. **초기화**를 취소하거나 확인해 보세요. 앱을 다시 시작하면 기본값으로 돌아갑니다.
+3. 편집 화면은 `apps/mobile/src/views/home/`, 미리보기는 `apps/mobile/src/views/preview/`에서 바꿀 수 있습니다. 개발 빌드에서는 `frontendkit://preview`로 직접 열 수도 있습니다. 별도 앱으로 배포하기 전에는 `app.json`의 이름과 URL 스킴을 프로젝트에 맞게 정하세요.
+
+기기 없이도 `npm run build -w @frontend-kit/mobile`로 iOS·Android용 JavaScript 번들과 자산을 `apps/mobile/build/ios`와 `apps/mobile/build/android`에 내보낼 수 있습니다. 컴퓨터에서 설치용 앱을 직접 빌드하거나 시뮬레이터·에뮬레이터를 실행할 때는 플랫폼별 개발 도구가 필요합니다.
 
 ## 백오피스 실행
 
@@ -69,6 +87,18 @@ npm run dev
 
 루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다. 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
 
+### Expo 모바일 앱
+
+```bash
+npm run create -- ../my-mobile --template mobile
+cd ../my-mobile
+npm ci
+npm run doctor
+npm run dev
+```
+
+생성 명령은 프로젝트 이름과 Expo 식별자를 새 경로에 맞추고, 앱 아이콘처럼 텍스트가 아닌 파일의 원본 바이트를 보존합니다. [모바일 프로젝트 안내](packages/cli/template-assets/mobile/README.md)에서 파일 위치와 검증 절차를 확인하세요.
+
 ### 회원·게시글 백오피스
 
 ```bash
@@ -93,13 +123,14 @@ npm run dev
 
 CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-kit/cli`로 만든 tarball을 사용합니다. 패키징 과정은 현재 잠금 버전으로 독립 템플릿을 조립합니다. 완성된 파일을 `packages/cli/template.json`으로 연결합니다. 연결 직후 중단되어 전용 `.pack-…` 디렉터리에 임시 이름까지 남아도 다시 실행할 수 있습니다.
 
-하드 링크를 지원하지 않는 볼륨에서는 별도 Node.js 프로세스가 새 파일에 복사합니다. 패키징이 중단되면 같은 조립본으로 다시 실행하세요. 이전 단일 템플릿을 복사하다 중단된 경우에도 복구 원본이 현재 Next 템플릿과 일치하면 부분 파일을 보관하고 두 템플릿을 함께 패키징합니다. 새 파일은 추가 모드로만 씁니다. 중단된 파일은 파일 번호와 조립본을 대조해 별도로 보관하고 위치를 출력합니다. 복사 프로세스까지 강제로 종료되어 파일 번호를 기록하지 못했거나, 내용이 다르거나, 다른 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
+하드 링크를 지원하지 않는 볼륨에서는 별도 Node.js 프로세스가 새 파일에 복사합니다. 패키징이 중단되면 같은 조립본으로 다시 실행하세요. 이전 형식의 조립본도 현재 템플릿과 일치하는지 확인합니다. 새 파일은 추가 모드로만 씁니다. 중단된 파일은 파일 번호와 조립본을 대조해 별도로 보관하고 위치를 출력합니다. 복사 프로세스까지 강제로 종료되어 파일 번호를 기록하지 못했거나, 내용이 다르거나, 다른 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
 
 패키징 중에는 생성 경로를 동시에 편집하지 마세요. 충돌이 확인되면 패키징을 멈춥니다. 쓰기 직전의 편집분을 분리할 때는 합쳐진 파일도 별도로 보관합니다. 파일이 더 짧아져 쓰기 순서를 확인해야 하면 Linux에서는 열린 파일의 위치 정보를, macOS에서는 설치된 경우에만 시스템 Perl을 사용합니다. 위치를 확인할 수 없고 어느 부분이 편집본인지 불분명하면 파일을 그대로 남깁니다. FAT32처럼 파일 번호를 재사용하고 시각 정밀도가 낮은 환경에서는 새 파일의 번호와 생성 시각, 내용까지 중단된 파일과 같으면 구분할 수 없습니다. 이런 부분 파일도 삭제하지 않고 표시된 경로에 보관합니다.
 
 ```bash
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-admin --template admin
+npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-mobile --template mobile
 ```
 
 ## Playground 데모
@@ -159,10 +190,16 @@ docker compose --env-file apps/playground/.env up --build
 | `apps/starter` | Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4, TanStack Query, React Hook Form 7 · Zod 4, Jest 30 · RTL · MSW |
 | `apps/playground` | 위 공통 스택과 NextAuth 5 beta · Toast UI Editor · Express Mock API |
 | `apps/admin` | React 19 · Vite 8 · React Router 8 · Tailwind CSS 4 · Lucide · TanStack Table 9 · React Hook Form 7 · Zod 4 · React Markdown · remark-gfm · Jest 30 · RTL · Playwright |
-| `packages/ui` | `@frontend-kit/ui` Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
-| `packages/eslint-config` | 기본·웹 React·Next.js·FSD 및 워크스페이스 경계 설정 |
-| `packages/typescript-config` | 기본·웹 React·Next.js·Node TypeScript 설정 |
-| `packages/cli` | Starter 또는 Admin과 필요한 공통 패키지로 독립 앱 생성 |
+| `apps/mobile` | Expo SDK 58 · Expo Router · React Native 0.88 · React Hook Form 7 · Zod 4 · Jest 30 · React Native Testing Library |
+| `packages/core` | Starter와 Mobile의 서비스 이름 스키마와 기본값 |
+| `packages/tokens` | 웹 CSS와 네이티브 컴포넌트가 공유하는 라이트·다크 팔레트 |
+| `packages/ui` | 웹용 Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
+| `packages/ui-native` | 네이티브 버튼, 입력, 체크박스, 확인창, 알림, 로딩 표시와 테마 훅 |
+| `packages/eslint-config` | 기본·웹 React·네이티브·Next.js·FSD 및 워크스페이스 경계 설정 |
+| `packages/typescript-config` | 기본·웹 React·네이티브·Next.js·Node TypeScript 설정 |
+| `packages/cli` | `next`, `admin`, `mobile`별 소스와 독립 잠금 파일 생성 |
+
+웹은 React와 React DOM 19.3.1을 사용합니다. 모바일은 [Expo SDK 58의 호환 버전](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)인 React 19.3.0과 React Native 0.88.2를 사용합니다. 앱마다 하나의 React를 사용하도록 모노레포 설치와 앱별 테스트 설정을 맞췄습니다.
 
 각 앱의 `src/`에서 FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. 패키지 공개 API는 `package.json`의 `exports`를 기준으로 합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요.
 
@@ -218,9 +255,13 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 ## CI 계약
 
-GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. Admin의 두 모드를 Chromium에서 확인합니다. 로컬 CLI와 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 파일 일치 여부와 독립 앱의 품질 검사를 확인합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
+GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 npm 11.20.0으로 검사합니다. 버전마다 워크스페이스와 독립 프로젝트를 따로 검증합니다.
 
-`cli-recovery.yml`은 CLI·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 디렉터리에 하드 링크를 시도해 실패를 유도하고 두 템플릿의 잠금 파일 구간에서 각각 복사를 중단합니다. 재시도 후 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다. 로그의 복구 경로는 검사 후 삭제하는 임시 폴더 기준입니다.
+- 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드를 Chromium에서 확인합니다.
+- 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
+- 루트 설명과 일반 문서만 변경한 PR은 앱 검사를 생략하고, 생성에 쓰이는 규칙과 템플릿이 변경되면 검사합니다.
+
+`cli-recovery.yml`은 CLI·모바일 자산·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 세 템플릿의 복사를 중단한 뒤 재시도해 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다.
 
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 
@@ -234,6 +275,7 @@ npm run tsc
 npm run lint
 npm run prettier
 npm test -- --coverage --runInBand
+npm run doctor:mobile
 npm run build
 ```
 

@@ -1,0 +1,20 @@
+{
+  "extends": [
+    "expo/tsconfig.base",
+    "@frontend-kit/typescript-config/native.json"
+  ],
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": ["jest", "react", "react-native"],
+    "paths": {
+      "@app/*": ["./src/app/*"],
+      "@views/*": ["./src/views/*"],
+      "@widgets/*": ["./src/widgets/*"],
+      "@features/*": ["./src/features/*"],
+      "@entities/*": ["./src/entities/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": ["src", "tests", "jest.setup.ts"],
+  "exclude": ["build", "node_modules", "vendor"]
+}
