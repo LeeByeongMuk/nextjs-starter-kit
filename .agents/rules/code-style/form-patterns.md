@@ -21,12 +21,13 @@ paths:
 | `model/use<Slice>Form.ts` | `defaultValues`와 `zodResolver`를 연결한 `useForm` 래퍼 | `useSignupForm`                                                 |
 | `ui/<Slice>Form.tsx`      | `FormProvider` 소비 컴포넌트                            | `SignUpForm`                                                    |
 
-근거: `src/views/home/model/form.ts`, `src/views/home/model/useProjectNameForm.ts`, `src/views/home/ui/ProjectNameForm.tsx`의 폼 구성.
+Starter의 이름 스키마와 기본값은 `@frontend-kit/core`에 둔다. `src/views/home/model/useProjectNameForm.ts`와 `src/views/home/ui/ProjectNameForm.tsx`에서 이 공개 API를 사용한다.
 
 여러 폼이 같은 규칙을 쓰면 스키마를 `entities`로 내려 공유한다.
 
 <!-- kit-only:start -->
 
+- [Mobile](../architecture/mobile.md)은 `ProjectNameFormSchema`에 소개와 표시 설정을 추가한다. 네이티브 입력은 `Controller`로 연결한다.
 - 인증 필드 규칙(`EmailSchema`, `NameSchema`, `NicknameSchema`, `PasswordSchema`) → `src/entities/auth/model/form.ts`. 로그인·가입·계정 폼 스키마가 조합해 쓴다.
 - 글쓰기·글 수정 폼(`PostFormSchema`, `POST_FORM_DEFAULT_VALUES`) → `src/entities/post/model/form.ts`. 두 feature의 `model/form.ts`는 타입 별칭만 둔다.
 

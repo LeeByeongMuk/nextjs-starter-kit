@@ -1,0 +1,54 @@
+{
+  "name": "@frontend-kit/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "engines": {
+    "node": "^24.7.0 || ^26.0.0",
+    "npm": "11.20.x"
+  },
+  "scripts": {
+    "dev": "expo start",
+    "start": "expo start",
+    "build": "expo export --platform ios --output-dir build/ios --max-workers 2 && expo export --platform android --output-dir build/android --max-workers 2",
+    "doctor": "expo install --check && expo-doctor",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "check:format": "prettier --check src tests jest.setup.ts *.mjs app.json package.json tsconfig.json",
+    "prettier:fix": "prettier --write src tests jest.setup.ts *.mjs app.json package.json tsconfig.json",
+    "test": "jest",
+    "check:types": "tsc --incremental false"
+  },
+  "dependencies": {
+    "@frontend-kit/core": "1.0.0",
+    "@frontend-kit/ui-native": "1.0.0",
+    "@hookform/resolvers": "^7.0.24",
+    "expo": "~58.1.5",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-hook-form": "^7.94.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@frontend-kit/eslint-config": "1.0.0",
+    "@frontend-kit/typescript-config": "1.0.0",
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "expo-doctor": "1.21.9",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.18",
+    "prettier": "^3.10.3",
+    "test-renderer": "^1.3.4",
+    "typescript": "^6.0.3"
+  }
+}

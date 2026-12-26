@@ -48,6 +48,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Expo
+.expo/
+expo-env.d.ts
+/apps/mobile/android/
+/apps/mobile/ios/
+
 # AI agent assets — .agents/가 원본(SSOT), 아래는 벤더링/세션 산출물
 .agents/skills/vercel-*/
 .agents/skills/web-design-guidelines/

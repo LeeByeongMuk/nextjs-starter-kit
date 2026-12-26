@@ -26,10 +26,10 @@ paths:
 
 새 UI와 기반 도구는 널리 쓰이는 패키지를 선택한다. npm 사용 규모와 관리 상태, React·Node 호환 범위, 기존 공통 패키지와의 역할 중복을 확인한다. 다운로드 수는 사용자 수가 아니다.
 
-키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
+키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 
-- Node.js는 `.nvmrc`의 26.13.1 LTS, npm은 동봉된 11.20.0을 사용한다. `package.json`의 engines는 같은 계열을 따른다.
+- 기본 개발 환경은 `.nvmrc`의 Node.js 26.13.1 LTS를 사용한다. `engines.node`는 `^24.7.0 || ^26.0.0`, `engines.npm`은 `11.20.x`다. npm은 11.20.0으로 검증한다.
 - `@types/node`는 Node 런타임 메이저(26)에 맞춰 올린다.
 - 설치는 `npm ci`로 재현한다. 정확한 패키지 버전은 `package-lock.json`이 정본이다.
 - 운영 의존성만 설치할 때는 같은 잠금 파일로 `npm ci --omit=dev`를 실행한다.
@@ -231,6 +231,13 @@ paths:
 
 <!-- kit-only:start -->
 
+## 모바일과 런타임 호환 범위
+
+- Node 24의 하한은 Admin의 선택형 로컬 API가 사용하는 [`crypto.argon2`의 최초 지원 버전](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback)이다. 하한과 최신 24.x, 기본 26에서 동일한 npm으로 워크스페이스와 생성 앱을 검사한다.
+- [Expo SDK 58](https://expo.dev/changelog/sdk-58)과 Expo Router를 사용한다. React Native, React, Router, 테스트 프리셋은 [SDK가 지원하는 조합](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)을 따른다. 채택 근거와 검증은 [모바일 작업 기록](../../../docs/workflows/mobile-starter/brief.md)을 참고한다.
+- 루트에는 Expo SDK가 지정한 React·React DOM을 설치해 모바일과 관련 패키지가 같은 사본을 사용하도록 한다. 웹 앱과 웹 UI는 최신 호환 패치를 각각 선언한다. Admin은 Vite의 `resolve.dedupe`, 웹 테스트는 앱 기준 매핑으로 React가 중복 실행되지 않게 한다. CLI는 앱에 가까운 잠금 버전을 우선하고 UI의 React 의존성은 독립 앱에서 peer로만 남긴다.
+- SDK 권장 버전이 웹과 일치하면 설치 분리의 필요성을 재검토한다. 변경할 때는 `npm run doctor:mobile`, 양 플랫폼 번들, 웹 앱의 브라우저 동작과 독립 템플릿의 단일 React 설치를 함께 확인한다.
+
 ## Admin의 웹 스택
 
 - 관리자 앱에서 회원과 게시글을 관리한다. 기본 모드는 인증이나 API 서버 없이 정적 파일만으로 실행한다.
@@ -240,8 +247,8 @@ paths:
 
 ## npm workspaces + `packages/eslint-config`
 
-- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. Starter, Playground, Admin이 웹 UI·ESLint·TypeScript 설정을 함께 소비한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
-- **결정**: **도입**. 세 앱에서 실제 공통 UI와 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 개발 도구를 설치하지 않는다.
+- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. 세 웹 앱이 웹 UI를, Mobile이 네이티브 UI를 사용한다. 색상은 네 앱에서 공유하고 이름 검증은 Starter와 Mobile에서 공유한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
+- **결정**: **도입**. 네 앱이 공통 패키지와 환경별 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 ESLint 설정의 개발 전용 의존성을 제외한다. 런타임 패키지가 요구하는 전이 의존성은 남을 수 있다.
 - **재검토 조건**: 실제 사용처가 생길 때만 새로운 공유 패키지를 검토한다.
 
 <!-- kit-only:end -->

@@ -1,13 +1,13 @@
 'use client';
 
+import {
+  PROJECT_NAME_DEFAULT_VALUES,
+  type ProjectNameFormInput,
+} from '@frontend-kit/core';
 import { ConfirmDialog, toast } from '@frontend-kit/ui';
 import { useState } from 'react';
 import { FormProvider } from 'react-hook-form';
 
-import {
-  PROJECT_NAME_DEFAULT_VALUES,
-  ProjectNameFormInput,
-} from '../model/form';
 import useProjectNameForm from '../model/useProjectNameForm';
 import ProjectNameForm from './ProjectNameForm';
 

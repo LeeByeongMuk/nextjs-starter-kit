@@ -28,9 +28,14 @@ export default {
       { useESM: true, tsconfig: resolve(appRoot, 'tsconfig.json') },
     ],
   },
-  moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {
-    prefix: appRoot + '/',
-  }),
+  moduleNameMapper: {
+    ...pathsToModuleNameMapper(compilerOptions.paths, {
+      prefix: appRoot + '/',
+    }),
+    '^react(/.*)?$': dirname(require.resolve('react/package.json')) + '$1',
+    '^react-dom(/.*)?$':
+      dirname(require.resolve('react-dom/package.json')) + '$1',
+  },
   collectCoverage: true,
   coverageProvider: 'v8',
   coverageDirectory: resolve(appRoot, 'coverage'),

@@ -4,7 +4,9 @@ React 19, React Router, Vite로 만든 한국어 관리자 화면입니다. 인�
 
 ## 실행
 
-Node.js와 npm 버전은 `.nvmrc`와 `package.json`을 따릅니다.
+기본 환경은 Node.js 26.13.1과 npm 11.20.0입니다. Node.js 24.7.0 이상인 24.x와 26.x를 지원하며 두 버전 모두 npm 11.20.x를 사용합니다.
+
+다른 지원 버전을 사용할 때는 `npm --version`을 확인하세요. 11.20.x가 아니면 선택한 Node 환경에서 `npm install --global npm@11.20.0`을 실행한 뒤 `npm ci`로 설치하세요.
 
 ```sh
 nvm install
@@ -60,7 +62,7 @@ npm run dev
 
 ## 개발과 배포
 
-라우트는 `src/app/`, 화면은 `src/views/`에서 관리합니다. `vendor/`의 UI, TypeScript 및 ESLint 설정은 이 프로젝트의 소스입니다. UI는 `@frontend-kit/ui`와 `@frontend-kit/ui/styles.css`로 사용합니다. 개발 규칙은 [AGENTS.md](AGENTS.md)를 참조하세요.
+라우트는 `src/app/`, 화면은 `src/views/`에서 관리합니다. `vendor/`에는 UI, 색상, TypeScript 및 ESLint 설정이 있습니다. UI는 `@frontend-kit/ui`와 `@frontend-kit/ui/styles.css`로 사용하며 의미별 색상은 `@frontend-kit/tokens`에서 관리합니다. 개발 규칙은 [AGENTS.md](AGENTS.md)를 참조하세요.
 
 ```sh
 npm audit

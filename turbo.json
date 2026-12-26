@@ -33,6 +33,13 @@
       "env": ["VITE_*"],
       "outputs": ["build/**"]
     },
+    "@frontend-kit/mobile#build": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["EXPO_PUBLIC_*"],
+      "passThroughEnv": ["EXPO_NO_TELEMETRY"],
+      "outputs": ["build/**"]
+    },
     "lint": {
       "dependsOn": ["transit"]
     },
@@ -40,6 +47,9 @@
       "dependsOn": ["^transit"]
     },
     "prettier": {
+      "dependsOn": ["transit"]
+    },
+    "check:format": {
       "dependsOn": ["transit"]
     },
     "prettier:fix": {
@@ -54,6 +64,10 @@
       "dependsOn": ["transit"],
       "cache": false,
       "env": ["NEXT_TELEMETRY_DISABLED"]
+    },
+    "check:types": {
+      "dependsOn": ["transit"],
+      "cache": false
     },
     "@frontend-kit/cli#test": {
       "dependsOn": ["transit"],
@@ -72,6 +86,13 @@
         "$TURBO_ROOT$/apps/admin/*.js",
         "$TURBO_ROOT$/apps/admin/*.ts",
         "$TURBO_ROOT$/apps/admin/tsconfig.json",
+        "$TURBO_ROOT$/apps/mobile/AGENTS.md",
+        "$TURBO_ROOT$/apps/mobile/PRODUCT.md",
+        "$TURBO_ROOT$/apps/mobile/src/**",
+        "$TURBO_ROOT$/apps/mobile/tests/**",
+        "$TURBO_ROOT$/apps/mobile/*.mjs",
+        "$TURBO_ROOT$/apps/mobile/*.ts",
+        "$TURBO_ROOT$/apps/mobile/*.json",
         "$TURBO_ROOT$/apps/starter/package.json",
         "$TURBO_ROOT$/apps/starter/AGENTS.md",
         "$TURBO_ROOT$/apps/starter/src/**",
@@ -82,6 +103,9 @@
         "$TURBO_ROOT$/apps/starter/jest.setup.ts",
         "$TURBO_ROOT$/apps/starter/tsconfig.json",
         "$TURBO_ROOT$/packages/ui/src/**",
+        "$TURBO_ROOT$/packages/ui-native/src/**",
+        "$TURBO_ROOT$/packages/core/src/**",
+        "$TURBO_ROOT$/packages/tokens/src/**",
         "$TURBO_ROOT$/packages/typescript-config/*.json",
         "$TURBO_ROOT$/packages/eslint-config/*.mjs",
         "$TURBO_ROOT$/packages/eslint-config/rules/**",

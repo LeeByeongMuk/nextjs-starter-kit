@@ -7,6 +7,7 @@ const config = {
   collectCoverageFrom: [
     'base.mjs',
     'react.mjs',
+    'native.mjs',
     'next.mjs',
     'fsd.mjs',
     'workspace.mjs',
