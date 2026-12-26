@@ -126,6 +126,12 @@ async function checkSearch(page, template) {
   await expect(form.getByRole('alert')).toHaveCount(0);
 }
 
+async function checkButtonNames(page) {
+  await expect(page.getByRole('button', { name: '', exact: true })).toHaveCount(
+    0
+  );
+}
+
 async function checkPreview(page) {
   await page.getByRole('link', { name: '홈', exact: true }).click();
   const field = page.getByRole('textbox', { name: '서비스 이름' });
@@ -141,6 +147,7 @@ async function checkPreview(page) {
   await expect(title).toHaveText('이름 미리보기 테스트');
   await reset.press('Enter');
   await expect(cancel).toBeFocused();
+  await checkButtonNames(page);
   await checkWidth(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -163,6 +170,7 @@ async function checkMember(page) {
   const name = editor.getByLabel('이름', { exact: true });
   await member.press('Enter');
   await expect(name).toHaveValue('김서윤');
+  await checkButtonNames(page);
   const detailUrl = page.url();
   await name.fill('수정 취소 테스트');
   await expect(name).toHaveValue('수정 취소 테스트');
