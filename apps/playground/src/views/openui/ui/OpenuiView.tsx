@@ -89,7 +89,9 @@ export default function OpenuiView() {
           {replay.invalid
             ? '예시의 글 삭제 요청을 차단했습니다.'
             : '화면을 구성하는 입력을 확인할 수 없습니다.'}{' '}
-          다시 실행하면 정상 입력으로 비교합니다.
+          {playing
+            ? '나머지 입력을 확인하고 있습니다.'
+            : '다시 실행하면 정상 입력으로 비교합니다.'}
         </p>
       ) : (
         <p role="status" className={styles.status}>
