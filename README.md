@@ -112,6 +112,8 @@ Admin API는 로컬 컴퓨터에서만 열립니다. iOS 시뮬레이터에서�
 3. **임시 저장**은 관리자용 초안만 바꿉니다. **게시 → 게시하기**를 선택한 뒤 웹과 모바일의 **공지 홈**에서 **새로고침**을 누르세요. 서버를 다시 시작하면 예제 데이터가 초기화됩니다.
 4. **게시 이력**에는 최근 10개 버전이 남습니다. **복원**하면 현재 초안이 교체되며, 다시 게시할 때까지 공개 화면은 유지됩니다. 다른 탭에서 먼저 저장했다면 필요한 내용을 복사한 뒤 **최신 구성**을 누르세요.
 
+API 모드에서 세션이 만료되면 같은 탭에서 같은 관리자로 다시 로그인하세요. 편집 중이던 구성은 메모리에만 보관하며, 새로고침하거나 직접 로그아웃하면 복구되지 않습니다. 그 사이 서버의 버전이 바뀌면 원본을 덮어쓰지 않도록 저장과 게시를 차단합니다.
+
 공개 여부를 자동으로 확인할 때는 공지 API의 상태 코드를 읽으세요. 없는 글과 비공개 글은 API에서 `404`를 반환합니다. Next.js가 로딩 화면을 먼저 보낸 경우 상세 페이지는 HTTP `200`을 유지하면서 찾을 수 없다는 안내와 `noindex`를 표시합니다.
 
 ### MCP Apps에서 공개 공지 검색
@@ -158,8 +160,6 @@ npm run create
 - `--ui kit`는 기본 공통 UI를 유지합니다. `--ui none`을 고르면 컴포넌트를 앱의 `src/shared/ui/controls`에서 관리합니다. 두 방식 모두 세 가지 스타일을 지원합니다.
 - `--style tailwind`에서 `--ui shadcn`은 Radix 기반 shadcn/ui 소스와 `components.json`을, `--ui mui`는 Material UI와 스타일 설정을 연결합니다. 두 구성 모두 예제 화면에서 버튼, 입력, 대화상자를 사용합니다.
 - 같은 Tailwind 구성에서 `--ui antd`는 Ant Design의 컴포넌트와 테마, 제어 입력을, `--ui base`는 Base UI의 스타일 없는 컴포넌트에 킷의 토큰과 초점 스타일을 연결합니다.
-- `--notices`를 추가하면 Next.js와 모바일에 [공개 공지 화면](#조회-전용-계정과-공개-공지)이 생깁니다. Admin은 API 모드에서 공지 API를 기본 제공합니다. 별도의 서버를 사용하려면 공개 계약을 맞추세요.
-- `--a2ui`를 추가하면 Next.js와 Admin에 게시글 검색 예제가 생깁니다. 기본 앱에서는 생략합니다. [예제 사용법과 범위](#a2ui-게시글-검색)를 확인하세요.
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
 - 모바일에서는 `--style stylesheet`(기본), `nativewind`, `uniwind`와 `--ui kit`(기본), `paper`, `reusables`, `none`을 고릅니다. React Native Reusables는 NativeWind 또는 Uniwind와 사용하세요. 나머지 UI는 세 스타일과 모두 호환됩니다.
 - 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
@@ -182,6 +182,31 @@ npm run create -- ../portal --template next --ui base --a2ui
 
 독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
 
+### 여러 기능을 함께 설치하기
+
+`npm run create`에서 **직접 설정 → 추가 기능**으로 이동한 뒤 필요한 항목을 Space로 선택하고 Enter로 확정하세요. 추천 설정으로 만들면 아래 화면과 전용 SDK는 설치하지 않습니다. Admin의 공개 공지와 게시된 공지 홈 읽기 API는 기본 제공됩니다.
+
+| 옵션 | 사용할 수 있는 앱 | 생성 후 확인할 위치 |
+| --- | --- | --- |
+| `--notices` | Next.js, 모바일 | [공지 목록과 상세](#조회-전용-계정과-공개-공지) |
+| `--board` | Next.js, 모바일 | `/board`에서 공지 홈과 목록·상세를 함께 사용합니다. `--notices`가 포함됩니다. |
+| `--builder` | Admin | [공지 홈 편집과 버전 복원](#공지-홈-편집과-버전-복원)에서 `/board`를 엽니다. |
+| `--mcp` | Admin | [MCP 도구와 로컬 호스트](#mcp-apps에서-공개-공지-검색)를 `npm run mcp:host`로 실행합니다. |
+| `--a2ui` | Next.js, Admin | `/a2ui`에서 [게시글을 검색](#a2ui-게시글-검색)합니다. |
+| `--assistant` | Next.js | `/assistant`에서 [공지 초안을 검토](#ag-ui로-공지-초안-검토)합니다. |
+| `--openui` | Next.js | `/openui`에서 [OpenUI와 A2UI를 비교](#openui와-a2ui-비교)합니다. |
+| `--live` | Next.js | `/live`에서 [공지 알림과 수신 조건](#공지-알림과-수신-조건)을 설정합니다. 목록과 상세는 필요할 때 따로 선택하세요. |
+
+다음 예시는 공지를 편집하는 관리자와 같은 구성을 읽는 웹·모바일 앱을 만듭니다.
+
+```sh
+npm run create -- ../notice-admin --template admin --builder --mcp --a2ui
+npm run create -- ../notice-web --template next --board --live --assistant --openui
+npm run create -- ../notice-app --template mobile --board
+```
+
+각 폴더에서 `npm ci`를 실행하세요. 먼저 관리자 앱을 API 모드로 시작하고 [웹과 모바일의 서버 주소](#조회-전용-계정과-공개-공지)를 설정하세요. 관리자가 새 구성을 게시한 뒤 두 앱에서 **공지 홈 → 새로고침**으로 결과를 확인할 수 있습니다. `--assistant`와 `--openui`는 A2UI SDK를 공유합니다. 게시글 검색 메뉴가 필요하면 `--a2ui`도 선택하세요.
+
 ### 기존 앱 관리와 설정 재사용
 
 생성한 앱에는 선택한 설정을 기록한 `.frontend-kit.json`이 있습니다. 이 파일도 앱과 함께 버전 관리하세요. 아래 명령은 킷 저장소에서 실행합니다. 압축 패키지에서는 `npm run kit --` 부분을 `frontend-kit`으로 바꾸세요.
@@ -196,7 +221,7 @@ npm run create -- ../support --preset ../team.json
 ```
 
 - `doctor`는 필요한 도구와 선택한 스타일·UI·배포 파일, 앱의 패키지와 잠금 파일을 확인합니다. 실패하면 항목 앞에 `!`를 표시하고 종료 코드 1을 반환합니다. 설치 전 `node_modules`가 없는 상태는 안내만 합니다. 앱의 스크립트나 설치 명령을 실행하지 않습니다.
-- `add`는 웹의 `a2ui`, Next.js와 모바일의 `notices`, 모바일의 빌드 도구를 지원합니다. 예를 들어 `npm run kit -- add ../events a2ui,notices`로 Next.js 앱에 두 기능을 함께 추가할 수 있습니다. 이미 있는 기능은 유지합니다. `--dry-run`으로 변경될 파일을 먼저 확인하세요. 패키지 잠금이 바뀌면 해당 앱에서 `npm ci`를 실행하세요.
+- `add`에는 [선택 기능](#여러-기능을-함께-설치하기)이나 모바일 빌드 도구를 앞의 `--` 없이 쉼표로 연결하세요. 예를 들어 `npm run kit -- add ../events board,live,assistant --dry-run`으로 추가할 화면과 변경 파일을 확인하고 `--dry-run`을 빼고 적용합니다. 패키지 잠금이 바뀌면 앱 폴더에서 `npm ci`를 실행하세요.
 - `preset save`는 새 JSON 파일에 앱 종류와 재사용할 선택만 저장합니다. 경로·이름·URL 스킴·플랫폼 식별자·설치 여부와 환경 파일은 포함하지 않습니다. 대화형으로 만들려면 `npm run create`에서 **저장한 프리셋 불러오기**를 선택하세요.
 
 모바일 도구는 여러 개를 함께 추가할 수 있습니다. EAS 모드도 기존 선택과 합칩니다. 앱의 표시 이름과 식별자는 새 앱을 만들 때 지정하세요.
@@ -208,7 +233,13 @@ npm run kit -- preset save ../field-app ../ios-team.json
 npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example.fieldtwo
 ```
 
-생성 기록이 없는 이전 앱은 `npm run kit -- adopt ../my-service --template next --dry-run`에 원래 생성 옵션을 붙이세요. 현재 킷으로 만든 `package.json`, `package-lock.json`, `.nvmrc`와 모바일의 `app.json`까지 일치하면 `--dry-run`을 빼고 생성 기록만 추가할 수 있습니다.
+생성 기록이 없는 이전 앱은 `npm run kit -- adopt ../my-service --template next --dry-run`에 원래 생성 옵션을 붙이세요. 현재 킷으로 만든 `package.json`, `package-lock.json`, `.nvmrc`와 모바일의 `app.json`이 일치하고 선택 기능의 진입 파일이 모두 확인되면 `--dry-run`을 빼고 생성 기록만 추가할 수 있습니다.
+
+공개 공지를 사용하는 Next.js 앱은 `src/shared/lib/api.ts`, Admin은 `src/app/api/index.ts`가 필요합니다. `doctor`, `add`, `adopt`에서 누락된 경로가 나오면 원래 파일을 복구한 뒤 다시 실행하세요.
+
+직전 공지 예제 버전(`70d4b11`)의 기본 설정이 남아 있으면 `add`는 공지 코드와 경계 설정도 갱신합니다. Base UI를 쓰면 WebKit에서 대화상자의 초점 이동 방향을 읽을 수 있도록 `vendor/ui/src/Dialog.tsx`도 갱신합니다. 변경할 파일에 직접 수정한 내용이 있으면 적용 전에 멈춥니다.
+
+기존 Webpack 또는 Admin 앱에 A2UI 호환 파일이 없으면 `npm run kit -- add ../my-service a2ui --dry-run`으로 번들러 설정과 함께 추가할 파일을 확인하세요.
 
 `doctor`와 `add`는 실행 중인 킷의 템플릿을 기준으로 검사합니다. 예를 들어 공개 공지 API가 추가되기 전에 만든 Admin은 `@frontend-kit/core`가 없어 검사에서 멈춥니다. 이때는 앱을 만든 버전의 CLI를 사용하세요. 새 템플릿으로 옮기려면 생성 기록이 있는 앱에서 `preset save`로 설정을 저장하고 위 예시처럼 **새 폴더**에 생성해 변경점을 비교하세요. 프리셋에는 기존 앱에서 직접 수정한 코드가 포함되지 않습니다.
 
@@ -220,11 +251,13 @@ npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example
 
 이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
-Admin을 빌드할 때 SDK가 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조한다는 경고가 표시될 수 있습니다. 이 예제는 검증된 검색 결과만 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
+A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
 
 ### AG-UI로 공지 초안 검토
 
 Playground의 **공지 초안** 메뉴에서 원본을 고르고 **초안 작성**을 누르세요. 모의 에이전트가 검토를 요청하면 제목과 본문을 수정하고 A2UI 미리보기를 확인하세요. **승인하고 초안 저장**을 눌러야 현재 탭에 저장됩니다. 새로고침해도 유지되며 탭을 닫으면 사라집니다. 공지 서버에는 전송하지 않습니다.
+
+저장에 실패하면 초안이 화면에 남습니다. **다시 저장**을 누르거나 내용을 복사하세요. **저장하지 않은 초안 버리기**에서 취소하면 검토한 내용이 유지됩니다. 버리기를 확정하거나 페이지를 새로고침하면 저장하지 못한 내용은 사라집니다.
 
 **작성 중단**, **거절**, **오류 재현**을 시도한 다음 **AG-UI 실행 기록**을 펼쳐 보세요. [모의 응답](apps/playground/src/views/assistant/api/mockAgent.ts)을 브라우저에서 생성하므로 외부 모델과 계정 없이 실행할 수 있습니다.
 
@@ -465,7 +498,7 @@ npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. 공지 등록과 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
 
 크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
