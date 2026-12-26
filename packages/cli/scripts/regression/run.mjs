@@ -20,7 +20,7 @@ const screens = [
   [390, 'dark'],
 ];
 
-function prepare(directory, { template, style, ui }, snapshot) {
+function prepare(directory, { template, style, ui, notices }, snapshot) {
   createProject(
     parseCreateArgs([
       'create',
@@ -32,6 +32,7 @@ function prepare(directory, { template, style, ui }, snapshot) {
       '--ui',
       ui,
       '--a2ui',
+      ...(notices ? ['--notices'] : []),
     ]),
     snapshot
   );
