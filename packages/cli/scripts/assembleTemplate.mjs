@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { templates, templateSegments } from '../src/createProject.mjs';
 import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
+import { mcpFiles, mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
 import { noticeFiles } from '../src/variants/notices.mjs';
 import { boardFiles, detachBoard } from './boardTemplate.mjs';
 
@@ -277,6 +278,18 @@ function standaloneManifest(root, template) {
   const manifest = readJson(root, `${app}/package.json`);
   const kit = readJson(root, 'package.json');
   if (template === 'admin') {
+    for (const name of mcpPackages) delete manifest.devDependencies[name];
+    for (const [name, script] of Object.entries(mcpScripts)) {
+      if (manifest.scripts[name] !== script)
+        throw new Error(`MCP 실행 명령을 확인하세요. ${name}`);
+      delete manifest.scripts[name];
+    }
+    for (const name of ['prettier', 'prettier:fix']) {
+      manifest.scripts[name] = manifest.scripts[name].replace(
+        ' e2e mcp ',
+        ' e2e '
+      );
+    }
     manifest.scripts.test = 'node --experimental-vm-modules scripts/jest.mjs';
   }
   const dependencies = group =>
@@ -669,6 +682,13 @@ function selectionRegistry(root, template, base) {
 
 function selectionAssets(template, root) {
   const assets = {};
+  if (template === 'admin') {
+    for (const path of mcpFiles) {
+      assets[path] = readTemplateFile(root, `apps/admin/${path}`).toString(
+        'base64'
+      );
+    }
+  }
   if (boardFiles[template]) {
     for (const path of boardFiles[template]) {
       assets[`board/${path}`] = readTemplateFile(

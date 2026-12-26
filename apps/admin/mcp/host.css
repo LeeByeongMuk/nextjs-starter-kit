@@ -1,0 +1,41 @@
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.875rem 5%;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+output {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+iframe {
+  border: 0;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+}

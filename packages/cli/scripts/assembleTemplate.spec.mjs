@@ -169,6 +169,12 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             file &&
             lstatSync(join('../..', file), { throwIfNoEntry: false }) &&
             !(to + file.slice(from.length) in template.files) &&
+            !(
+              name === 'admin' &&
+              !to &&
+              file.slice(from.length).startsWith('mcp/') &&
+              file.slice(from.length) in template.assets
+            ) &&
             !('board/' + to + file.slice(from.length) in template.assets)
         )
     );
@@ -211,6 +217,17 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             ]),
       ].sort()
     );
+  });
+
+  test('MCP 도구와 개발 의존성을 기본 앱과 분리한다', () => {
+    const manifest = readJson('package.json');
+    expect(JSON.stringify(manifest)).not.toMatch(
+      /@modelcontextprotocol|\bmcp\b/
+    );
+    expect(
+      Object.keys(template.files).some(path => path.startsWith('mcp/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['mcp/server.ts'])).toBe(name === 'admin');
   });
 
   test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {

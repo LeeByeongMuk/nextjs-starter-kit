@@ -114,6 +114,14 @@ Admin API는 로컬 컴퓨터에서만 열립니다. iOS 시뮬레이터에서�
 
 공개 여부를 자동으로 확인할 때는 공지 API의 상태 코드를 읽으세요. 없는 글과 비공개 글은 API에서 `404`를 반환합니다. Next.js가 로딩 화면을 먼저 보낸 경우 상세 페이지는 HTTP `200`을 유지하면서 찾을 수 없다는 안내와 `noindex`를 표시합니다.
 
+### MCP Apps에서 공개 공지 검색
+
+```sh
+npm run mcp:host -w @frontend-kit/admin
+```
+
+터미널의 로컬 주소를 열고 **고객센터**를 검색해 보세요. 제목을 누르면 같은 화면에서 본문을 읽을 수 있습니다. 호스트는 임시 공개 API를 함께 실행하며 종료하면 데이터가 사라집니다. [MCP 서버와 호스트 안내](apps/admin/mcp/README.md)에서 실행 중인 Admin API 연결법과 두 조회 도구의 입력을 확인하세요.
+
 ## Starter 실행
 
 ```bash
@@ -423,6 +431,7 @@ npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
 npm run test:admin:browser
 npm run test:notices
 npm run test:surfaces
+npm run test:mcp -w @frontend-kit/admin
 ```
 
 `npm run test:surfaces`는 빌드한 Playground에서 초안 작성·중단·오류 복구와 승인 후 보관을 확인합니다.

@@ -143,6 +143,7 @@ jobs:
           npm run test:admin:browser -- --project=chromium
           npm run test:notices
           npm run test:surfaces
+          npm run test:mcp -w @frontend-kit/admin
       - name: Check packed CLI and standalone apps
         id: standalone
         if: matrix.suite == 'standalone'
