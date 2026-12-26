@@ -53,7 +53,26 @@ describe('확인 대화상자', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  test('브라우저가 Esc 입력으로 대화상자를 닫으면 취소로 처리한다', async () => {
+  test('Esc 취소 요청은 상위 상태에 즉시 반영하고 이전 닫힘 이벤트는 재열기에 영향을 주지 않는다', async () => {
+    const { rerender } = render(confirmDialog(true));
+    const dialog = screen.getByRole<HTMLDialogElement>('alertdialog');
+    const cancel = new Event('cancel', { cancelable: true });
+    fireEvent(dialog, cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    const closed = new Promise<void>(resolve => {
+      dialog.addEventListener('close', () => resolve(), { once: true });
+    });
+    rerender(confirmDialog(false));
+    rerender(confirmDialog(true));
+    await closed;
+    expect(dialog).toBeVisible();
+    expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  test('브라우저가 대화상자를 직접 닫으면 취소로 처리한다', async () => {
     render(confirmDialog(true));
 
     screen.getByRole<HTMLDialogElement>('alertdialog').close();

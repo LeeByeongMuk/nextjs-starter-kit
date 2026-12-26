@@ -50,9 +50,19 @@ export default function Dialog({
       role={role}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      onCancel={event => {
+        if (event.target !== event.currentTarget || !open) return;
+        // Esc 직후 다시 열 수 있도록 브라우저의 지연된 close보다 먼저 상위 상태를 갱신한다.
+        event.preventDefault();
+        onClose();
+      }}
       onClose={event => {
-        // 브라우저가 Esc 등으로 직접 닫은 경우만 알린다. close 이벤트는 늦게 도착하므로 그사이 다시 연 대화상자는 닫지 않는다.
-        if (open && !event.currentTarget.open) onClose();
+        if (
+          event.target === event.currentTarget &&
+          open &&
+          !event.currentTarget.open
+        )
+          onClose();
       }}
       className="m-auto w-[calc(100%-2.5rem)] max-w-md overscroll-contain rounded border border-line bg-surface p-6 text-ink backdrop:bg-paper/85"
     >

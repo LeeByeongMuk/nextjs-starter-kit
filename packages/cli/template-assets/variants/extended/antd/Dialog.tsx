@@ -75,7 +75,12 @@ export default function Dialog({
       focusable={{ trap: true, focusTriggerAfterClose: false }}
       wrapProps={{ onKeyDown: cycleFocus }}
       afterOpenChange={visible => {
-        if (visible) initialFocusRef?.current?.focus();
+        const target = initialFocusRef?.current;
+        if (!visible || !target) return;
+        const panel = target.closest('[role="alertdialog"], [role="dialog"]');
+        const active = document.activeElement;
+        // 열림 콜백보다 먼저 Tab으로 옮긴 초점을 유지한다.
+        if (active === panel || !panel?.contains(active)) target.focus();
       }}
       onCancel={onClose}
       transitionName=""
