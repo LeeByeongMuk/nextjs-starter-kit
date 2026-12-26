@@ -96,6 +96,33 @@ async function openui(page) {
     await expect(board(name).getByRole('button')).toHaveCount(3);
 }
 
+async function live(page) {
+  const feed = page.getByRole('region', { name: '최근 공지' });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('공지 알림');
+  await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 14000 });
+  const scope = page.getByLabel('받을 공지', { exact: true });
+  const keyword = page.getByLabel('제목에 포함할 단어', { exact: true });
+  await expect(keyword).toHaveCount(0);
+  await scope.selectOption('keyword');
+  await button(page, '설정 저장').press('Enter');
+  await expect(keyword).toHaveAttribute('aria-invalid', 'true');
+  await keyword.fill('검색');
+  await button(page, '설정 저장').press('Enter');
+  await expect(feed.getByRole('listitem')).toHaveCount(1);
+  await expect(feed.getByRole('listitem')).toContainText('검색');
+  await button(page, '수신 멈추기').press('Enter');
+  await expect(feed.getByRole('listitem')).toHaveCount(0);
+  await button(page, '다시 연결').press('Enter');
+  await expect(feed.getByRole('listitem')).toContainText('검색');
+  await page.reload();
+  await expect(keyword).toHaveValue('검색');
+  await expect(feed.getByRole('listitem')).toContainText('검색');
+  await scope.selectOption('all');
+  await button(page, '설정 저장').click();
+  await expect(keyword).toHaveCount(0);
+  await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 14000 });
+}
+
 async function inspect(browser, url, run) {
   const page = await browser.newPage({
     viewport: { width: 360, height: 820 },
@@ -141,9 +168,27 @@ try {
       env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
     }
   );
+  await preview(
+    join(apps, 'starter'),
+    'next',
+    async url => {
+      await inspect(browser, url, async page => {
+        await page.getByRole('link', { name: '공지 알림' }).click();
+        await live(page);
+      });
+    },
+    {
+      path: '/',
+      env: {
+        APP_API_URL: undefined,
+        LIVE_NOTIFICATIONS: 'true',
+        LIVE_PREFERENCES: 'true',
+      },
+    }
+  );
 } finally {
   await browser.close();
 }
 process.stdout.write(
-  '초안 승인과 탭별 저장, OpenUI·A2UI 비교 검증을 통과했습니다.\n'
+  '초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
 );

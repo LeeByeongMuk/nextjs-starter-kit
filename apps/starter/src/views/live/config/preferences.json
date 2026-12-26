@@ -1,0 +1,19 @@
+{
+  "scope": {
+    "type": "select",
+    "label": "받을 공지",
+    "options": {
+      "all": "모든 공지",
+      "keyword": "제목에 특정 단어가 있는 공지"
+    },
+    "defaultValue": "all"
+  },
+  "keyword": {
+    "type": "text",
+    "label": "제목에 포함할 단어",
+    "minLength": 1,
+    "maxLength": 20,
+    "when": { "field": "scope", "equals": "keyword" },
+    "defaultValue": ""
+  }
+}

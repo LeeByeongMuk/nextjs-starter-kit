@@ -175,6 +175,7 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
               file.slice(from.length).startsWith('mcp/') &&
               file.slice(from.length) in template.assets
             ) &&
+            !('live/' + to + file.slice(from.length) in template.assets) &&
             !('board/' + to + file.slice(from.length) in template.assets)
         )
     );
@@ -228,6 +229,22 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
       Object.keys(template.files).some(path => path.startsWith('mcp/'))
     ).toBe(false);
     expect(Boolean(template.assets['mcp/server.ts'])).toBe(name === 'admin');
+  });
+
+  test('실시간 공지의 API와 화면은 선택 자산에만 둔다', () => {
+    expect(
+      Object.keys(template.files).some(path => path.includes('/live/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['live/src/app/api/live/route.ts'])).toBe(
+      name === 'next'
+    );
+    if (name === 'next')
+      expect(
+        Buffer.from(
+          template.files['src/views/notices/ui/Notices.tsx'],
+          'base64'
+        ).toString()
+      ).not.toContain('/live');
   });
 
   test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {

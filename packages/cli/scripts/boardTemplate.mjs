@@ -106,9 +106,12 @@ export function detachBoard(template, files, manifest) {
   delete manifest.dependencies['@json-render/core'];
   if (template === 'next') {
     delete manifest.dependencies['@json-render/react'];
-    replace(files, 'src/views/notices/ui/Notices.tsx', [
-      /      <Link\n        className="[^"]+"\n        href="\/board"[\s\S]*?      <\/Link>\n/,
-    ]);
+    replace(
+      files,
+      'src/views/notices/ui/Notices.tsx',
+      [/^  \{ href: '\/board', .*\n/m],
+      [/^  \{ href: '\/live', .*\n/m]
+    );
     return;
   }
   delete manifest.dependencies['@json-render/react-native'];

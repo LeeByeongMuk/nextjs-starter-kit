@@ -8,6 +8,7 @@ import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
 import { mcpFiles, mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
 import { noticeFiles } from '../src/variants/notices.mjs';
+import { liveFiles } from '../src/variants/surfaces.mjs';
 import { boardFiles, detachBoard } from './boardTemplate.mjs';
 
 const repositoryRoot = resolve(
@@ -688,6 +689,14 @@ function selectionAssets(template, root) {
       assets[path] = readTemplateFile(root, `apps/admin/${path}`).toString(
         'base64'
       );
+    }
+  }
+  if (template === 'next') {
+    for (const path of liveFiles) {
+      assets[`live/${path}`] = readTemplateFile(
+        root,
+        `apps/starter/${path}`
+      ).toString('base64');
     }
   }
   if (boardFiles[template]) {
