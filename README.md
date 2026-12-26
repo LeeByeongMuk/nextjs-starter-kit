@@ -404,7 +404,10 @@ npm run build
 npm run build:admin:api
 npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
 npm run test:admin:browser
+npm run test:notices
 ```
+
+`npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과를 대조합니다. 기기별 화면과 제스처는 별도로 확인하세요.
 
 독립 웹 앱의 화면 회귀와 초기 번들 크기는 아래 명령으로 확인하세요. 각 명령이 새 임시 폴더에서 앱을 생성하고 설치·감사·빌드한 뒤 브라우저를 열어 검사합니다. 실행을 마치면 해당 폴더를 정리합니다.
 

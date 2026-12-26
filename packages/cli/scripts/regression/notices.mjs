@@ -1,0 +1,203 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
+
+import { preview } from './preview.mjs';
+
+const apps = join(import.meta.dirname, '../../../../apps');
+const execute = promisify(execFile);
+async function readMobile(origin, id) {
+  const { stdout } = await execute(
+    process.execPath,
+    ['tests/read-notice.mjs', id],
+    {
+      cwd: join(apps, 'mobile'),
+      env: { ...process.env, EXPO_PUBLIC_NOTICE_API_URL: origin },
+      timeout: 30000,
+    }
+  );
+  return JSON.parse(stdout);
+}
+
+const title = '주말 운영 시간 안내';
+const updated = '주말 운영 시간 변경';
+const body =
+  '토요일은 오후 3시부터 운영합니다.\n<strong>일요일은 휴무입니다.</strong>';
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const heading = (page, name) =>
+  page.getByRole('heading', { name, level: 1, exact: true });
+
+async function login(page, url, password) {
+  await page.goto(url);
+  const field = page.getByLabel('비밀번호', { exact: true });
+  await field.focus();
+  await page.keyboard.insertText(password);
+  await button(page, '로그인').click();
+  await expect(
+    page.getByRole('navigation', { name: '관리 메뉴' })
+  ).toBeVisible();
+}
+
+async function save(page, name, status) {
+  await page.getByLabel('제목', { exact: true }).fill(name);
+  await page.getByLabel('본문', { exact: true }).fill(body);
+  await page.getByLabel('분류', { exact: true }).selectOption('notice');
+  await page.getByLabel('상태', { exact: true }).selectOption(status);
+  await button(page, '저장').click();
+  const row = page.getByRole('button', { name: new RegExp(name) });
+  await expect(row).toBeFocused();
+  return row;
+}
+
+async function edit(page, row) {
+  await row.click();
+  await page.getByRole('dialog').getByRole('link', { name: '수정' }).click();
+}
+
+async function verifyViewer(page, origin, password, id) {
+  await login(page, origin + '/posts/' + id + '/edit', password);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(title);
+  await expect(dialog.getByRole('link', { name: '수정' })).toHaveCount(0);
+  await expect(button(dialog, '삭제')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '게시글 작성' })).toHaveCount(0);
+  await expect(dialog.getByRole('region', { name: '본문' })).toContainText(
+    '토요일'
+  );
+  await expect(
+    page.getByRole('textbox', { name: '본문', exact: true })
+  ).toHaveCount(0);
+  await expect(button(page, '저장')).toHaveCount(0);
+  const result = await page.evaluate(async postId => {
+    const session = await fetch('/api/session').then(response =>
+      response.json()
+    );
+    const { version } = await fetch('/api/posts/' + postId).then(current =>
+      current.json()
+    );
+    const response = await fetch('/api/posts/' + postId, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Request': '1' },
+      body: JSON.stringify({ version }),
+    });
+    return {
+      canRead: Boolean(version),
+      role: session.role,
+      draft: 'draftScope' in session,
+      status: response.status,
+    };
+  }, id);
+  expect(result).toEqual({
+    canRead: true,
+    role: 'viewer',
+    draft: false,
+    status: 403,
+  });
+}
+
+async function verifyHidden(web, url, id, origin) {
+  const { detail, list } = await readMobile(origin, id);
+  expect(detail).toEqual({ status: 'not-found' });
+  expect(list.status).toBe('ready');
+  expect(list.data.items.some(item => item.id === id)).toBe(false);
+  await web.goto(url + '/notices/' + id);
+  await expect(heading(web, '공지사항을 찾을 수 없습니다.')).toBeVisible();
+}
+
+async function checkWidth(page) {
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(page.viewportSize().width);
+}
+
+async function verifyPublished(web, url, id, name, origin) {
+  const { detail, list } = await readMobile(origin, id);
+  expect(list.status).toBe('ready');
+  const summary = list.data.items.find(item => item.id === id);
+  expect(summary).toMatchObject({ id, title: name });
+  expect(detail).toEqual({ status: 'ready', data: { ...summary, body } });
+  await web.goto(url);
+  await web.getByRole('link', { name: '공지사항' }).click();
+  await expect(heading(web, '공지사항')).toBeVisible();
+  const link = web.getByRole('link', { name, exact: true });
+  await expect(link).toHaveAttribute('href', '/notices/' + id);
+  await checkWidth(web);
+  await link.press('Enter');
+  await expect(heading(web, name)).toBeVisible();
+  await expect(web.locator('article p')).toHaveText(body);
+  await expect(web.locator('article strong')).toHaveCount(0);
+  await checkWidth(web);
+  await web.getByRole('link', { name: '목록으로 돌아가기' }).click();
+  await expect(link).toBeVisible();
+}
+
+async function exercise(browser, origin, url, passwords) {
+  const admin = await browser.newPage();
+  const viewer = await browser.newPage();
+  const web = await browser.newPage({
+    viewport: { width: 320, height: 720 },
+    colorScheme: 'dark',
+  });
+  const errors = [];
+  for (const page of [admin, viewer, web])
+    page.on('pageerror', error => errors.push(error.message));
+  const guest = await web.request.get(origin + '/api/posts');
+  expect(guest.status()).toBe(401);
+  await login(
+    admin,
+    origin + '/posts/new?category=notice',
+    passwords.ADMIN_PASSWORD
+  );
+  const draft = await save(admin, title, 'draft');
+  const id = (await draft.getAttribute('id')).slice('post-'.length);
+  await verifyHidden(web, url, id, origin);
+  await edit(admin, draft);
+  const published = await save(admin, title, 'published');
+  await verifyPublished(web, url, id, title, origin);
+  await verifyViewer(viewer, origin, passwords.ADMIN_VIEWER_PASSWORD, id);
+  await edit(admin, published);
+  const row = await save(admin, updated, 'published');
+  await web.setViewportSize({ width: 1280, height: 800 });
+  await web.emulateMedia({ colorScheme: 'light' });
+  await verifyPublished(web, url, id, updated, origin);
+  await row.click();
+  await button(admin.getByRole('dialog'), '삭제').click();
+  await button(admin.getByRole('alertdialog'), '삭제').click();
+  await expect(row).toHaveCount(0);
+  await verifyHidden(web, url, id, origin);
+  expect(errors).toEqual([]);
+}
+
+async function inspect(origin, passwords) {
+  await preview(
+    join(apps, 'starter'),
+    'next',
+    async url => {
+      const browser = await chromium.launch();
+      try {
+        await exercise(browser, origin, url, passwords);
+      } finally {
+        await browser.close();
+      }
+    },
+    { path: '', env: { APP_API_URL: origin } }
+  );
+}
+
+const credentials = {
+  ADMIN_PASSWORD: randomUUID(),
+  ADMIN_VIEWER_PASSWORD: randomUUID(),
+};
+await preview(
+  join(apps, 'admin'),
+  'admin',
+  origin => inspect(origin, credentials),
+  { path: '', api: true, env: credentials }
+);
+process.stdout.write(
+  '공지 초안·게시·수정·삭제 및 권한, 웹 화면과 모바일 조회 검증을 통과했습니다.\n'
+);

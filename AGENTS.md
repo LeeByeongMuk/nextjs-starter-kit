@@ -90,6 +90,8 @@ npm run doctor:mobile  # Expo 의존성·설정·중복 모듈
 npm run build   # 웹 앱 세 개와 iOS·Android 번들
 ```
 
+공지 흐름이 바뀌면 기본 빌드와 `npm run build:admin:api`, Chromium 설치 후 `npm run test:notices`로 권한과 웹·모바일 조회 결과를 확인한다.
+
 `boundaries/*`와 `workspace/*` 위반은 CI-blocking이다. 룰을 끄지 말고 배치를 고친다. 루트 명령은 Turbo로 해당 검사를 실행한다. CLI 생성 결과는 별도의 npm 프로젝트에서 같은 품질 기준을 충족해야 한다.
 
 ## Git 컨벤션
