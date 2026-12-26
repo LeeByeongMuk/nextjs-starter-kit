@@ -10,6 +10,7 @@ import {
 
 import { MemberSchema, sampleMembers } from '@entities/member';
 import { PostSchema, samplePosts } from '@entities/post';
+import { BoardFeedSchema, defaultBoard } from '@frontend-kit/core/board';
 import {
   NOTICE_PAGE_SIZE,
   noticeListPath,
@@ -578,6 +579,18 @@ it('게시글 작성, 수정, 삭제 시 버전과 목록 변경을 분리하고
   expect(
     page.parse((await send('/api/members', { cookie })).data).revision
   ).toBe(before.revision);
+});
+
+it('공지 홈에는 게시한 구성과 공개 요약만 담고 조회만 허용한다', async () => {
+  const result = await send('/api/board');
+  expect(result.status).toBe(200);
+  expect(result.headers['set-cookie']).toBeUndefined();
+  expect(BoardFeedSchema.parse(result.data)).toEqual({
+    ...defaultBoard,
+    notices: (await send('/api/notices')).data,
+  });
+  expect((await send('/api/board?draft=1')).status).toBe(400);
+  expect((await send('/api/board', { method: 'PUT' })).status).toBe(405);
 });
 
 it('공개 공지는 세션 없이 읽고 변경 요청·관리 필드·다른 출처를 거부한다', async () => {

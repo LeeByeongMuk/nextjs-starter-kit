@@ -28,6 +28,13 @@ on:
       - feat/kit-regression
       - feat/project-tools
       - fix/antd-dialog-ime
+      - feat/notice-sample
+      - feat/json-render-board
+      - feat/page-builder
+      - feat/ag-ui-assistant
+      - feat/mcp-notices
+      - feat/openui-lab
+      - feat/live-forms
   workflow_dispatch:
 
 concurrency:

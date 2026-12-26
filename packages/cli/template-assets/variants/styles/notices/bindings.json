@@ -1,6 +1,6 @@
 {
   "views/notices/ui/Notices": {
-    "entry": "mt-8 border-t border-line pt-4",
+    "entry": "mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-4",
     "link": "inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline focus-visible:text-accent-hover focus-visible:underline [&_svg]:shrink-0",
     "heading": "text-3xl leading-[1.35] font-semibold tracking-tight text-balance sm:text-4xl",
     "state": "my-6 [&_p]:mt-3 [&_p]:text-muted",

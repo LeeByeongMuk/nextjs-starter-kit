@@ -13,7 +13,8 @@ type State<Data> = Result<Data> | { status: 'invalid-link' | 'loading' };
 /** 데이터가 없는 동안 안내할 상태다. */
 export type NoticeStatus = Exclude<State<unknown>['status'], 'ready'>;
 
-function useRequest<Key extends string | number, Data>(
+/** 경로가 바뀌거나 재시도할 때 이전 응답을 취소한다. */
+export function useRequest<Key extends string | number, Data>(
   key: Key | undefined,
   load: (key: Key, signal: AbortSignal) => Promise<NoticeResult<Data>>
 ) {

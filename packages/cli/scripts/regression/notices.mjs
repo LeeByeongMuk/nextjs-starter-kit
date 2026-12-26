@@ -10,16 +10,12 @@ import { preview } from './preview.mjs';
 
 const apps = join(import.meta.dirname, '../../../../apps');
 const execute = promisify(execFile);
-async function readMobile(origin, id) {
-  const { stdout } = await execute(
-    process.execPath,
-    ['tests/read-notice.mjs', id],
-    {
-      cwd: join(apps, 'mobile'),
-      env: { ...process.env, EXPO_PUBLIC_NOTICE_API_URL: origin },
-      timeout: 30000,
-    }
-  );
+async function readMobile(origin, ...args) {
+  const { stdout } = await execute(process.execPath, args, {
+    cwd: join(apps, 'mobile'),
+    env: { ...process.env, EXPO_PUBLIC_NOTICE_API_URL: origin },
+    timeout: 30000,
+  });
   return JSON.parse(stdout);
 }
 
@@ -107,10 +103,20 @@ async function verifyViewer(page, origin, password, id) {
 }
 
 async function verifyHidden(web, url, id, origin) {
-  const { detail, list } = await readMobile(origin, id);
+  const { detail, list } = await readMobile(
+    origin,
+    'tests/read-notice.mjs',
+    id
+  );
   expect(detail).toEqual({ status: 'not-found' });
   expect(list.status).toBe('ready');
   expect(list.data.items.some(item => item.id === id)).toBe(false);
+  const board = await readMobile(origin, 'tests/read-board.mjs');
+  expect(board.notices).toEqual(list.data);
+  await web.goto(url + '/board');
+  await expect(web.getByRole('link', { name: title, exact: true })).toHaveCount(
+    0
+  );
   await web.goto(url + '/notices/' + id);
   await expect(heading(web, '공지사항을 찾을 수 없습니다.')).toBeVisible();
 }
@@ -122,13 +128,27 @@ async function checkWidth(page) {
 }
 
 async function verifyPublished(web, url, id, name, origin) {
-  const { detail, list } = await readMobile(origin, id);
+  const { detail, list } = await readMobile(
+    origin,
+    'tests/read-notice.mjs',
+    id
+  );
   expect(list.status).toBe('ready');
   const summary = list.data.items.find(item => item.id === id);
   expect(summary).toMatchObject({ id, title: name });
   expect(detail).toEqual({ status: 'ready', data: { ...summary, body } });
+  const { notices, spec } = await readMobile(origin, 'tests/read-board.mjs');
+  expect(notices).toEqual(list.data);
   await web.goto(url);
-  await web.getByRole('link', { name: '공지사항' }).click();
+  await web.getByRole('link', { name: '공지 홈', exact: true }).click();
+  await expect(
+    heading(web, spec.elements[spec.root].props.title)
+  ).toBeVisible();
+  await expect(web.locator('article li a')).toHaveText(
+    spec.elements['block-latest'].props.items.map(item => item.title)
+  );
+  await checkWidth(web);
+  await web.getByRole('link', { name: '모든 공지 보기' }).click();
   await expect(heading(web, '공지사항')).toBeVisible();
   const link = web.getByRole('link', { name, exact: true });
   await expect(link).toHaveAttribute('href', '/notices/' + id);
@@ -209,5 +229,5 @@ await preview(
   { path: '', api: true, env: credentials }
 );
 process.stdout.write(
-  '공지 초안·게시·수정·삭제 및 권한, 웹 화면과 모바일 조회 검증을 통과했습니다.\n'
+  '공지 초안·게시·수정·삭제 및 권한, 웹과 모바일의 공지 홈·목록·상세 검증을 통과했습니다.\n'
 );

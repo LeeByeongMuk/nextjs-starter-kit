@@ -60,13 +60,20 @@ function Arrow({ back = false }: { back?: boolean }) {
 /** 시작 화면의 미리보기와 독립적으로 공지 목록을 연다. */
 export function NoticeLink() {
   return (
-    <div className="mt-8 border-t border-line pt-4">
+    <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-4">
       <Link
         className="inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline focus-visible:text-accent-hover focus-visible:underline [&_svg]:shrink-0"
         href="/notices"
         prefetch={false}
       >
         공지사항 <Arrow />
+      </Link>
+      <Link
+        className="inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline focus-visible:text-accent-hover focus-visible:underline [&_svg]:shrink-0"
+        href="/board"
+        prefetch={false}
+      >
+        공지 홈 <Arrow />
       </Link>
     </div>
   );

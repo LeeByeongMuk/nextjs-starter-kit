@@ -15,6 +15,7 @@ export default function fsdConfig(root) {
       'boundaries/flag-as-external': {
         customSourcePatterns: [
           '@frontend-kit/core',
+          '@frontend-kit/core/board',
           '@frontend-kit/core/notices',
           '@frontend-kit/tokens',
           '@frontend-kit/tokens/styles.css',

@@ -46,6 +46,10 @@ export default function RootLayout() {
             options={{ title: '미리보기', headerBackTitle: '편집' }}
           />
           <Stack.Screen
+            name="board"
+            options={{ title: '공지 홈', headerBackTitle: '편집' }}
+          />
+          <Stack.Screen
             name="notices/index"
             options={{ title: '공지사항', headerBackTitle: '편집' }}
           />

@@ -7,6 +7,7 @@ import { templates, templateSegments } from '../src/createProject.mjs';
 import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
 import { noticeFiles } from '../src/variants/notices.mjs';
+import { boardFiles, detachBoard } from './boardTemplate.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -214,7 +215,7 @@ const targets = {
   admin: {
     app: 'apps/admin',
     files: adminFiles,
-    vendors: { ...webVendors, core: coreFiles },
+    vendors: { ...webVendors, core: [...coreFiles, 'src/board.ts'] },
   },
   mobile: {
     app: 'apps/mobile',
@@ -668,6 +669,18 @@ function selectionRegistry(root, template, base) {
 
 function selectionAssets(template, root) {
   const assets = {};
+  if (boardFiles[template]) {
+    for (const path of boardFiles[template]) {
+      assets[`board/${path}`] = readTemplateFile(
+        root,
+        `${targets[template].app}/${path}`
+      ).toString('base64');
+    }
+    assets['board/vendor/core/src/board.ts'] = readTemplateFile(
+      root,
+      'packages/core/src/board.ts'
+    ).toString('base64');
+  }
   if (template !== 'mobile') {
     for (const path of viewFiles) {
       assets[`a2ui/views/${path}`] = readTemplateFile(
@@ -709,6 +722,7 @@ export function assembleBase(template, root = repositoryRoot) {
     files.set(`vendor/${name}/package.json`, Buffer.from(json(vendors[name])));
   }
   const manifest = standaloneManifest(root, template);
+  detachBoard(template, files, manifest);
   files.set('package.json', Buffer.from(json(manifest)));
   const seed = seedLock(root, manifest, vendors, target.app);
   // Next와 Vite의 선택 peer를 기본 프로젝트에 끌어오지 않는다.

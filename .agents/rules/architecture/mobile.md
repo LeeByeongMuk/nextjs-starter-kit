@@ -25,7 +25,7 @@ paths:
 
 ## 공지 조회
 
-공개 공지 경로는 `/notices`와 `/notices/[id]`다. `entities/notice`에서 `@frontend-kit/core/notices` 계약으로 주소와 응답을 검증한다. `EXPO_PUBLIC_NOTICE_API_URL`은 공개된 HTTP(S) 원점만 받는다. 요청에 인증 정보를 붙이지 않는다. 화면이 바뀌거나 15초가 지나면 요청을 취소하며, 이전 응답으로 새 화면을 덮지 않는다.
+공개 공지 경로는 `/board`, `/notices`와 `/notices/[id]`다. 공지 홈의 구성과 목록은 [공개 계약](data-fetching.md#공지-api와-화면)을 사용한다. `entities/notice`에서 `@frontend-kit/core/notices` 계약으로 주소와 응답을 검증한다. `EXPO_PUBLIC_NOTICE_API_URL`은 공개된 HTTP(S) 원점만 받는다. 요청에 인증 정보를 붙이지 않는다. 화면이 바뀌거나 15초가 지나면 요청을 취소하며, 이전 응답으로 새 화면을 덮지 않는다.
 
 <!-- kit-only:end -->
 

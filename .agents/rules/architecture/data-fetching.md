@@ -18,7 +18,9 @@ paths:
 
 Admin의 로컬 API는 `GET /api/notices`와 `GET /api/notices/:id`에서 게시 중인 공지만 공개한다. 관리 화면에서는 서버 세션의 `role`로 편집 권한을 판단한다. `viewer`는 회원과 게시글의 관리용 목록과 상세를 읽을 수 있고, 변경 요청은 서버가 거절한다. 관리자만 편집 중인 글을 복원한다.
 
-공개 계약의 원본은 `packages/core/src/notices.ts`다. 필드를 바꾸면 `npm run generate:notices`로 `docs/contracts/`의 [OpenAPI](../../../docs/contracts/notices.openapi.json)와 [타입](../../../docs/contracts/notices.d.ts)을 갱신하고 `npm run check:notices`로 일치 여부를 검증한다. Starter는 서버에서 `fetchApi`에 스키마와 `cache: 'no-store'`를 지정한다. [모바일 조회](mobile.md#공지-조회)는 같은 계약을 쓰고 서버 세션과 분리한다.
+`GET /api/board`는 게시한 구성과 공개 공지 첫 페이지를 한 응답으로 묶는다. 두 앱의 `/board`는 `@frontend-kit/core/board`로 전체 응답을 검사한 뒤 등록한 네 가지 구성 요소만 렌더링한다. 링크는 앱에서 정한 목적지로만 연결한다.
+
+공개 계약의 원본은 `packages/core/src/notices.ts`와 `packages/core/src/board.ts`다. 필드를 바꾸면 `npm run generate:notices`로 `docs/contracts/`의 [OpenAPI](../../../docs/contracts/notices.openapi.json)와 [타입](../../../docs/contracts/notices.d.ts)을 갱신하고 `npm run check:notices`로 일치 여부를 검증한다. Starter는 서버에서 `fetchApi`에 스키마와 `cache: 'no-store'`를 지정한다. [모바일 조회](mobile.md#공지-조회)는 같은 계약을 쓰고 서버 세션과 분리한다.
 
 ## Admin의 두 가지 저장 방식
 

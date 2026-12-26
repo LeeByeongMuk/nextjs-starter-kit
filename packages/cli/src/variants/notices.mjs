@@ -17,6 +17,7 @@ export const noticeFiles = {
     'src/entities/notice/lib/formatNoticeDate.ts',
     'src/entities/notice/model/useNotice.ts',
     'src/entities/notice/ui/NoticeFeedback.tsx',
+    'src/entities/notice/ui/NoticeRow.tsx',
     'src/views/notice-detail/index.ts',
     'src/views/notice-detail/ui/NoticeDetailView.tsx',
     'src/views/notice-list/index.ts',

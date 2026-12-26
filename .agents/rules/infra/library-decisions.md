@@ -34,6 +34,8 @@ A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/rea
 
 기본 Expo 앱은 StyleSheet와 공통 네이티브 UI를 유지한다. 생성 앱에서는 NativeWind 또는 Uniwind로 Metro를 구성하고, Paper는 라이브러리로, React Native Reusables는 출처와 라이선스를 포함한 컨트롤 소스로 제공한다. NativeWind의 Tailwind 3과 Uniwind의 Tailwind 4는 peer 범위가 겹치지 않는다. 각 옵션을 별도 임시 앱에서 잠그고 기준 앱과 다른 npm 레지스트리 항목만 `packages/cli/template-assets/variants/native-registry.json`에 보관한다. 앱이나 옵션의 의존성을 갱신할 때 `npm run refresh:mobile-registry -w @frontend-kit/cli`로 세 묶음을 다시 감사하고 독립 앱의 `npm ci`와 Expo Doctor, 두 플랫폼 번들을 확인한다.
 
+공지 홈은 `@json-render/core`와 웹·React Native 렌더러 0.24.0을 같은 버전으로 맞춘다. 공통 계약은 Zod로 유지하고 React 의존성은 각 앱에 둔다. 서버는 등록된 블록만 전달하며 임의의 컴포넌트나 동작을 내리지 않는다. SDK를 바꾸면 양 플랫폼의 표시 순서·이동·거부 사례와 Expo 중복 검사를 다시 확인한다.
+
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 

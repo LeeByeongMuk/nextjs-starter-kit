@@ -168,7 +168,8 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
           file =>
             file &&
             lstatSync(join('../..', file), { throwIfNoEntry: false }) &&
-            !(to + file.slice(from.length) in template.files)
+            !(to + file.slice(from.length) in template.files) &&
+            !('board/' + to + file.slice(from.length) in template.assets)
         )
     );
 
@@ -186,6 +187,7 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             `packages/${pkg}/test/index.spec.ts`,
           ]),
         'packages/core/scripts/notice-contract.mjs',
+        'packages/core/test/board.spec.ts',
         'packages/core/test/notices.spec.ts',
         'packages/eslint-config/boundaries.spec.mjs',
         'packages/eslint-config/eslint.config.mjs',
@@ -208,6 +210,23 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
               'packages/typescript-config/native.json',
             ]),
       ].sort()
+    );
+  });
+
+  test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {
+    if (name === 'admin') {
+      expect(template.files['vendor/core/src/board.ts']).toBeDefined();
+      return;
+    }
+    expect(template.assets['board/vendor/core/src/board.ts']).toBeDefined();
+    expect(template.assets['board/src/views/board/index.ts']).toBeDefined();
+    const sources = Object.entries(template.files)
+      .filter(([path]) => path.startsWith('src/') || path.startsWith('tests/'))
+      .map(([, bytes]) => Buffer.from(bytes, 'base64').toString())
+      .join('\n');
+    expect(sources).not.toMatch(/onBoard|\/board|useBoard|@json-render/);
+    expect(JSON.stringify(readJson('package-lock.json'))).not.toMatch(
+      /@json-render/
     );
   });
 

@@ -34,6 +34,8 @@ function writeNativePackages(directory) {
   for (const name of nativePackages) {
     const exports = { '.': './src/index.ts' };
     if (name === 'core') {
+      exports['./board'] = './src/board.ts';
+      write(`${directory}/core/src/board.ts`, 'export const value = 1;\n');
       exports['./notices'] = './src/notices.ts';
       write(`${directory}/core/src/notices.ts`, 'export const value = 1;\n');
     }
@@ -116,6 +118,7 @@ const mobileConfig = app => [...nativeConfig(app), fsdConfig(app)];
 
 test.each([
   '@views/home',
+  '@frontend-kit/core/board',
   '@frontend-kit/core/notices',
   ...nativePackages.map(name => `@frontend-kit/${name}`),
 ])('모바일 라우트에서 공개 API %s를 허용한다', async source => {
@@ -161,6 +164,10 @@ test.each(nativePackages)(
       lintAt('', 'src/app/index.tsx', code(source), mobileConfig);
     expect(await lint(`@frontend-kit/${name}`)).toEqual([]);
     if (name === 'core') {
+      expect(await lint('@frontend-kit/core/board')).toEqual([]);
+      expect(await lint('@frontend-kit/core/src/board')).toContain(
+        'workspace/imports'
+      );
       expect(await lint('@frontend-kit/core/notices')).toEqual([]);
       expect(await lint('@frontend-kit/core/src/notices')).toContain(
         'workspace/imports'
@@ -254,6 +261,7 @@ test('네이티브 프리셋은 브라우저 전역이나 웹 접근성 플러�
 test.each([
   '@views/home',
   '@frontend-kit/ui',
+  '@frontend-kit/core/board',
   '@frontend-kit/core/notices',
   '@frontend-kit/tokens/styles.css',
 ])('Admin 진입점에서 공개 API %s를 허용한다', async source => {
