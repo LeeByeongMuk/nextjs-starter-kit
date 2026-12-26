@@ -163,6 +163,7 @@ async function checkMember(page) {
   const name = editor.getByLabel('이름', { exact: true });
   await member.press('Enter');
   await expect(name).toHaveValue('김서윤');
+  const detailUrl = page.url();
   await name.fill('수정 취소 테스트');
   await expect(name).toHaveValue('수정 취소 테스트');
   await checkWidth(page);
@@ -170,6 +171,12 @@ async function checkMember(page) {
   await expect(editor).toBeHidden();
   await expect(member).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(name).toHaveValue('김서윤');
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await expect(member).toBeFocused();
+
+  await page.goto(detailUrl);
   await expect(name).toHaveValue('김서윤');
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();

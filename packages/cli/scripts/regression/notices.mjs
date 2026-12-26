@@ -37,9 +37,6 @@ async function login(page, url, password) {
   await field.focus();
   await page.keyboard.insertText(password);
   await button(page, '로그인').click();
-  await expect(
-    page.getByRole('navigation', { name: '관리 메뉴' })
-  ).toBeVisible();
 }
 
 async function save(page, name, status) {
@@ -64,10 +61,20 @@ async function verifyViewer(page, origin, password, id) {
   await expect(dialog).toContainText(title);
   await expect(dialog.getByRole('link', { name: '수정' })).toHaveCount(0);
   await expect(button(dialog, '삭제')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '게시글 작성' })).toHaveCount(0);
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(button(dialog, '저장')).toHaveCount(0);
   await expect(dialog.getByRole('region', { name: '본문' })).toContainText(
     '토요일'
   );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', { name: '관리 메뉴' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: new RegExp(title) })
+  ).toBeFocused();
+  await expect(page.getByRole('link', { name: '게시글 작성' })).toHaveCount(0);
   await expect(
     page.getByRole('textbox', { name: '본문', exact: true })
   ).toHaveCount(0);
@@ -152,6 +159,9 @@ async function exercise(browser, origin, url, passwords) {
     origin + '/posts/new?category=notice',
     passwords.ADMIN_PASSWORD
   );
+  await expect(
+    admin.getByRole('navigation', { name: '관리 메뉴' })
+  ).toBeVisible();
   const draft = await save(admin, title, 'draft');
   const id = (await draft.getAttribute('id')).slice('post-'.length);
   await verifyHidden(web, url, id, origin);
