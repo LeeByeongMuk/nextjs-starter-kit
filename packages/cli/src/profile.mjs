@@ -10,6 +10,39 @@ import { applyWebUi } from './variants/webui.mjs';
 
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
+function platformGuides(files, platform) {
+  const ios = platform === 'ios';
+  const label = ios ? 'iOS' : 'Android';
+  for (const path of [
+    'README.md',
+    'AGENTS.md',
+    'PRODUCT.md',
+    '.agents/rules/architecture/mobile.md',
+    '.agents/rules/testing/unit-testing.md',
+  ]) {
+    if (!files.has(path)) continue;
+    const text = files
+      .get(path)
+      .toString()
+      .replaceAll('iOS와 Android', label)
+      .replaceAll('iOS·Android', label)
+      .replace(
+        /각각 `build\/ios\/?`, `build\/android\/?`에/g,
+        '`build/' + platform + '/`에'
+      )
+      .replace('VoiceOver와 TalkBack을', ios ? 'VoiceOver를' : 'TalkBack을')
+      .replace(
+        'iOS의 뒤로 가기 제스처와 Android의 시스템 뒤로 가기를',
+        ios ? 'iOS의 뒤로 가기 제스처를' : 'Android의 시스템 뒤로 가기를'
+      )
+      .replace(
+        'Android 뒤로 가기와 화면 읽기',
+        ios ? '화면 읽기' : 'Android 뒤로 가기와 화면 읽기'
+      );
+    files.set(path, Buffer.from(text));
+  }
+}
+
 function configureMobile({ options, files, manifest }) {
   const { displayName, platforms, bundleId, androidPackage, scheme } = options;
   if (
@@ -33,20 +66,7 @@ function configureMobile({ options, files, manifest }) {
     const platform = platforms[0];
     delete expo[platform === 'ios' ? 'android' : 'ios'];
     manifest.scripts.build = `expo export --platform ${platform} --output-dir build/${platform} --max-workers 2`;
-    const label = platform === 'ios' ? 'iOS' : 'Android';
-    for (const path of ['README.md', '.agents/rules/architecture/mobile.md']) {
-      if (!files.has(path)) continue;
-      const text = files
-        .get(path)
-        .toString()
-        .replaceAll('iOS와 Android용', label + '용')
-        .replaceAll('iOS·Android용', label + '용')
-        .replaceAll(
-          '각각 `build/ios/`, `build/android/`에',
-          '`build/' + platform + '/`에'
-        );
-      files.set(path, Buffer.from(text));
-    }
+    platformGuides(files, platform);
   }
   // Expo 설정의 문자열 배열은 Prettier도 한 줄로 유지한다.
   const config = json(app)

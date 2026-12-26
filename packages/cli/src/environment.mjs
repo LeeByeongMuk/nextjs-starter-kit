@@ -67,6 +67,11 @@ function host() {
     npm: npmVersion(env),
     has: name => available(name, env),
     xcode: () => xcodeReady(env),
+    xcodeInstalled: () =>
+      process.platform === 'darwin' &&
+      existsSync(
+        '/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild'
+      ),
     sdk: () =>
       [env.ANDROID_HOME, env.ANDROID_SDK_ROOT].some(
         directory => directory && existsSync(join(directory, 'platforms'))
@@ -100,7 +105,9 @@ export function diagnostics({ template, options }, tools = host()) {
     check(
       'Xcode',
       tools.xcode(),
-      'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
+      tools.xcodeInstalled?.()
+        ? '설치됨 · Xcode 설정의 Command Line Tools 선택 또는 DEVELOPER_DIR 확인'
+        : 'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
     );
     tool(
       'pod',

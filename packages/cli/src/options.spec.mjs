@@ -73,6 +73,19 @@ test('호스트가 필요한 경우만 설치를 안내한다', () => {
   expect(result).toContain('Fastlane');
   expect(result).toContain('! Xcode');
   expect(result).toContain('! Android SDK');
+  const unselected = diagnostics(local, {
+    ...host,
+    xcodeInstalled: () => true,
+  }).join('\n');
+  expect(unselected).toContain('! Xcode · 설치됨');
+  expect(unselected).toContain('DEVELOPER_DIR');
+  const active = diagnostics(local, {
+    ...host,
+    xcode: () => true,
+    xcodeInstalled: () => true,
+  }).join('\n');
+  expect(active).toContain('✓ Xcode');
+  expect(active).not.toContain('DEVELOPER_DIR');
   expect(result).toContain('✓ Node.js 24.7.0');
   const cloud = diagnostics(mobile('--delivery', 'eas'), host).join('\n');
   expect(cloud).toContain('EAS CLI');

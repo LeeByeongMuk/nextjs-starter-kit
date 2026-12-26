@@ -712,6 +712,48 @@ test('Next 번들러 선택은 개발과 빌드 양쪽에 적용한다', () => {
   }
 });
 
+test.each(['ios', 'android'])(
+  '%s만 지원하는 앱은 번들과 기기 안내도 해당 플랫폼에 맞춘다',
+  platform => {
+    const dir = mkdtempSync(join(tmpdir(), 'kit-platform-'));
+    try {
+      const target = join(dir, 'project');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        'mobile',
+        '--platforms',
+        platform,
+      ]);
+      createProject(project, bundle.templates.mobile);
+      const read = path => readFileSync(join(target, path), 'utf8');
+      const omitted =
+        platform === 'ios'
+          ? /Android|build\/android|TalkBack/
+          : /iOS|build\/ios|VoiceOver/;
+      for (const path of [
+        'README.md',
+        'AGENTS.md',
+        'PRODUCT.md',
+        '.agents/rules/architecture/mobile.md',
+        '.agents/rules/testing/unit-testing.md',
+      ]) {
+        expect(read(path)).not.toMatch(omitted);
+      }
+      const rule = read('.agents/rules/architecture/mobile.md');
+      expect(rule).toContain('`build/' + platform + '/`에');
+      expect(rule).toContain(platform === 'ios' ? 'VoiceOver' : 'TalkBack');
+      expect(JSON.parse(read('app.json')).expo.platforms).toEqual([platform]);
+      expect(JSON.parse(read('package.json')).scripts.build).toContain(
+        '--platform ' + platform + ' --output-dir build/' + platform
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);
+
 test('iOS 빌드 도구 여덟 조합은 요청된 경로 및 준비 안내만 만든다', () => {
   const root = mkdtempSync(join(tmpdir(), 'kit-delivery-'));
   try {
