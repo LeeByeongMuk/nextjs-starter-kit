@@ -160,7 +160,9 @@ function NoticeDetail({ notice, back }: { notice: Notice; back: () => void }) {
         <Markdown
           skipHtml
           unwrapDisallowed
+          components={{ img: ({ alt }) => <span>{alt || '이미지'}</span> }}
           allowedElements={[
+            'img',
             'p',
             'strong',
             'em',

@@ -225,6 +225,7 @@ test('페이지를 넘겨 검색하고 공개 계약 오류와 리디렉션을 �
   body = detail;
   await app.getByRole('button', { name: '다시 시도' }).click();
   await expect(app.getByRole('article')).toContainText('안내');
+  await expect(app.getByRole('article')).toContainText('그림');
   await expect(app.locator('article a, article img')).toHaveCount(0);
   await app.getByRole('button', { name: '목록으로' }).click();
   await expect(notice).toBeFocused();
@@ -236,4 +237,20 @@ test('페이지를 넘겨 검색하고 공개 계약 오류와 리디렉션을 �
       'GET ' + noticePath(last.id),
     ])
   );
+});
+
+test('호스트의 첫 공지 조회가 멈추면 화면에서 재시도할 수 있다', async t => {
+  const { close, url } = await startPreview();
+  t.after(close);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('**/tools/call', () => {}, { times: 1 });
+  await page.goto(url);
+  const app = page.frameLocator('iframe');
+  await expect(app.getByRole('alert')).toContainText('다시 시도', {
+    timeout: 15000,
+  });
+  await app.getByRole('button', { name: '다시 시도' }).click();
+  await expect(app.getByRole('searchbox')).toBeVisible();
 });
