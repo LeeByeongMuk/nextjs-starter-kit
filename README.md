@@ -103,6 +103,8 @@ Admin API는 로컬 컴퓨터에서만 열립니다. iOS 시뮬레이터에서�
 
 로그인 없이 `GET /api/notices?page=1`로 목록을, `GET /api/notices/글ID`로 상세를 읽을 수 있습니다. 두 앱은 내용을 일반 텍스트로 표시하며 HTML과 마크다운 문법을 실행하지 않습니다. [공개 API 명세](docs/contracts/notices.openapi.json)와 [TypeScript 타입](docs/contracts/notices.d.ts)은 `@frontend-kit/core/notices`에서 생성합니다. 스키마를 바꾼 뒤 `npm run generate:notices`로 두 파일을 갱신하세요.
 
+공개 여부를 자동으로 확인할 때는 공지 API의 상태 코드를 읽으세요. 없는 글과 비공개 글은 API에서 `404`를 반환합니다. Next.js가 로딩 화면을 먼저 보낸 경우 상세 페이지는 HTTP `200`을 유지하면서 찾을 수 없다는 안내와 `noindex`를 표시합니다.
+
 ## Starter 실행
 
 ```bash
@@ -415,10 +417,11 @@ npm run test:notices
 npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
 npm run test:generated
 npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
+npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. 공지 등록과 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
 
 크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
