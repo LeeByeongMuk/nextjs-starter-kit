@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { createAdminApi } from './index';
 
 const password = randomUUID();
+const viewerPassword = randomUUID();
 const member = {
   name: '회원 테스트',
   email: 'test.member@example.com',
@@ -41,7 +42,7 @@ let server: Server;
 let origin: string;
 
 beforeEach(async () => {
-  const api = await createAdminApi(password);
+  const api = await createAdminApi(password, viewerPassword);
   server = createServer((req, res) =>
     api(req, res, () => {
       res.statusCode = 418;
@@ -106,13 +107,15 @@ async function send(
   };
 }
 
-async function login(cookie?: string) {
+async function login(cookie?: string, role: 'admin' | 'viewer' = 'admin') {
   const result = await send('/api/session', {
     method: 'POST',
     cookie,
-    body: { password },
+    body: { password: role === 'admin' ? password : viewerPassword },
   });
   expect(result.status).toBe(200);
+  expect(result.data).toMatchObject({ authenticated: true, role });
+  if (role === 'viewer') expect(result.data).not.toHaveProperty('draftScope');
   const [token, ...attributes] =
     result.headers['set-cookie']?.[0].split('; ') ?? [];
   expect(attributes).toEqual(
@@ -135,8 +138,80 @@ it('잘못된 운영자 설정을 시작 전에 거절하고 일반 경로를 �
     password.repeat(4),
   ]) {
     await expect(createAdminApi(value)).rejects.toThrow(/ADMIN_PASSWORD/);
+    await expect(createAdminApi(password, value)).rejects.toThrow(
+      /ADMIN_VIEWER_PASSWORD/
+    );
   }
+  for (const same of [password, ' ' + password])
+    await expect(createAdminApi(password, same)).rejects.toThrow(
+      /ADMIN_VIEWER_PASSWORD/
+    );
+  await expect(createAdminApi(password)).resolves.toBeInstanceOf(Function);
   expect((await send('/members')).status).toBe(418);
+});
+
+it('읽기 전용 세션은 목록과 상세를 조회하며 쓰기와 역할 지정은 거절한다', async () => {
+  expect(
+    (
+      await send('/api/session', {
+        method: 'POST',
+        body: { password: viewerPassword, role: 'admin' },
+      })
+    ).status
+  ).toBe(400);
+  const admin = await login();
+  const cookie = await login(admin, 'viewer');
+  expect((await send('/api/members', { cookie: admin })).status).toBe(401);
+  const status = await send('/api/session', { cookie });
+  expect(status.data).toEqual({
+    authenticated: true,
+    role: 'viewer',
+    expiresAt: expect.any(Number),
+  });
+  for (const [name, body] of [
+    ['members', member],
+    ['posts', post],
+  ] as const) {
+    const path = '/api/' + name;
+    const list = await send(path, { cookie });
+    expect(list.status).toBe(200);
+    const detail = path + '/1';
+    const item = await send(detail, { cookie });
+    expect(item.status).toBe(200);
+    const current = z.object(version).parse(item.data);
+    for (const [url, method, input] of [
+      [path, 'POST', body],
+      [detail, 'PUT', { ...body, ...current }],
+      [detail, 'DELETE', current],
+    ] as const) {
+      expect(
+        await send(url, {
+          cookie,
+          method,
+          body: input,
+          headers: { 'X-Admin-Role': 'admin' },
+        })
+      ).toMatchObject({ status: 403, data: { code: 'forbidden' } });
+    }
+    expect(
+      (await send(path, { cookie, method: 'POST', raw: '{' })).status
+    ).toBe(403);
+    expect((await send(path, { cookie })).data).toEqual(list.data);
+    expect((await send(detail, { cookie })).data).toEqual(item.data);
+  }
+  const next = await login(cookie);
+  expect((await send('/api/posts', { cookie })).status).toBe(401);
+  expect(
+    (await send('/api/posts', { cookie: next, method: 'POST', body: post }))
+      .status
+  ).toBe(200);
+  const viewer = await login(next, 'viewer');
+  const logout = await send('/api/session', {
+    cookie: viewer,
+    method: 'DELETE',
+  });
+  expect(logout.data).toMatchObject(signedOut);
+  expect((await send('/api/members', { cookie: viewer })).status).toBe(401);
 });
 
 it('세션이 없는 데이터 요청과 다른 출처의 요청을 차단한다', async () => {
@@ -250,6 +325,7 @@ it('회원 요청의 본문을 받는 중 로그아웃하면 저장하지 않는
 
 it('로그인 실패 횟수를 제한하고 대기 시간이 지나면 다시 허용한다', async () => {
   for (let i = 0; i < 5; i++) {
+    if (i === 4) await login(undefined, 'viewer');
     expect(
       (
         await send('/api/session', {

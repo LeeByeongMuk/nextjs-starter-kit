@@ -11,7 +11,10 @@ async function attachApi(server: Pick<ViteDevServer, 'middlewares'>) {
     { resolve: { tsconfigPaths: true } }
   );
   server.middlewares.use(
-    await module.createAdminApi(process.env.ADMIN_PASSWORD ?? '')
+    await module.createAdminApi(
+      process.env.ADMIN_PASSWORD ?? '',
+      process.env.ADMIN_VIEWER_PASSWORD
+    )
   );
 }
 

@@ -1,4 +1,5 @@
 import { Button } from '@frontend-kit/ui';
+import { AdminRoleContext } from '@shared/api/admin';
 import { PanelsTopLeft } from 'lucide-react';
 import { type ReactNode, useLayoutEffect } from 'react';
 import { FormProvider } from 'react-hook-form';
@@ -27,14 +28,18 @@ interface SessionGateProps {
 
 export default function SessionGate({ children, recovery }: SessionGateProps) {
   const { state, retry, login, logout } = useSession(recovery);
-  const authenticated = typeof state === 'number';
+  const authenticated = typeof state === 'object';
 
   useLayoutEffect(() => {
     if (!authenticated) document.title = '운영 콘솔 로그인';
   }, [authenticated]);
 
   if (authenticated)
-    return <LogoutContext value={logout}>{children}</LogoutContext>;
+    return (
+      <AdminRoleContext value={state.role} key={state.role}>
+        <LogoutContext value={logout}>{children}</LogoutContext>
+      </AdminRoleContext>
+    );
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12 sm:px-8">
@@ -62,9 +67,11 @@ export default function SessionGate({ children, recovery }: SessionGateProps) {
           </>
         ) : (
           <>
-            {state === 'expired' && (
+            {(state === 'expired' || state === 'changed') && (
               <p role="alert" className="mb-4 text-danger">
-                로그인 시간이 만료되었습니다. 다시 로그인해 주세요.
+                {state === 'changed'
+                  ? '로그인 권한이 바뀌었습니다. 다시 로그인해 주세요.'
+                  : '로그인 시간이 만료되었습니다. 다시 로그인해 주세요.'}
               </p>
             )}
             {state === 'signedOut' && (

@@ -1,5 +1,6 @@
 import { readMembers, saveMember } from '@entities/member';
 import { jest } from '@jest/globals';
+import { AdminRoleContext } from '@shared/api/admin';
 import {
   act,
   fireEvent,
@@ -19,7 +20,14 @@ function renderMembers(search = '') {
       initialEntries: [`/members${search}`],
     }
   );
-  return { router, ...render(<RouterProvider router={router} />) };
+  return {
+    router,
+    ...render(
+      <AdminRoleContext value="admin">
+        <RouterProvider router={router} />
+      </AdminRoleContext>
+    ),
+  };
 }
 
 const getDialog = async (name = '회원 상세') =>

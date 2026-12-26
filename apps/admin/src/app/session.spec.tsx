@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BroadcastChannel as TabChannel } from 'node:worker_threads';
 
+import { sampleMembers } from '@entities/member';
 import { samplePosts } from '@entities/post';
 import { jest } from '@jest/globals';
 import { requestAdmin } from '@shared/api/admin';
@@ -21,7 +22,11 @@ const fetchApi = jest.fn<typeof fetch>();
 const anonymous = { authenticated: false, expiresAt: null };
 
 beforeAll(async () => {
-  await import('@views/post-editor');
+  await Promise.all([
+    import('@views/post-editor'),
+    import('@views/members'),
+    import('@views/posts'),
+  ]);
   Object.assign(globalThis, {
     __ADMIN_API__: true,
     BroadcastChannel: TabChannel,
@@ -57,9 +62,101 @@ function visit(path = '/posts/new?sort=-updatedAt') {
 function authenticated(duration = 60000) {
   return Response.json({
     authenticated: true,
+    role: 'admin',
     expiresAt: Date.now() + duration,
   });
 }
+
+function viewer() {
+  return Response.json({
+    authenticated: true,
+    role: 'viewer',
+    expiresAt: Date.now() + 60000,
+  });
+}
+
+function list(items: unknown[]) {
+  return Response.json({ items, total: items.length, page: 1, revision: '1' });
+}
+
+test.each(['editor', undefined])(
+  '서버 역할이 잘못되면 관리 화면을 열지 않는다 (%s)',
+  async role => {
+    fetchApi.mockResolvedValueOnce(
+      Response.json({
+        authenticated: true,
+        role,
+        expiresAt: Date.now() + 60000,
+      })
+    );
+    visit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인 상태를 확인하지 못했습니다'
+    );
+    expect(screen.queryByRole('navigation')).toBeNull();
+  }
+);
+
+test('읽기 전용 회원 목록은 등록 주소로 접근해도 상세 정보만 보여 준다', async () => {
+  const member = { ...sampleMembers[0], role: 'admin', version: randomUUID() };
+  fetchApi
+    .mockResolvedValueOnce(viewer())
+    .mockResolvedValueOnce(list([member]))
+    .mockResolvedValueOnce(Response.json(member));
+  visit('/members?member=new');
+  const button = await screen.findByRole('button', {
+    name: new RegExp(member.name),
+  });
+  expect(screen.getByRole('complementary')).toHaveTextContent('읽기 전용');
+  expect(screen.queryByRole('button', { name: '회원 등록' })).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(button);
+  const details = within(
+    await screen.findByRole('dialog', { name: '회원 상세' })
+  );
+  expect(details.getByText(member.email)).toBeInTheDocument();
+  expect(details.getByText('관리자')).toBeInTheDocument();
+  expect(details.queryByRole('textbox')).toBeNull();
+  expect(details.queryByRole('button', { name: '저장' })).toBeNull();
+  fireEvent.click(details.getByRole('button', { name: '닫기' }));
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('읽기 전용 게시글 작성·수정 주소는 검색 조건을 유지한 목록·상세로 이동한다', async () => {
+  const post = { ...samplePosts[0], version: randomUUID() };
+  fetchApi
+    .mockResolvedValueOnce(viewer())
+    .mockImplementation(async path =>
+      String(path).startsWith('/api/posts?')
+        ? list([post])
+        : Response.json(post)
+    );
+  const router = visit();
+  await screen.findByRole('button', { name: new RegExp(post.title) });
+  expect(router.state.location).toMatchObject({
+    pathname: '/posts',
+    search: '?sort=-updatedAt',
+  });
+  expect(screen.queryByRole('link', { name: '게시글 작성' })).toBeNull();
+  await act(async () => {
+    await router.navigate('/posts/' + post.id + '/edit?sort=-updatedAt');
+  });
+  const details = within(
+    await screen.findByRole('dialog', { name: post.title })
+  );
+  expect(router.state.location).toMatchObject({
+    pathname: '/posts',
+    search: '?sort=-updatedAt&post=' + post.id,
+  });
+  expect(details.getByRole('region', { name: '본문' })).toBeInTheDocument();
+  expect(details.queryByRole('link', { name: '수정' })).toBeNull();
+  expect(details.queryByRole('button', { name: '삭제' })).toBeNull();
+  expect(
+    fetchApi.mock.calls.every(
+      ([, options]) => !options?.method || options.method === 'GET'
+    )
+  ).toBe(true);
+});
 
 test('세션 조회를 재시도하고 로그인한 뒤에만 원래 작성 화면을 열고 로그아웃을 확인한다', async () => {
   const broadcast = jest.spyOn(TabChannel.prototype, 'postMessage');
@@ -67,7 +164,9 @@ test('세션 조회를 재시도하고 로그인한 뒤에만 원래 작성 화�
   fetchApi
     .mockResolvedValueOnce(Response.json({ authenticated: true }))
     .mockResolvedValueOnce(Response.json(anonymous))
-    .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
+    .mockResolvedValueOnce(
+      Response.json({ authenticated: true, role: 'admin', expiresAt })
+    )
     .mockResolvedValueOnce(Response.json(anonymous));
   const router = visit();
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -211,6 +310,7 @@ test.each([true, false])(
     const draftScope = randomUUID();
     const status = {
       authenticated: true,
+      role: 'admin',
       expiresAt: Date.now() + 60000,
       draftScope,
     };
@@ -249,6 +349,7 @@ test.each(['같은 글', '다른 글', '다른 운영자'])(
   async target => {
     const status = {
       authenticated: true,
+      role: 'admin',
       expiresAt: Date.now() + 60000,
       draftScope: randomUUID(),
     };
@@ -306,7 +407,7 @@ test('요청이 없어도 절대 만료 시각이 지나면 로그인 화면으�
 test('다른 탭에서 로그아웃하면 현재 탭도 관리 화면을 닫는다', async () => {
   const expiresAt = Date.now() + 60000;
   fetchApi.mockResolvedValueOnce(
-    Response.json({ authenticated: true, expiresAt })
+    Response.json({ authenticated: true, role: 'admin', expiresAt })
   );
   visit();
   await screen.findByRole('navigation');
@@ -337,7 +438,9 @@ test('이전 세션 재확인이 먼저 끝나도 직접 로그아웃한 세션�
   const previous = Promise.withResolvers<Response>();
   const current = Promise.withResolvers<Response>();
   fetchApi
-    .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
+    .mockResolvedValueOnce(
+      Response.json({ authenticated: true, role: 'admin', expiresAt })
+    )
     .mockReturnValueOnce(previous.promise)
     .mockReturnValueOnce(current.promise);
   visit();
@@ -377,7 +480,9 @@ test.each(['401', '절대 만료'])(
     const delayed = Promise.withResolvers<Response>();
     const expiresAt = Date.now() + 5000;
     fetchApi
-      .mockResolvedValueOnce(Response.json({ authenticated: true, expiresAt }))
+      .mockResolvedValueOnce(
+        Response.json({ authenticated: true, role: 'admin', expiresAt })
+      )
       .mockReturnValueOnce(delayed.promise);
     visit();
     fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
@@ -419,7 +524,12 @@ test.each(['401', '절대 만료'])(
       await delayed.promise;
     });
     expect(screen.getByLabelText('제목')).toHaveValue('새 초안');
-    expect(broadcast).toHaveBeenCalledTimes(2);
+    expect(broadcast).toHaveBeenCalledTimes(3);
+    expect(broadcast).toHaveBeenNthCalledWith(2, {
+      type: 'login',
+      role: 'admin',
+      expiresAt: expect.any(Number),
+    });
     expect(broadcast).toHaveBeenLastCalledWith({
       type: 'logout',
       expiresAt: expiresAt + 1,
@@ -437,15 +547,104 @@ function listenForLogout() {
       notify = listener;
     }
     close = jest.fn();
+    postMessage = jest.fn();
   }
   Object.assign(globalThis, { BroadcastChannel: Channel });
-  return (expiresAt: number, recheck = false) =>
+  return (expiresAt: number, recheck = false, role?: 'admin' | 'viewer') =>
     notify(
       new MessageEvent('message', {
-        data: { type: 'logout', expiresAt, recheck },
+        data: { type: role ? 'login' : 'logout', expiresAt, recheck, role },
       })
     );
 }
+
+test('다른 탭의 권한 전환은 작성 화면을 닫고 조회 세션에 초안을 복구하지 않는다', async () => {
+  const notify = listenForLogout();
+  const expiresAt = Date.now() + 60000;
+  const status = {
+    authenticated: true,
+    role: 'admin',
+    expiresAt,
+    draftScope: randomUUID(),
+  };
+  fetchApi
+    .mockResolvedValueOnce(Response.json(status))
+    .mockResolvedValueOnce(
+      Response.json({ ...status, role: 'viewer', expiresAt: expiresAt + 2 })
+    )
+    .mockResolvedValueOnce(list([]));
+  visit();
+  const title = await screen.findByLabelText('제목');
+  fireEvent.change(title, { target: { value: '이전 관리자 초안' } });
+  act(() => notify(expiresAt + 1, false, 'admin'));
+  expect(title).toHaveValue('이전 관리자 초안');
+  act(() => notify(expiresAt + 2, false, 'viewer'));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '로그인 권한이 바뀌었습니다'
+  );
+  expect(screen.queryByLabelText('제목')).toBeNull();
+  fireEvent.change(screen.getByLabelText('비밀번호'), {
+    target: { value: 'example' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+  await screen.findByRole('heading', { name: '게시글 관리' });
+  expect(screen.queryByDisplayValue('이전 관리자 초안')).toBeNull();
+  expect(screen.queryByRole('region', { name: '중단된 초안' })).toBeNull();
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+test('조회 전용 로그인 응답을 기다리는 중 다른 탭에서 관리자로 전환해도 편집기를 열지 않는다', async () => {
+  const notify = listenForLogout();
+  const delayed = Promise.withResolvers<Response>();
+  fetchApi
+    .mockResolvedValueOnce(Response.json(anonymous))
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce(authenticated());
+  visit();
+  fireEvent.change(await screen.findByLabelText('비밀번호'), {
+    target: { value: 'example' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+  await screen.findByRole('button', { name: '로그인 중…' });
+  await act(async () => {
+    notify(Date.now() + 60000, false, 'admin');
+    delayed.resolve(viewer());
+    await delayed.promise;
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '로그인 권한이 바뀌었습니다'
+  );
+  expect(screen.queryByLabelText('제목')).toBeNull();
+  expect(screen.getByLabelText('비밀번호')).toHaveValue('');
+  expect(fetchApi).toHaveBeenCalledTimes(3);
+});
+
+test.each(['다시 포커스', '쓰기 거절'])(
+  '탭 알림 없이 권한 변경을 알아도 편집 화면을 닫는다 (%s)',
+  async reason => {
+    Object.assign(globalThis, { BroadcastChannel: undefined });
+    fetchApi.mockResolvedValueOnce(authenticated());
+    visit();
+    await screen.findByLabelText('제목');
+    if (reason === '다시 포커스') {
+      fetchApi.mockResolvedValueOnce(viewer());
+      fireEvent.focus(window);
+    } else {
+      fetchApi.mockResolvedValueOnce(
+        Response.json({ code: 'forbidden' }, { status: 403 })
+      );
+      await act(async () => {
+        await expect(
+          requestAdmin('/posts', { method: 'POST' })
+        ).rejects.toMatchObject({ status: 403 });
+      });
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인 권한이 바뀌었습니다'
+    );
+    expect(screen.queryByLabelText('제목')).toBeNull();
+  }
+);
 
 test.each([true, false])(
   '조회 응답 전 수신한 탭 로그아웃을 같은 세션에만 적용한다 (일치 %s)',
@@ -458,14 +657,16 @@ test.each([true, false])(
     await screen.findByText('로그인 상태를 확인하고 있습니다.');
     const revoked = same ? expiresAt : expiresAt - 1000;
     notify(revoked);
-    delayed.resolve(Response.json({ authenticated: true, expiresAt }));
+    delayed.resolve(
+      Response.json({ authenticated: true, role: 'admin', expiresAt })
+    );
     if (same) {
       await screen.findByText('로그아웃했습니다.');
       expect(screen.queryByRole('navigation')).toBeNull();
     } else {
       await screen.findByRole('navigation');
       fetchApi.mockResolvedValueOnce(
-        Response.json({ authenticated: true, expiresAt })
+        Response.json({ authenticated: true, role: 'admin', expiresAt })
       );
       await act(async () => notify(revoked));
       expect(fetchApi).toHaveBeenCalledTimes(2);
@@ -481,7 +682,7 @@ test.each(['조회', '로그인'])(
     const delayed = Promise.withResolvers<Response>();
     const confirmed = Promise.withResolvers<Response>();
     const expiresAt = Date.now() + 60000;
-    const status = { authenticated: true, expiresAt };
+    const status = { authenticated: true, role: 'admin', expiresAt };
     if (action === '로그인')
       fetchApi.mockResolvedValueOnce(Response.json(anonymous));
     fetchApi
@@ -517,7 +718,11 @@ test.each([true, false])(
   '종료 시각이 불확실한 알림만 한 번 재조회하고 유효한 편집 화면을 유지한다 (재확인 %s)',
   async recheck => {
     const notify = listenForLogout();
-    const status = { authenticated: true, expiresAt: Date.now() + 60000 };
+    const status = {
+      authenticated: true,
+      role: 'admin',
+      expiresAt: Date.now() + 60000,
+    };
     fetchApi
       .mockResolvedValueOnce(Response.json(status))
       .mockRejectedValueOnce(new TypeError('조회 중단'))
@@ -537,7 +742,12 @@ test.each([true, false])(
   async changed => {
     const notify = listenForLogout();
     const expiresAt = Date.now() + 60000;
-    const status = { authenticated: true, expiresAt, draftScope: randomUUID() };
+    const status = {
+      authenticated: true,
+      role: 'admin',
+      expiresAt,
+      draftScope: randomUUID(),
+    };
     const fresh = { ...status, expiresAt: expiresAt + 1000 };
     fetchApi
       .mockResolvedValueOnce(Response.json(status))
@@ -564,6 +774,7 @@ test('종료 확인이 계속 실패하면 관리 화면을 닫고 수동 재시
   const notify = listenForLogout();
   const status = {
     authenticated: true,
+    role: 'admin',
     expiresAt: Date.now() + 60000,
     draftScope: randomUUID(),
   };

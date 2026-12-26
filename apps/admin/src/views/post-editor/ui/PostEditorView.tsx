@@ -8,14 +8,26 @@ import {
 } from '@entities/post';
 import { PostEditorForm } from '@features/post-edit';
 import { Input } from '@frontend-kit/ui';
-import { isApiMode } from '@shared/api/admin';
+import { isApiMode, useReadOnly } from '@shared/api/admin';
 import { RecordLoader } from '@shared/ui/record-loader';
 import { useContext, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 
 /** 작성·수정 라우트에서 목록의 검색 조건을 보존한다. */
 export default function PostEditorView() {
   const { postId } = useParams();
+  const { search } = useLocation();
+  if (useReadOnly()) {
+    const params = new URLSearchParams(search);
+    if (postId) params.set('post', postId);
+    else params.delete('post');
+    return (
+      <Navigate
+        replace
+        to={{ pathname: '/posts', search: params.toString() }}
+      />
+    );
+  }
   return <Editor key={postId ?? 'new'} postId={postId} />;
 }
 

@@ -1,13 +1,13 @@
 import { type Member, memberApi, saveMember } from '@entities/member';
 import { Button, Dialog, toast } from '@frontend-kit/ui';
-import { AdminApiError, isApiMode } from '@shared/api/admin';
+import { AdminApiError, isApiMode, useReadOnly } from '@shared/api/admin';
 import { useRequest } from '@shared/api/useRequest';
 import { useRef } from 'react';
 import { FormProvider } from 'react-hook-form';
 
 import type { MemberFormInput } from '../model/form';
 import useMemberForm from '../model/useMemberForm';
-import MemberForm from './MemberForm';
+import MemberForm, { MemberDetails } from './MemberForm';
 
 interface MemberDialogProps {
   open: boolean;
@@ -31,6 +31,7 @@ export function MemberDialog({
   const requestId = useRef<string | undefined>(undefined);
   const run = useRequest();
   const server = isApiMode();
+  const readOnly = useReadOnly();
 
   function duplicate() {
     methods.setError(
@@ -105,6 +106,8 @@ export function MemberDialog({
         <div className="mt-6 flex justify-end">
           <Button onClick={onClose}>목록으로 돌아가기</Button>
         </div>
+      ) : readOnly && member ? (
+        <MemberDetails member={member} onClose={onClose} />
       ) : (
         <FormProvider {...methods}>
           <MemberForm

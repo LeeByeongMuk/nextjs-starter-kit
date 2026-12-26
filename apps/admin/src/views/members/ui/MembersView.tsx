@@ -7,7 +7,7 @@ import {
 } from '@entities/member';
 import { MemberDialog } from '@features/member-edit';
 import { Button } from '@frontend-kit/ui';
-import { isApiMode } from '@shared/api/admin';
+import { isApiMode, useReadOnly } from '@shared/api/admin';
 import { useCollection } from '@shared/lib/useCollection';
 import { DataList } from '@shared/ui/data-list';
 import { RecordLoader } from '@shared/ui/record-loader';
@@ -48,7 +48,9 @@ export function MembersView() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const selected = params.get('member');
+  const readOnly = useReadOnly();
+  const requested = params.get('member');
+  const selected = readOnly && requested === 'new' ? null : requested;
   const previous = useRef<string | null>(null);
   const savedId = useRef<string | null>(null);
   const registerButton = useRef<HTMLButtonElement>(null);
@@ -57,7 +59,8 @@ export function MembersView() {
     if (previous.current !== null && selected === null) {
       const opener =
         document.getElementById(`member-${previous.current}`) ??
-        registerButton.current;
+        registerButton.current ??
+        document.querySelector('h1');
       opener?.focus({ preventScroll: true });
     }
     previous.current = selected;
@@ -98,14 +101,16 @@ export function MembersView() {
           }
         }}
         action={
-          <Button
-            ref={registerButton}
-            onClick={() => open('new')}
-            className="inline-flex items-center justify-center gap-2"
-          >
-            <UserPlus size={18} aria-hidden="true" />
-            회원 등록
-          </Button>
+          !readOnly && (
+            <Button
+              ref={registerButton}
+              onClick={() => open('new')}
+              className="inline-flex items-center justify-center gap-2"
+            >
+              <UserPlus size={18} aria-hidden="true" />
+              회원 등록
+            </Button>
+          )
         }
         searchPlaceholder="이름 또는 이메일 검색"
         searchText={member => `${member.name} ${member.email}`}

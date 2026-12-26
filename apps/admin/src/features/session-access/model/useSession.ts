@@ -14,6 +14,7 @@ import { type SessionRes, SessionResSchema } from '../api/types';
 
 export const LogoutContext = createContext<(() => Promise<void>) | null>(null);
 
+type ActiveSession = Extract<SessionRes, { authenticated: true }>;
 type SessionState =
   | 'checking'
   | 'suspended'
@@ -21,7 +22,8 @@ type SessionState =
   | 'anonymous'
   | 'expired'
   | 'signedOut'
-  | number;
+  | 'changed'
+  | ActiveSession;
 
 async function session(options: RequestInit): Promise<SessionRes> {
   return SessionResSchema.parse(await requestAdmin('/session', options));
@@ -36,12 +38,15 @@ export function useSession(recovery: SessionRecovery) {
   const [state, setState] = useState<SessionState>('checking');
   const pending = useRef<AbortController | null>(null);
   const signingOut = useRef<AbortController | null>(null);
-  const active = useRef<number | null>(null);
+  const active = useRef<ActiveSession | null>(null);
   const revocation = useRef({ through: 0, recheck: false });
   const channel = useRef<BroadcastChannel | null>(null);
 
   const close = useCallback(
-    (reason: 'expired' | 'signedOut' | 'failed', discard = false) => {
+    (
+      reason: 'expired' | 'signedOut' | 'failed' | 'changed',
+      discard = false
+    ) => {
       const requested =
         signingOut.current && signingOut.current === pending.current;
       if (requested) {
@@ -49,7 +54,7 @@ export function useSession(recovery: SessionRecovery) {
         if (reason === 'expired' && active.current !== null)
           channel.current?.postMessage({
             type: 'logout',
-            expiresAt: active.current,
+            expiresAt: active.current.expiresAt,
             recheck: true,
           });
         // 이전 로그아웃의 재확인이 먼저 끝나도 직접 폐기한 세션은 끝까지 알린다.
@@ -76,10 +81,15 @@ export function useSession(recovery: SessionRecovery) {
         )
           return close('signedOut');
         if (result.expiresAt <= Date.now()) return close('expired');
+        // 로그인 응답을 기다리는 동안 다른 탭이 바꾼 권한으로 초안을 열지 않는다.
+        if (initial.authenticated && result.role !== initial.role)
+          return close('changed');
         if (!revocation.current.recheck) {
-          recovery.start(result.draftScope);
-          active.current = result.expiresAt;
-          setState(result.expiresAt);
+          recovery.start(
+            result.role === 'admin' ? result.draftScope : undefined
+          );
+          active.current = result;
+          setState(result);
           return;
         }
         // 재확인 중에도 별도의 종료 알림이 올 수 있다.
@@ -110,19 +120,21 @@ export function useSession(recovery: SessionRecovery) {
 
   useLayoutEffect(() => {
     let recheck: AbortController | undefined;
-    async function confirmLogout(expiresAt: number, uncertain: boolean) {
+    async function confirmLogout(current: ActiveSession, uncertain: boolean) {
       recheck?.abort();
       recheck = new AbortController();
       const { signal } = recheck;
       // 종료 시각이 없는 재시도 알림에만 한 번 더 확인하고 초안을 보존한다.
       for (let attempt = 0; attempt < 2; attempt++) {
         const result = await session({ signal }).catch(() => null);
-        if (signal.aborted || active.current !== expiresAt) return;
+        if (signal.aborted || active.current !== current) return;
         if (result) {
+          if (result.authenticated && result.role !== current.role)
+            return close('changed');
           // 폐기 응답을 잃은 사이 다른 탭이 새 쿠키로 로그인했을 수 있다.
           if (
             !result.authenticated ||
-            (uncertain && result.expiresAt !== expiresAt)
+            (uncertain && result.expiresAt !== current.expiresAt)
           )
             close('signedOut');
           return;
@@ -136,15 +148,28 @@ export function useSession(recovery: SessionRecovery) {
       channel.current = new BroadcastChannel('frontend-kit.admin.session');
       channel.current.onmessage = event => {
         const message = event.data;
-        if (
-          message?.type !== 'logout' ||
-          !Number.isSafeInteger(message.expiresAt)
-        )
+        if (!Number.isSafeInteger(message?.expiresAt)) return;
+        const current = active.current;
+        if (message.type === 'login') {
+          if (message.role !== 'admin' && message.role !== 'viewer') return;
+          if (
+            current &&
+            current.role !== message.role &&
+            current.expiresAt < message.expiresAt
+          )
+            close('changed');
+          else if (
+            !current &&
+            pending.current &&
+            !pending.current.signal.aborted
+          )
+            revocation.current.recheck = true;
           return;
-        if (active.current !== null && active.current <= message.expiresAt)
+        }
+        if (message.type !== 'logout') return;
+        if (current && current.expiresAt <= message.expiresAt)
           close('signedOut');
-        else if (active.current !== null)
-          void confirmLogout(active.current, message.recheck === true);
+        else if (current) void confirmLogout(current, message.recheck === true);
         // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
         else if (pending.current && !pending.current.signal.aborted) {
           revocation.current.through = Math.max(
@@ -154,6 +179,10 @@ export function useSession(recovery: SessionRecovery) {
           if (message.recheck === true) revocation.current.recheck = true;
         }
       };
+    }
+    function checkAccess() {
+      if (!channel.current && active.current && !signingOut.current)
+        void confirmLogout(active.current, false);
     }
     function suspend(event: PageTransitionEvent) {
       if (!event.persisted) return;
@@ -171,6 +200,7 @@ export function useSession(recovery: SessionRecovery) {
     }
     window.addEventListener('pagehide', suspend);
     window.addEventListener('pageshow', restore);
+    window.addEventListener('focus', checkAccess);
     return () => {
       recheck?.abort();
       pending.current?.abort();
@@ -178,14 +208,17 @@ export function useSession(recovery: SessionRecovery) {
       channel.current = null;
       window.removeEventListener('pagehide', suspend);
       window.removeEventListener('pageshow', restore);
+      window.removeEventListener('focus', checkAccess);
     };
   }, [close, recovery]);
 
   useLayoutEffect(() => {
-    if (typeof state !== 'number') return;
-    const expiresAt = state;
+    if (typeof state !== 'object') return;
+    const { expiresAt } = state;
     const expire = () => close('expired');
-    const unsubscribe = watchUnauthorized(expire);
+    const unsubscribe = watchUnauthorized(status =>
+      close(status === 403 ? 'changed' : 'expired')
+    );
     let timer: number;
     function schedule() {
       window.clearTimeout(timer);
@@ -214,10 +247,17 @@ export function useSession(recovery: SessionRecovery) {
     if (!result.authenticated || result.expiresAt <= Date.now())
       throw new Error('로그인 실패');
     await accept(result, controller.signal);
+    const current = active.current;
+    if (current && !controller.signal.aborted)
+      channel.current?.postMessage({
+        type: 'login',
+        expiresAt: current.expiresAt,
+        role: current.role,
+      });
   }
 
   async function logout() {
-    if (typeof state !== 'number' || active.current !== state) return;
+    if (typeof state !== 'object' || active.current !== state) return;
     const controller = new AbortController();
     pending.current = controller;
     signingOut.current = controller;
@@ -244,7 +284,7 @@ export function useSession(recovery: SessionRecovery) {
       close('signedOut', true);
     channel.current?.postMessage({
       type: 'logout',
-      expiresAt: revokedExpiresAt ?? state,
+      expiresAt: revokedExpiresAt ?? state.expiresAt,
       recheck: revokedExpiresAt === undefined,
     });
   }
