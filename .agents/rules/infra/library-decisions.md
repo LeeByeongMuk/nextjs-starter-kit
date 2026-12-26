@@ -42,6 +42,8 @@ Admin 편집기는 `@puckeditor/core` 0.24.3의 배치·이력 도구를 사용�
 
 공개 공지 도구는 `@modelcontextprotocol/client`·`core`·`server` 2.6.0과 `@modelcontextprotocol/ext-apps` 2.2.0을 개발 의존성으로만 사용한다. 로컬 표준 입출력 서버와 별도 출처로 격리된 화면이 공개 목록·상세 두 도구만 주고받는다. SDK를 갱신하면 공개 계약 검증, 도구 허용 목록, 화면 리소스와 외부 요청 차단을 다시 검사한다.
 
+OpenUI 비교 화면은 `@openuidev/react-lang` 1.4.2와 A2UI에 같은 로컬 자료를 전달한다. 설치 시 `@openuidev/lang-core`의 통계 스크립트를 npm `allowScripts`에서 차단한다. 개발 중 CDN에서 도구를 자동으로 설치하지 않도록 SDK보다 먼저 자동 마운트 플래그를 설정한다. 내부 플래그는 버전에 의존하므로 버전 변경 시 설치 로그와 개발·배포 모드의 외부 요청을 확인한다. 비교 지표는 고정된 입력의 크기와 화면 표시 시간에만 적용한다.
+
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 

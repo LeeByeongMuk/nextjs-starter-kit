@@ -48,6 +48,54 @@ async function assistant(page) {
   await expect(page.getByText(body, { exact: true })).toBeVisible();
 }
 
+async function openui(page) {
+  const engines = ['OpenUI', 'A2UI'];
+  const board = name => page.getByRole('region', { name, exact: true });
+  const ready = button(page, '다시 실행');
+  const table = page.getByRole('table');
+  const input = page.getByText('측정 방법과 입력 원문', { exact: true });
+  await expect(ready).toBeVisible({ timeout: 10000 });
+  for (const name of engines) {
+    const rows = board(name).getByRole('button');
+    await expect(rows).toHaveCount(3);
+    const title = board(name).getByRole('button', {
+      name: /정기 점검 일정 안내/,
+    });
+    await title.press('Enter');
+    await expect(title).toHaveAttribute('aria-expanded', 'true');
+    await expect(board(name).getByText(/토요일 오전/)).toBeVisible();
+    await title.press('Space');
+    await expect(title).toHaveAttribute('aria-expanded', 'false');
+  }
+  await input.click();
+  const entries = await page.locator('pre').allTextContents();
+  expect(entries).toHaveLength(4);
+  expect(JSON.parse(entries[0]).params.id).toBe(1);
+  expect(JSON.parse(entries[2]).context.id).toBe(1);
+  for (const [index, name] of engines.entries()) {
+    const row = table.getByRole('row', { name: new RegExp(name) });
+    const cells = await row.getByRole('cell').allTextContents();
+    expect(Number(cells[0].replace(/\D/g, ''))).toBe(
+      Buffer.byteLength(entries[2 * index + 1])
+    );
+    for (const time of cells.slice(1)) expect(time).toMatch(/\d/);
+  }
+  await ready.press('Enter');
+  await button(page, '중단').press('Enter');
+  await expect(ready).toBeFocused();
+  await button(page, '오류 재현').click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    '삭제 요청을 차단했습니다'
+  );
+  await expect(table.getByText('오류', { exact: true })).toHaveCount(2);
+  await expect(ready).toBeFocused();
+  await ready.press('Enter');
+  await expect(ready).toBeVisible({ timeout: 10000 });
+  await expect(table.getByText('오류', { exact: true })).toHaveCount(0);
+  for (const name of engines)
+    await expect(board(name).getByRole('button')).toHaveCount(3);
+}
+
 async function inspect(browser, url, run) {
   const page = await browser.newPage({
     viewport: { width: 360, height: 820 },
@@ -84,7 +132,10 @@ try {
   await preview(
     join(apps, 'playground'),
     'next',
-    url => inspect(browser, url, assistant),
+    async url => {
+      await inspect(browser, url, assistant);
+      await inspect(browser, new URL('/openui', url).href, openui);
+    },
     {
       path: '/assistant',
       env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
@@ -93,4 +144,6 @@ try {
 } finally {
   await browser.close();
 }
-process.stdout.write('공지 초안 승인과 탭별 저장 검증을 통과했습니다.\n');
+process.stdout.write(
+  '초안 승인과 탭별 저장, OpenUI·A2UI 비교 검증을 통과했습니다.\n'
+);

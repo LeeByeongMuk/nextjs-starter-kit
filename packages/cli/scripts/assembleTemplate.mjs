@@ -277,6 +277,7 @@ function standaloneManifest(root, template) {
   const { app, vendors } = targets[template];
   const manifest = readJson(root, `${app}/package.json`);
   const kit = readJson(root, 'package.json');
+  delete kit.allowScripts['@openuidev/lang-core'];
   if (template === 'admin') {
     for (const name of mcpPackages) delete manifest.devDependencies[name];
     for (const [name, script] of Object.entries(mcpScripts)) {

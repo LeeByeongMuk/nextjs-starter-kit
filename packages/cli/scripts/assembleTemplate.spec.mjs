@@ -267,6 +267,10 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');
     expect(manifest.workspaces).toBeUndefined();
+    const kit = JSON.parse(readFileSync('../../package.json'));
+    expect(kit.allowScripts['@openuidev/lang-core']).toBe(false);
+    expect(manifest.allowScripts['@openuidev/lang-core']).toBeUndefined();
+    expect(lock.packages['node_modules/@openuidev/lang-core']).toBeUndefined();
     expect(lock.packages['node_modules/ws'].version).toBe(
       manifest.overrides.ws
     );
