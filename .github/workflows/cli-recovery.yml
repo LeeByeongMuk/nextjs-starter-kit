@@ -6,6 +6,7 @@ on:
       - '.github/workflows/cli-recovery.yml'
       - '.nvmrc'
       - 'package*.json'
+      - 'apps/mobile/src/shared/assets/**'
       - 'packages/cli/**'
 
 permissions:
@@ -23,4 +24,4 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm run test:recovery -w @frontend-kit/cli
+      - run: npm exec --yes --package=npm@11.20.0 -- npm run test:recovery -w @frontend-kit/cli

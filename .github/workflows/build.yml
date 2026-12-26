@@ -22,10 +22,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  changes:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 2
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,36 +68,61 @@ jobs:
               summary.write('Full application checks required.\n' if full
                             else 'Documentation-only change; application checks skipped.\n')
           PYTHON
-      - uses: actions/setup-node@v7
-        if: steps.changes.outputs.full == 'true'
+
+  quality:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: ${{ matrix.suite }} (Node ${{ matrix.node.version || matrix.node.file }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - version: '24.7.0'
+          - version: '24.x'
+          - file: .nvmrc
+        suite: [workspace, standalone]
+    steps:
+      - uses: actions/checkout@v7
         with:
-          node-version-file: .nvmrc
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node.version }}
+          node-version-file: ${{ matrix.node.file }}
+          check-latest: ${{ matrix.node.version == '24.x' }}
           cache: npm
           cache-dependency-path: package-lock.json
-      - run: npm ci
-        if: steps.changes.outputs.full == 'true'
-      - run: npm audit
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run tsc
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run lint
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run prettier
-        if: steps.changes.outputs.full == 'true'
-      - run: npm test -- --coverage --runInBand
+      - name: Set npm version
+        run: |
+          npm install --global npm@11.20.0
+          test "$(npm --version)" = 11.20.0
+      - name: Check workspace
+        if: matrix.suite == 'workspace'
         id: tests
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run build
-        if: steps.changes.outputs.full == 'true'
+        env:
+          TURBO_FORCE: 'true'
+        run: |
+          npm ci
+          npm audit
+          npm run tsc
+          npm run lint
+          npm run prettier
+          npm test -- --coverage --runInBand
+          npm run doctor:mobile
+          npm run build
       - name: Check admin in Chromium
-        if: steps.changes.outputs.full == 'true'
+        if: matrix.suite == 'workspace'
         run: |
           npm run build:admin:api
           npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
           npm run test:admin:browser -- --project=chromium
-      - name: Check packed CLI and both standalone apps
+      - name: Check packed CLI and standalone apps
         id: standalone
-        if: steps.changes.outputs.full == 'true'
+        if: matrix.suite == 'standalone'
         run: |
           pack_dir=$(mktemp -d "$RUNNER_TEMP/frontend-kit.XXXXXX")
           mkdir "$pack_dir/local"
@@ -108,7 +135,7 @@ jobs:
             );
             process.stdout.write(archive.filename);
           ' "$pack_dir/pack.json")
-          for template in next admin; do
+          for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"
             npm run create -- "$pack_dir/local/$app" --template "$template"
@@ -119,10 +146,18 @@ jobs:
               cd "$app"
               npm ci
               npm audit
-              npm run tsc
+              if [ "$template" = mobile ]; then
+                npm run check:types
+                npm run check:format
+              else
+                npm run tsc
+                npm run prettier
+              fi
               npm run lint
-              npm run prettier
               npm test -- --coverage --runInBand
+              if [ "$template" = mobile ]; then
+                npm run doctor
+              fi
               npm run build
               if [ "$template" = admin ]; then
                 npm run build:api
@@ -134,10 +169,28 @@ jobs:
         if: ${{ failure() && (steps.tests.outcome == 'failure' || steps.standalone.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
-          name: coverage-report
+          name: coverage-report-${{ matrix.suite }}-${{ matrix.node.version || 'default' }}
           path: |
             apps/*/coverage/
             packages/*/coverage/
             ${{ runner.temp }}/frontend-kit.*/standalone-*/coverage/
           if-no-files-found: ignore
           retention-days: 3
+
+  check:
+    needs: [changes, quality]
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify required results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          FULL: ${{ needs.changes.outputs.full }}
+          QUALITY: ${{ needs.quality.result }}
+        run: |
+          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY"
+          case "$CHANGES:$FULL:$QUALITY" in
+            success:true:success|success:false:skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac
