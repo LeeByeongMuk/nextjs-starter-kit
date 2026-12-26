@@ -12,6 +12,12 @@ import {
   samplePosts,
   statusLabels as postStatus,
 } from '@entities/post';
+import {
+  NOTICE_PAGE_SIZE,
+  NoticeListSchema,
+  noticePageCount,
+  NoticeSchema,
+} from '@frontend-kit/core/notices';
 import { PAGE_SIZE, pageCount } from '@shared/config/pagination';
 
 import { ApiError } from './http';
@@ -20,6 +26,7 @@ import {
   CreatePostReqSchema,
   DeletePostReqSchema,
   MembersReqSchema,
+  NoticesReqSchema,
   parse,
   PostsReqSchema,
   UpdateMemberReqSchema,
@@ -117,6 +124,14 @@ function createTable<T extends { id: string }>(seed: T[]) {
   };
 }
 
+function isPublicNotice(post: Post) {
+  return post.category === 'notice' && post.status === 'published';
+}
+
+function noticeSummary({ id, title, updatedAt }: Post) {
+  return { id, title, updatedAt };
+}
+
 /** 버전 확인부터 변경까지 동기적으로 처리해 병행 요청의 덮어쓰기를 막는다. */
 export function createCollections() {
   const members = createTable(sampleMembers);
@@ -160,6 +175,25 @@ export function createCollections() {
       status: post => postStatus[post.status],
       updatedAt: post => post.updatedAt,
     });
+  }
+
+  function listNotices(params: unknown) {
+    const query = parse(NoticesReqSchema, params);
+    const notices = posts.rows.filter(isPublicNotice);
+    notices.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    const total = notices.length;
+    const page = Math.min(query.page, noticePageCount(total));
+    const offset = (page - 1) * NOTICE_PAGE_SIZE;
+    const items = notices
+      .slice(offset, offset + NOTICE_PAGE_SIZE)
+      .map(noticeSummary);
+    return NoticeListSchema.parse({ items, page, total });
+  }
+
+  function getNotice(id: string) {
+    const post = posts.get(id);
+    if (!isPublicNotice(post)) throw new ApiError(404, 'missing');
+    return NoticeSchema.parse({ ...noticeSummary(post), body: post.body });
   }
 
   function saveMember(body: unknown, id?: string) {
@@ -206,6 +240,7 @@ export function createCollections() {
 
   return {
     members: { list: listMembers, get: members.get, save: saveMember },
+    notices: { list: listNotices, get: getNotice },
     posts: {
       list: listPosts,
       get: posts.get,

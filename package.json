@@ -8,6 +8,8 @@
     "packages/*"
   ],
   "scripts": {
+    "generate:notices": "npm run generate:notices -w @frontend-kit/core",
+    "check:notices": "npm run check:notices -w @frontend-kit/core",
     "dev": "npm run dev -w @frontend-kit/starter --",
     "dev:playground": "npm run dev -w @frontend-kit/playground --",
     "dev:admin": "npm run dev -w @frontend-kit/admin --",

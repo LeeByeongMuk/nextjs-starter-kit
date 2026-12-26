@@ -10,6 +10,13 @@ import {
 
 import { MemberSchema, sampleMembers } from '@entities/member';
 import { PostSchema, samplePosts } from '@entities/post';
+import {
+  NOTICE_PAGE_SIZE,
+  noticeListPath,
+  NoticeListSchema,
+  noticePath,
+  NoticeSchema,
+} from '@frontend-kit/core/notices';
 import { jest } from '@jest/globals';
 import { z } from 'zod';
 
@@ -571,4 +578,130 @@ it('게시글 작성, 수정, 삭제 시 버전과 목록 변경을 분리하고
   expect(
     page.parse((await send('/api/members', { cookie })).data).revision
   ).toBe(before.revision);
+});
+
+it('공개 공지는 세션 없이 읽고 변경 요청·관리 필드·다른 출처를 거부한다', async () => {
+  const list = await send('/api/notices');
+  expect(list.status).toBe(200);
+  expect(list.headers['set-cookie']).toBeUndefined();
+  const visible = samplePosts.filter(
+    item => item.category === 'notice' && item.status === 'published'
+  );
+  const published = NoticeListSchema.parse(list.data);
+  expect(published.total).toBe(visible.length);
+  expect(published.items).toEqual(
+    visible
+      .slice(0, NOTICE_PAGE_SIZE)
+      .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
+  );
+  for (const item of samplePosts) {
+    const result = await send(noticePath(item.id));
+    if (visible.includes(item)) {
+      expect(result.status).toBe(200);
+      expect(NoticeSchema.parse(result.data)).toEqual({
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        updatedAt: item.updatedAt,
+      });
+    } else {
+      expect(result.status).toBe(404);
+      expect(result.data).toEqual({ code: 'missing' });
+    }
+  }
+  for (const path of ['/api/notices', '/api/notices/1']) {
+    expect(
+      (await send(path, { headers: { origin: 'https://example.com' } })).status
+    ).toBe(403);
+    for (const method of ['POST', 'PUT', 'DELETE'])
+      expect((await send(path, { method })).status).toBe(405);
+  }
+  for (const query of [
+    '?page=0',
+    '?page=1&page=2',
+    '?page=-1',
+    '?page=1.1',
+    '?page=01',
+    '?page=9007199254740992',
+    '?status=draft',
+    '?category=guide',
+    '/1?page=1',
+  ])
+    expect((await send('/api/notices' + query)).status).toBe(400);
+  for (const suffix of ['unknown', '1%2F2', 'a'.repeat(129), 'a/b'])
+    expect((await send('/api/notices/' + suffix)).status).toBe(404);
+});
+
+it('게시글의 등록, 공개, 분류 변경, 비공개와 삭제를 즉시 반영한다', async () => {
+  const cookie = await login();
+  const list = async () =>
+    NoticeListSchema.parse((await send('/api/notices')).data);
+  const original = await list();
+  const saved = postRecord.parse(
+    (await send('/api/posts', { cookie, method: 'POST', body: post })).data
+  );
+  const path = noticePath(saved.id);
+  const edit = async (
+    status: string,
+    category = 'notice',
+    title = post.title
+  ) => {
+    const body = { ...post, category, status, title, version: saved.version };
+    const result = await send('/api/posts/' + saved.id, {
+      cookie,
+      method: 'PUT',
+      body,
+    });
+    expect(result.status).toBe(200);
+    saved.version = postRecord.parse(result.data).version;
+  };
+  expect(await list()).toEqual(original);
+  expect((await send(path)).status).toBe(404);
+  await edit('published');
+  expect((await list()).total).toBe(original.total + 1);
+  expect(NoticeSchema.parse((await send(path)).data).body).toBe(post.body);
+  await edit('published', 'notice', '수정한 안내문');
+  expect(NoticeSchema.parse((await send(path)).data).title).toBe(
+    '수정한 안내문'
+  );
+  await edit('published', 'guide');
+  expect(await list()).toEqual(original);
+  expect((await send(path, { cookie })).status).toBe(404);
+  await edit('draft');
+  expect((await send(path)).status).toBe(404);
+  await edit('published');
+  expect(
+    (
+      await send('/api/posts/' + saved.id, {
+        cookie,
+        method: 'DELETE',
+        body: { version: saved.version },
+      })
+    ).status
+  ).toBe(200);
+  expect((await send(path)).status).toBe(404);
+  expect(await list()).toEqual(original);
+});
+
+it('공지 페이지를 공개 행에만 적용하고 끝을 넘으면 보정한다', async () => {
+  const cookie = await login();
+  const list = async (page: number) =>
+    NoticeListSchema.parse((await send(noticeListPath(page))).data);
+  const initial = await list(1);
+  for (let i = 0; i < NOTICE_PAGE_SIZE + 1; i++) {
+    const body = { ...post, title: '점검 ' + i, status: 'published' };
+    expect(
+      (await send('/api/posts', { cookie, method: 'POST', body })).status
+    ).toBe(200);
+  }
+  const first = await list(1);
+  const last = await list(999);
+  expect(first.total).toBe(initial.total + NOTICE_PAGE_SIZE + 1);
+  expect(first.items).toHaveLength(NOTICE_PAGE_SIZE);
+  expect(first.items[0].title).toBe('점검 ' + NOTICE_PAGE_SIZE);
+  expect(last.page).toBe(Math.ceil(first.total / NOTICE_PAGE_SIZE));
+  expect(last).toEqual(await list(last.page));
+  expect(
+    last.items.every(row => !first.items.some(item => item.id === row.id))
+  ).toBe(true);
 });

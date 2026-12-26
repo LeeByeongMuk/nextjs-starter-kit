@@ -90,6 +90,8 @@ npm run dev:admin
 )
 ```
 
+API 모드에서 분류가 **공지**이고 상태가 **게시 중**인 글은 로그인 없이 조회할 수 있습니다. [공개 공지 API](docs/contracts/notices.openapi.json)에서 목록과 상세 경로를 확인하세요.
+
 ## Starter 실행
 
 ```bash

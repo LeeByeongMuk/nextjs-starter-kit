@@ -152,7 +152,7 @@ const mobileFiles = [
   'tests/controls.spec.tsx',
   'tests/routes.spec.tsx',
 ];
-const coreFiles = ['src/index.ts'];
+const coreFiles = ['src/index.ts', 'src/notices.ts'];
 const tokenFiles = ['src/index.ts'];
 const nativeUiFiles = [
   'src/Button.tsx',
@@ -211,7 +211,7 @@ const targets = {
   admin: {
     app: 'apps/admin',
     files: adminFiles,
-    vendors: webVendors,
+    vendors: { ...webVendors, core: coreFiles },
   },
   mobile: {
     app: 'apps/mobile',

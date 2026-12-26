@@ -8,13 +8,16 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./notices": "./src/notices.ts"
   },
   "scripts": {
+    "generate:notices": "node scripts/notice-contract.mjs",
+    "check:notices": "node scripts/notice-contract.mjs --check",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "prettier": "prettier --check src test package.json tsconfig.json *.mjs",
-    "prettier:fix": "prettier --write src test package.json tsconfig.json *.mjs",
+    "prettier": "prettier --check src test scripts package.json tsconfig.json *.mjs",
+    "prettier:fix": "prettier --write src test scripts package.json tsconfig.json *.mjs",
     "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
     "tsc": "tsc --incremental false"
   },

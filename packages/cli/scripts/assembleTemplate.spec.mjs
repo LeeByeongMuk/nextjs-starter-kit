@@ -26,7 +26,7 @@ import { cleanTemplate, writeTemplate } from './templateFile.mjs';
 
 const projects = [
   ['next', 'starter', ['core', 'tokens', 'ui']],
-  ['admin', 'admin', ['tokens', 'ui']],
+  ['admin', 'admin', ['core', 'tokens', 'ui']],
   ['mobile', 'mobile', ['core', 'tokens', 'ui-native']],
 ];
 let bundle;
@@ -185,6 +185,8 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             `packages/${pkg}/jest.config.mjs`,
             `packages/${pkg}/test/index.spec.ts`,
           ]),
+        'packages/core/scripts/notice-contract.mjs',
+        'packages/core/test/notices.spec.ts',
         'packages/eslint-config/boundaries.spec.mjs',
         'packages/eslint-config/eslint.config.mjs',
         'packages/eslint-config/jest.config.mjs',
@@ -474,7 +476,8 @@ test.each(projects)(
       );
       const paths = path => readdirSync(path, { recursive: true }).sort();
       expect(paths(packed)).toEqual(paths(local));
-      for (const file of Object.keys(bundle.templates[name].files)) {
+      for (const file of paths(local)) {
+        if (!lstatSync(join(local, file)).isFile()) continue;
         expect(
           readFileSync(join(local, file)).equals(
             readFileSync(join(packed, file))

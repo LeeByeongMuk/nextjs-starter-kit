@@ -33,6 +33,10 @@ const nativePackages = ['core', 'tokens', 'ui-native'];
 function writeNativePackages(directory) {
   for (const name of nativePackages) {
     const exports = { '.': './src/index.ts' };
+    if (name === 'core') {
+      exports['./notices'] = './src/notices.ts';
+      write(`${directory}/core/src/notices.ts`, 'export const value = 1;\n');
+    }
     if (directory === 'packages' && name === 'tokens')
       exports['./styles.css'] = './src/styles.css';
     write(`${directory}/${name}/package.json`, {
@@ -112,6 +116,7 @@ const mobileConfig = app => [...nativeConfig(app), fsdConfig(app)];
 
 test.each([
   '@views/home',
+  '@frontend-kit/core/notices',
   ...nativePackages.map(name => `@frontend-kit/${name}`),
 ])('모바일 라우트에서 공개 API %s를 허용한다', async source => {
   fixture();
@@ -125,6 +130,7 @@ test.each([
   ['src/shared/lib/value.ts', '@views/home', 'boundaries/dependencies'],
   ['src/app/index.tsx', '../views/home', 'fsd/relative-imports'],
   ['src/app/_layout.tsx', '@frontend-kit/admin', 'workspace/imports'],
+  ['src/app/index.tsx', '@frontend-kit/core/src/notices', 'workspace/imports'],
   ['app.config.ts', '../one/src/app/page', 'workspace/imports'],
   [
     'src/app/index.tsx',
@@ -154,6 +160,12 @@ test.each(nativePackages)(
     const lint = source =>
       lintAt('', 'src/app/index.tsx', code(source), mobileConfig);
     expect(await lint(`@frontend-kit/${name}`)).toEqual([]);
+    if (name === 'core') {
+      expect(await lint('@frontend-kit/core/notices')).toEqual([]);
+      expect(await lint('@frontend-kit/core/src/notices')).toContain(
+        'workspace/imports'
+      );
+    }
     expect(await lint(`@frontend-kit/${name}/src/index`)).toContain(
       'workspace/imports'
     );
@@ -242,6 +254,7 @@ test('네이티브 프리셋은 브라우저 전역이나 웹 접근성 플러�
 test.each([
   '@views/home',
   '@frontend-kit/ui',
+  '@frontend-kit/core/notices',
   '@frontend-kit/tokens/styles.css',
 ])('Admin 진입점에서 공개 API %s를 허용한다', async source => {
   fixture();
@@ -254,6 +267,7 @@ test.each([
   ['src/shared/lib/value.ts', '@views/home', 'boundaries/dependencies'],
   ['src/app/main.tsx', '@features/item/model/item', 'boundaries/dependencies'],
   ['src/app/main.tsx', '@frontend-kit/one', 'workspace/imports'],
+  ['src/app/main.tsx', '@frontend-kit/core/src/notices', 'workspace/imports'],
   ['vite.config.ts', '../two/src/shared/lib/value', 'workspace/imports'],
 ])('Admin에서 잘못된 참조를 차단한다 (%s, %s)', async (file, source, rule) => {
   fixture();
@@ -311,6 +325,7 @@ test.each([
   ['packages/ui-native', 'src/index.ts', '../../tokens/src/index'],
   ['packages/ui-native', 'src/index.ts', '@shared/lib/value'],
   ['apps/one', 'src/views/home/index.ts', '@frontend-kit/ui/src/index'],
+  ['apps/one', 'src/views/home/index.ts', '@frontend-kit/core/src/notices'],
 ])(
   '워크스페이스 공개 경로 위반을 차단한다 (%s, %s)',
   async (consumer, file, source) => {

@@ -1,0 +1,130 @@
+{
+  "openapi": "3.1.1",
+  "info": { "title": "공개 공지 API", "version": "1.0.0" },
+  "paths": {
+    "/api/notices": {
+      "get": {
+        "operationId": "listNotices",
+        "summary": "최근 수정한 공지부터 조회",
+        "description": "게시 중인 공지만 최대 8건씩 반환합니다. 마지막 페이지를 초과하면 마지막 페이지를 반환하며, 빈 목록은 1페이지입니다.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공지 목록",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "\\S"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": ["id", "title", "updatedAt"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["items", "page", "total"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "description": "지원하지 않는 요청 형식" },
+          "403": { "description": "허용하지 않는 요청 출처" }
+        }
+      }
+    },
+    "/api/notices/{id}": {
+      "get": {
+        "operationId": "getNotice",
+        "summary": "공개 공지 한 건 조회",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공지 상세",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "\\S"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": ["id", "title", "updatedAt", "body"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "description": "지원하지 않는 요청 형식" },
+          "403": { "description": "허용하지 않는 요청 출처" },
+          "404": { "description": "공개 공지를 찾을 수 없음" }
+        }
+      }
+    }
+  }
+}

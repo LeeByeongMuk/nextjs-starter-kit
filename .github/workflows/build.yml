@@ -121,6 +121,7 @@ jobs:
         run: |
           npm ci
           npm audit
+          npm run check:notices
           npm run tsc
           npm run lint
           npm run prettier

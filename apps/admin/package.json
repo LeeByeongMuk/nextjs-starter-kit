@@ -22,6 +22,7 @@
     "tsc": "tsc --incremental false"
   },
   "dependencies": {
+    "@frontend-kit/core": "1.0.0",
     "@frontend-kit/ui": "1.0.0",
     "@hookform/resolvers": "^7.0.24",
     "@tanstack/react-table": "^9.3.7",
