@@ -54,9 +54,16 @@ export default function Header() {
           <Link
             href="/post"
             aria-current={pathname?.startsWith('/post') ? 'page' : undefined}
-            className="inline-flex min-h-11 items-center px-2 font-semibold text-accent hover:text-accent-hover"
+            className="inline-flex min-h-11 items-center px-2 text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-accent"
           >
             게시판
+          </Link>
+          <Link
+            href="/a2ui"
+            aria-current={pathname === '/a2ui' ? 'page' : undefined}
+            className="inline-flex min-h-11 items-center px-2 text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+          >
+            A2UI
           </Link>
           {status === 'authenticated' && (
             <Link

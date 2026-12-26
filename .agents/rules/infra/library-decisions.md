@@ -30,6 +30,8 @@ paths:
 
 웹 선택지의 의존성 버전은 CLI 개발 의존성과 루트 잠금 파일에서 읽는다. 설치 전에 선택한 항목만 독립 앱의 npm 잠금에 반영하고 선택하지 않은 라이브러리는 기본 앱에 추가하지 않는다. 의존성 버전을 바꾸면 포털의 배경 접근 차단, 초점 복귀, 폼 초기화와 독립 빌드를 다시 확인한다.
 
+A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/react` 0.17.2와 `@a2ui/web_core` 0.19.0을 함께 고정한다. 0.19.1이 요구하는 Zod 3은 [Zod 보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있다. 0.19.0과 Zod 4 조합의 [자동 바인딩 문제](https://github.com/a2ui-project/a2ui/issues/4941) 때문에 검색 카드와 표를 별도 화면으로 등록하고 결과 표에서 검증한 `/rows` 데이터를 구독한다. SDK 업데이트 전에는 의존성 감사, 이벤트 검증과 표 갱신을 확인한다.
+
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 
