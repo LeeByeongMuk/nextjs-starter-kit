@@ -29,7 +29,7 @@ const forbidden = {
   ],
 };
 const forbiddenPackages =
-  /(?:^|\/)(?:next-auth|@auth|@toast-ui|dompurify|@msw\/serve|express)(?:\/|$)/;
+  /(?:^|\/)(?:next-auth|@auth|@toast-ui|@msw\/serve|express)(?:\/|$)/;
 
 function json(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -72,6 +72,11 @@ export function resolveLock(template, manifest, vendors, seed) {
     const lock = JSON.parse(
       readFileSync(join(directory, 'package-lock.json'), 'utf8')
     );
+    const a2ui =
+      template !== 'mobile' &&
+      manifest.dependencies['@a2ui/react'] &&
+      manifest.dependencies['@a2ui/web_core'] &&
+      lock.packages['node_modules/@a2ui/markdown-it']?.dependencies?.dompurify;
     const vendorPaths = Object.keys(vendors).map(name => `vendor/${name}`);
     for (const [path, dependency] of Object.entries(lock.packages)) {
       const allowedPath =
@@ -91,6 +96,7 @@ export function resolveLock(template, manifest, vendors, seed) {
         path.split('/').includes('..') ||
         !allowedResolution ||
         forbiddenPackages.test(path) ||
+        (/(?:^|\/)(?:dompurify|@a2ui)(?:\/|$)/.test(path) && !a2ui) ||
         forbidden[template].some(pattern =>
           pattern.test(path.split('node_modules/').at(-1))
         )

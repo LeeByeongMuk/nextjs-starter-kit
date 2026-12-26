@@ -1,9 +1,10 @@
 import { updateLock } from './lock.mjs';
+import { applyA2ui } from './variants/a2ui.mjs';
 import { applyControls } from './variants/controls.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyExtended } from './variants/extended.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
-import { applyStyles } from './variants/styles.mjs';
+import { addModules, applyStyles } from './variants/styles.mjs';
 import { applyWebUi } from './variants/webui.mjs';
 
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
@@ -73,6 +74,7 @@ export function applyProfile(project, files, manifest, snapshot) {
     applyStyles(context);
     applyWebUi(context);
     applyExtended(context);
+    applyA2ui({ ...context, addModules });
     applyControls(context);
   }
   if (options.bundler === 'webpack') {

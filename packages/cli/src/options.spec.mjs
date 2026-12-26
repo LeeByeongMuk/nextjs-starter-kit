@@ -45,6 +45,7 @@ test.each([
   ['--template', 'next'],
   ['--install', '--no-install'],
   ['--bundler', 'webpack'],
+  ['--a2ui'],
   ['--ui', 'shadcn'],
   ['--style', 'tailwind'],
   ['--scheme'],
@@ -149,6 +150,7 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
       'scss',
       'none',
       'yes',
+      'yes',
       'back',
       'admin',
       'recommended',
@@ -161,6 +163,8 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
   expect(result.options.install).toBe(false);
   expect(ui.lines.join(' ')).toContain('Webpack');
   expect(ui.lines.join(' ')).toContain('SCSS Modules');
+  expect(ui.lines.join(' ')).toContain('A2UI');
+  expect(result.options.a2ui).toBe(false);
   expect(existsSync(join(directory, 'demo'))).toBe(false);
 });
 test('추천 설치와 최종 취소를 구분한다', async () => {

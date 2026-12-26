@@ -66,6 +66,12 @@ async function configure(ui, template, args, name) {
       '--ui',
       await ui.select('UI 구성', availableWebUi(style), 'kit')
     );
+    const sample = await ui.select(
+      'A2UI 게시글 검색 예제',
+      { no: '제외', yes: '추가' },
+      'no'
+    );
+    if (sample === 'yes') args.push('--a2ui');
   }
 }
 

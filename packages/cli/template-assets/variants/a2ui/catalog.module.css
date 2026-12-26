@@ -1,0 +1,117 @@
+.form {
+  display: grid;
+  gap: 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 1rem;
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.select {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.5rem 0.75rem;
+}
+
+.submit {
+  align-self: start;
+  line-height: 1.5rem;
+}
+
+.results {
+  margin-top: 2.25rem;
+}
+
+.heading {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.count {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  border-block: 1px solid var(--line);
+  padding-block: 2rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.table {
+  width: 100%;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.header {
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.category,
+.author {
+  padding: 0.75rem;
+  font-weight: 500;
+}
+
+.category {
+  width: 4rem;
+}
+
+.author {
+  width: 5rem;
+}
+
+.subject {
+  padding-block: 0.75rem;
+  font-weight: 500;
+}
+
+.row {
+  border-bottom: 1px solid var(--line);
+}
+
+.cell {
+  padding: 0.75rem;
+  color: var(--muted);
+}
+
+.title {
+  padding-block: 1rem;
+  font-weight: 500;
+}
+
+@media (min-width: 40rem) {
+  .form {
+    grid-template-columns: minmax(0, 1fr) 9rem auto;
+    padding: 1.5rem;
+  }
+
+  .submit {
+    margin-top: 1.75rem;
+  }
+
+  .category,
+  .author {
+    width: 6rem;
+  }
+}

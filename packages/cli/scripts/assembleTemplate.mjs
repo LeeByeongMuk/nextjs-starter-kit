@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { templates, templateSegments } from '../src/createProject.mjs';
 import { resolveLock } from '../src/lock.mjs';
+import { viewFiles } from '../src/variants/a2ui.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -465,6 +466,7 @@ function standardFiles(files, root, template) {
 }
 
 const web = {
+  a2ui: ['A2uiView.module.css', 'bindings.json', 'catalog.module.css'],
   extended: [
     'antd/Button.tsx',
     'antd/Dialog.tsx',
@@ -584,6 +586,8 @@ function selectionRegistry(root, template, base) {
     'antd',
     '@ant-design/cssinjs',
     '@base-ui/react',
+    '@a2ui/react',
+    '@a2ui/web_core',
   ];
   if (template === 'next')
     dependencies.push(
@@ -632,6 +636,14 @@ function selectionRegistry(root, template, base) {
 
 function selectionAssets(template, root) {
   const assets = {};
+  if (template !== 'mobile') {
+    for (const path of viewFiles) {
+      assets[`a2ui/views/${path}`] = readTemplateFile(
+        root,
+        `apps/playground/src/views/a2ui/${path}`
+      ).toString('base64');
+    }
+  }
   for (const [folder, paths] of Object.entries(variantAssets[template] ?? {})) {
     for (const path of paths) {
       const key = folder + '/' + path;

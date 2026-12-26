@@ -102,6 +102,7 @@ npm run create
 - `--ui kit`는 기본 공통 UI를 유지합니다. `--ui none`을 고르면 컴포넌트를 앱의 `src/shared/ui/controls`에서 관리합니다. 두 방식 모두 세 가지 스타일을 지원합니다.
 - `--style tailwind`에서 `--ui shadcn`은 Radix 기반 shadcn/ui 소스와 `components.json`을, `--ui mui`는 Material UI와 스타일 설정을 연결합니다. 두 구성 모두 예제 화면에서 버튼, 입력, 대화상자를 사용합니다.
 - 같은 Tailwind 구성에서 `--ui antd`는 Ant Design의 컴포넌트와 테마, 제어 입력을, `--ui base`는 Base UI의 스타일 없는 컴포넌트에 킷의 토큰과 초점 스타일을 연결합니다.
+- `--a2ui`를 추가하면 Next.js와 Admin에 게시글 검색 예제가 생깁니다. 기본 앱에서는 생략합니다. [예제 사용법과 범위](#a2ui-게시글-검색)를 확인하세요.
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
 - 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
 - `--delivery xcode,gradle,fastlane,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
@@ -118,10 +119,16 @@ npm run create -- ../console --template admin --style css-modules --ui none
 npm run create -- ../store --template next --ui shadcn
 npm run create -- ../ops --template admin --ui mui
 npm run create -- ../office --template admin --ui antd
-npm run create -- ../portal --template next --ui base
+npm run create -- ../portal --template next --ui base --a2ui
 ```
 
 독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
+
+### A2UI 게시글 검색
+
+`npm run demo`로 실행한 Playground 또는 `--a2ui`를 선택해 생성한 앱에서 `/a2ui` 페이지를 여세요. 제목에 ‘배포’를 입력하고 분류를 ‘개발’로 바꾼 뒤 검색하면 한 건이 표시됩니다. **A2UI 메시지와 이벤트 보기**를 펼쳐 처음 화면을 만든 JSON과 검색 이벤트, 응답을 비교할 수 있습니다.
+
+이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
 ### Expo 모바일 앱
 

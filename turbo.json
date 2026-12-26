@@ -93,6 +93,7 @@
         "$TURBO_ROOT$/apps/mobile/*.mjs",
         "$TURBO_ROOT$/apps/mobile/*.ts",
         "$TURBO_ROOT$/apps/mobile/*.json",
+        "$TURBO_ROOT$/apps/playground/src/views/a2ui/**",
         "$TURBO_ROOT$/apps/starter/package.json",
         "$TURBO_ROOT$/apps/starter/AGENTS.md",
         "$TURBO_ROOT$/apps/starter/src/**",

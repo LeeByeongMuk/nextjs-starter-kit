@@ -842,3 +842,63 @@ test.each([
   },
   15000
 );
+
+test.each([
+  ['next', 'scss', 'none'],
+  ['admin', 'tailwind', 'antd'],
+])(
+  '%s A2UI 프로젝트에 지정한 UI만 남긴다',
+  (template, style, ui) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-a2ui-'));
+    try {
+      const target = join(root, 'search');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        template,
+        '--style',
+        style,
+        '--ui',
+        ui,
+        '--a2ui',
+      ]);
+      const snapshot = bundle.templates[template];
+      createProject(project, snapshot);
+      const read = path => readFileSync(join(target, path), 'utf8');
+      const { packages } = JSON.parse(read('package-lock.json'));
+      expect(packages['node_modules/@a2ui/react'].version).toBe('0.17.2');
+      expect(packages['node_modules/@a2ui/web_core'].version).toBe('0.19.0');
+      expect(packages['node_modules/dompurify'].version).toBe('3.5.0');
+      expect(Object.keys(packages).filter(key => key.endsWith('/zod'))).toEqual(
+        ['node_modules/zod']
+      );
+      expect(read('src/views/a2ui/model/messages.ts')).toBe(
+        readFileSync(
+          '../../apps/playground/src/views/a2ui/model/messages.ts',
+          'utf8'
+        )
+      );
+      expect(read('src/views/a2ui/ui/catalog.tsx')).toContain(
+        ui === 'none' ? '@shared/ui/controls' : 'useController'
+      );
+      if (template === 'next') {
+        expect(read('src/app/a2ui/page.tsx')).toContain('@views/a2ui');
+        expect(read('src/views/a2ui/ui/catalog.module.scss')).toContain(
+          'var(--'
+        );
+      } else {
+        expect(read('src/app/routes.tsx')).toContain('@views/a2ui');
+      }
+      expect(snapshot.files).not.toHaveProperty(['src/views/a2ui/index.ts']);
+      const standard = JSON.parse(
+        Buffer.from(snapshot.files['package-lock.json'], 'base64')
+      );
+      expect(standard.packages['node_modules/@a2ui/react']).toBeUndefined();
+      expect(standard.packages['node_modules/dompurify']).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);

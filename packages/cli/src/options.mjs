@@ -34,11 +34,12 @@ export function availableWebUi(style) {
 
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
-const switches = new Set(['install', 'no-install', 'dry-run']);
-const shared = ['template', ...switches];
+const commonSwitches = ['install', 'no-install', 'dry-run'];
+const switches = new Set([...commonSwitches, 'a2ui']);
+const shared = ['template', ...commonSwitches];
 const allowed = {
-  next: ['bundler', 'style', 'ui'],
-  admin: ['style', 'ui'],
+  next: ['bundler', 'style', 'ui', 'a2ui'],
+  admin: ['style', 'ui', 'a2ui'],
   mobile: [
     'platforms',
     'delivery',
@@ -58,6 +59,7 @@ export function help() {
   Next.js / Admin
     --style ${Object.keys(webStyles).join('|')}
     --ui ${Object.keys(webUi).join('|')} (모듈 스타일에서는 kit 또는 none)
+    --a2ui                  로컬 게시글 검색 화면과 A2UI 이벤트 보기
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
   Mobile
@@ -71,7 +73,7 @@ function flags(args) {
   const input = {};
   for (let i = 0; i < args.length; i += 1) {
     const key = args[i].slice(2);
-    if (!args[i].startsWith('--') || !/^[a-z][a-z-]*$/.test(key))
+    if (!args[i].startsWith('--') || !/^[a-z][a-z0-9-]*$/.test(key))
       throw new Error(usage);
     if (Object.hasOwn(input, key))
       throw new Error(`옵션이 중복되었습니다: --${key}`);
@@ -227,6 +229,7 @@ export function parseOptions(args, name) {
         `${webUi[input.ui]} 구성은 --style tailwind와 함께 사용하세요. ${webStyles[options.style]}에서는 --ui kit 또는 none을 선택할 수 있습니다.`
       );
     options.ui = choice('ui', input.ui ?? 'kit', available);
+    options.a2ui = !!input.a2ui;
   }
   return { template, options };
 }
@@ -238,6 +241,7 @@ export function summary({ template, name, target, options }) {
   ];
   if (options.style) lines.push(`스타일     ${webStyles[options.style]}`);
   if (options.ui) lines.push(`UI         ${webUi[options.ui]}`);
+  if (options.a2ui) lines.push('A2UI       게시글 검색 예제');
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
   if (template === 'mobile') {
