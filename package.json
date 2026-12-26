@@ -28,6 +28,7 @@
     "prettier": "turbo run prettier check:format",
     "prettier:fix": "turbo run prettier:fix",
     "test": "turbo run test --",
+    "test:generated": "npm run test:generated -w @frontend-kit/cli --",
     "test:admin:browser": "npm run test:browser -w @frontend-kit/admin --",
     "tsc": "turbo run tsc check:types",
     "create": "node packages/cli/src/bin.mjs create",

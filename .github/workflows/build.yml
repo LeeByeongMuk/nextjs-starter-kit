@@ -25,6 +25,7 @@ on:
       - feat/web-ui-extended
       - feat/a2ui
       - feat/mobile-ui-options
+      - feat/kit-regression
   workflow_dispatch:
 
 concurrency:
@@ -210,8 +211,31 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  generated:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: Generated web apps (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Check generated apps and compare initial bundles
+        run: |
+          npm install --global npm@11.20.0
+          test "$(npm --version)" = 11.20.0
+          npm ci
+          npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+          npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
+
   check:
-    needs: [changes, quality]
+    needs: [changes, quality, generated]
     if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -221,9 +245,10 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           FULL: ${{ needs.changes.outputs.full }}
           QUALITY: ${{ needs.quality.result }}
+          GENERATED: ${{ needs.generated.result }}
         run: |
-          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY"
-          case "$CHANGES:$FULL:$QUALITY" in
-            success:true:success|success:false:skipped) exit 0 ;;
+          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY, generated apps: $GENERATED"
+          case "$CHANGES:$FULL:$QUALITY:$GENERATED" in
+            success:true:success:success|success:false:skipped:skipped) exit 0 ;;
             *) exit 1 ;;
           esac

@@ -131,6 +131,8 @@ npm run create -- ../portal --template next --ui base --a2ui
 
 이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
+Admin을 빌드할 때 SDK가 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조한다는 경고가 표시될 수 있습니다. 이 예제는 검증된 검색 결과만 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
+
 ### Expo 모바일 앱
 
 ```sh
@@ -312,6 +314,7 @@ GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 
 - 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드를 Chromium에서 확인합니다.
 - 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
 - A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
+- 기본 Node 환경에서 생성한 웹 앱 네 가지를 Chromium으로 검사하고 초기 번들 크기를 작업 요약에 기록합니다.
 - 루트 설명과 일반 문서만 변경한 PR은 앱 검사를 생략하고, 생성에 쓰이는 규칙과 템플릿이 변경되면 검사합니다.
 
 `cli-recovery.yml`은 CLI·모바일 자산·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 세 템플릿의 복사를 중단한 뒤 재시도해 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다.
@@ -339,6 +342,19 @@ npm run build:admin:api
 npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
 npm run test:admin:browser
 ```
+
+독립 웹 앱의 화면 회귀와 초기 번들 크기는 아래 명령으로 확인하세요. 각 명령이 새 임시 폴더에서 앱을 생성하고 설치·감사·빌드한 뒤 브라우저를 열어 검사합니다. 실행을 마치면 해당 폴더를 정리합니다.
+
+```sh
+npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+npm run test:generated
+npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
+npm run --silent test:generated -- --all --json > generated-results.json
+```
+
+기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+
+크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 

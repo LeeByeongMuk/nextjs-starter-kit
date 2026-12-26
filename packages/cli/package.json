@@ -22,6 +22,7 @@
     "prettier:fix": "prettier --write src scripts template-assets *.mjs package.json",
     "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
     "refresh:mobile-registry": "node scripts/refreshNativeRegistry.mjs && prettier --write template-assets/variants/native-registry.json",
+    "test:generated": "node scripts/regression/run.mjs",
     "test:recovery": "node --test scripts/templateRecovery.test.mjs",
     "prepack": "node scripts/packTemplate.mjs",
     "postpack": "node scripts/cleanTemplate.mjs"
@@ -41,6 +42,7 @@
     "antd": "6.7.5",
     "eslint": "^9.39.5",
     "jest": "^30.5.2",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "sass": "1.109.0"
   }

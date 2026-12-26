@@ -223,7 +223,8 @@ export function applyA2ui({
 메뉴에서 **A2UI**를 열거나 \`/a2ui\`로 이동하세요. 제목에 ‘배포’를 입력하고 분류에서 ‘개발’을 선택한 뒤 검색하면 글 한 건이 남습니다. 표 아래에서 **A2UI 메시지와 이벤트 보기**를 펼치면 처음 화면을 만든 JSON과 최근 검색 이벤트, 응답을 확인할 수 있습니다. 예시 데이터와 검색어는 브라우저에서만 처리하며 별도 모델이나 API 키가 필요하지 않습니다.
 
 - \`src/views/a2ui/model/messages.ts\`에서 A2UI 1.0 메시지와 예시 게시글, 검색 응답을 정의합니다.
-- \`src/views/a2ui/ui/catalog.tsx\`의 검색 카드와 결과 표는 등록한 컴포넌트만 렌더링합니다. 허용 목록을 확장할 때는 메시지와 이벤트 스키마, \`A2uiView.spec.tsx\`의 거부 테스트도 함께 수정하세요.`
+- \`src/views/a2ui/ui/catalog.tsx\`의 검색 카드와 결과 표는 등록한 컴포넌트만 렌더링합니다. 허용 목록을 확장할 때는 메시지와 이벤트 스키마, \`A2uiView.spec.tsx\`의 거부 테스트도 함께 수정하세요.
+- SDK에서 Zod 4에 없는 \`ZodEffects\`를 참조해 빌드 경고가 표시될 수 있습니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩과 \`formatNumber\` 같은 카탈로그 함수를 사용하지 마세요.`
   );
   append(
     files,

@@ -1,0 +1,78 @@
+import { parseArgs } from 'node:util';
+
+import { availableWebUi, webStyles } from '../../src/options.mjs';
+
+const baseline = 'tailwind/kit';
+const samples = { next: 'tailwind/mui', admin: 'css-modules/none' };
+const profiles = Object.keys(webStyles).flatMap(style =>
+  Object.keys(availableWebUi(style)).map(ui => style + '/' + ui)
+);
+const engines = ['chromium', 'firefox', 'webkit'];
+
+export const usage = `npm run test:generated -- [--all] [--template next|admin] [--profile 스타일/UI] [--browser chromium|firefox|webkit] [--json]
+기본 검사는 Next의 Material UI와 Admin의 CSS Modules 구성을 기본 UI와 각각 비교합니다.
+--profile과 --browser는 여러 번 지정할 수 있습니다.
+지원하는 조합  ${profiles.join(', ')}`;
+
+function select(items, supported) {
+  if (items.some(value => !supported.includes(value))) throw new Error(usage);
+  return [...new Set(items)];
+}
+
+export function regressionOptions(args) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      all: { type: 'boolean' },
+      profile: { type: 'string', multiple: true },
+      template: { type: 'string' },
+      browser: { type: 'string', multiple: true },
+      json: { type: 'boolean' },
+    },
+  });
+  if (values.all && values.profile) throw new Error(usage);
+  const templates = Object.keys(samples);
+  const targets =
+    values.template === undefined
+      ? templates
+      : select([values.template], templates);
+  return {
+    browsers: select(values.browser ?? ['chromium'], engines),
+    json: !!values.json,
+    projects: targets.flatMap(template => {
+      const compare = values.all
+        ? profiles
+        : (values.profile ?? [samples[template]]);
+      return select([baseline, ...compare], profiles).map(name => {
+        const [style, ui] = name.split('/');
+        return { template, style, ui };
+      });
+    }),
+  };
+}
+
+function kib(bytes) {
+  return (bytes / 1024).toFixed(1);
+}
+
+export function report(rows) {
+  const bases = new Map();
+  const lines = [
+    '| 앱 | 브라우저 | 스타일/UI | JS (KiB) | CSS (KiB) | gzip 합계 (KiB) | 기본 대비 (KiB) |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: |',
+  ];
+  for (const { template, browser, style, ui, js, css } of rows) {
+    const key = template + '/' + browser;
+    const profile = style + '/' + ui;
+    const total = js.gzip + css.gzip;
+    if (profile === baseline) bases.set(key, total);
+    if (!bases.has(key)) throw new Error(`${key}의 기본 측정값이 없습니다.`);
+    const delta = total - bases.get(key);
+    const diff =
+      profile === baseline ? '기준' : (delta > 0 ? '+' : '') + kib(delta);
+    lines.push(
+      `| ${template} | ${browser} | ${profile} | ${kib(js.bytes)} | ${kib(css.bytes)} | ${kib(total)} | ${diff} |`
+    );
+  }
+  return lines.join('\n');
+}
