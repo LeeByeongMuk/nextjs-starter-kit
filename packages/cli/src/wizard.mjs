@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { diagnostics } from './environment.mjs';
 import {
   availableDelivery,
+  availableMobileUi,
   availableWebUi,
   bundlerLabels,
   easLabels,
   identifier,
+  mobileStyles,
   platformLabels,
   summary,
   templateLabels,
@@ -23,6 +25,13 @@ async function nonempty(ui, title, choices, initial) {
 }
 
 async function configureMobile(ui, args, name) {
+  const style = await ui.select('스타일', mobileStyles, 'stylesheet');
+  args.push(
+    '--style',
+    style,
+    '--ui',
+    await ui.select('UI 구성', availableMobileUi(style), 'kit')
+  );
   const platforms = await nonempty(ui, '지원 플랫폼', platformLabels, [
     'ios',
     'android',

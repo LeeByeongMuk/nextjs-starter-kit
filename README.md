@@ -104,6 +104,7 @@ npm run create
 - 같은 Tailwind 구성에서 `--ui antd`는 Ant Design의 컴포넌트와 테마, 제어 입력을, `--ui base`는 Base UI의 스타일 없는 컴포넌트에 킷의 토큰과 초점 스타일을 연결합니다.
 - `--a2ui`를 추가하면 Next.js와 Admin에 게시글 검색 예제가 생깁니다. 기본 앱에서는 생략합니다. [예제 사용법과 범위](#a2ui-게시글-검색)를 확인하세요.
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
+- 모바일에서는 `--style stylesheet`(기본), `nativewind`, `uniwind`와 `--ui kit`(기본), `paper`, `reusables`, `none`을 고릅니다. React Native Reusables는 NativeWind 또는 Uniwind와 사용하세요. 나머지 UI는 세 스타일과 모두 호환됩니다.
 - 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
 - `--delivery xcode,gradle,fastlane,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
 - `fastlane`을 고르면 배포 도구 버전을 고정한 Gemfile과 플랫폼별 Fastfile을 추가합니다. 앱의 `bundle install`과 `npm run fastlane:ios:build` 등은 생성 후 실행하세요. `beta`와 `release`는 명시한 산출물만 전송하고 자동 심사 요청 및 공개는 하지 않습니다. EAS 로컬 단독 선택 시 별도의 Fastfile은 만들지 않습니다.
@@ -131,6 +132,14 @@ npm run create -- ../portal --template next --ui base --a2ui
 이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
 ### Expo 모바일 앱
+
+```sh
+npm run create -- ../field --template mobile --style nativewind --ui reusables
+npm run create -- ../staff --template mobile --style uniwind --ui paper \
+  --delivery xcode,gradle,fastlane,eas --eas local,cloud
+```
+
+StyleSheet는 React Native 기본 스타일을 씁니다. NativeWind는 Tailwind CSS 3, Uniwind는 Tailwind CSS 4 기반으로 Metro에서 스타일을 변환합니다. `paper`는 React Native Paper의 테마와 입력 요소를, `reusables`는 앱에 맞춘 React Native Reusables 버튼과 입력 소스를 사용합니다. `none`은 앱의 `src/shared/ui/controls`에 기본 컨트롤을 둡니다.
 
 ```bash
 npm run create -- ../my-mobile --template mobile

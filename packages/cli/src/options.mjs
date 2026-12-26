@@ -13,6 +13,24 @@ export const deliveryLabels = {
 };
 export const easLabels = { local: 'Local', cloud: 'Cloud' };
 export const bundlerLabels = { turbopack: 'Turbopack', webpack: 'Webpack' };
+export const mobileStyles = {
+  stylesheet: 'StyleSheet',
+  nativewind: 'NativeWind',
+  uniwind: 'Uniwind',
+};
+
+export const mobileUi = {
+  kit: '기본 모바일 UI',
+  paper: 'React Native Paper',
+  reusables: 'React Native Reusables',
+  none: '앱 내부 네이티브 컨트롤',
+};
+
+export function availableMobileUi(style) {
+  if (style !== 'stylesheet') return mobileUi;
+  return { kit: mobileUi.kit, paper: mobileUi.paper, none: mobileUi.none };
+}
+
 export const webStyles = {
   tailwind: 'Tailwind CSS',
   'css-modules': 'CSS Modules',
@@ -41,6 +59,8 @@ const allowed = {
   next: ['bundler', 'style', 'ui', 'a2ui'],
   admin: ['style', 'ui', 'a2ui'],
   mobile: [
+    'style',
+    'ui',
     'platforms',
     'delivery',
     'eas',
@@ -63,6 +83,8 @@ export function help() {
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
   Mobile
+    --style ${Object.keys(mobileStyles).join('|')}
+    --ui ${Object.keys(mobileUi).join('|')} (reusables는 nativewind 또는 uniwind)
     --display-name <앱 표시 이름> --scheme <URL 스킴>
     --platforms ios,android --bundle-id <iOS ID> --android-package <패키지명>
     --delivery ${Object.keys(deliveryLabels).join(',')} --eas local,cloud
@@ -176,6 +198,12 @@ function validateMobile(input, platforms, delivery) {
 }
 
 function mobileOptions(input, name) {
+  const style = choice('style', input.style ?? 'stylesheet', mobileStyles);
+  if (style === 'stylesheet' && input.ui === 'reusables')
+    throw new Error(
+      'React Native Reusables는 --style nativewind 또는 uniwind와 함께 사용하세요.'
+    );
+  const ui = choice('ui', input.ui ?? 'kit', availableMobileUi(style));
   const platforms = choice(
     'platforms',
     input.platforms ?? 'ios,android',
@@ -187,6 +215,8 @@ function mobileOptions(input, name) {
     : [];
   validateMobile(input, platforms, delivery);
   return {
+    style,
+    ui,
     platforms,
     delivery,
     eas: delivery.includes('eas')
@@ -239,8 +269,12 @@ export function summary({ template, name, target, options }) {
     `${templateLabels[template]} · ${name}`,
     `생성 위치  ${target}`,
   ];
-  if (options.style) lines.push(`스타일     ${webStyles[options.style]}`);
-  if (options.ui) lines.push(`UI         ${webUi[options.ui]}`);
+  const styles = template === 'mobile' ? mobileStyles : webStyles;
+  const controls = template === 'mobile' ? mobileUi : webUi;
+  lines.push(
+    `스타일     ${styles[options.style]}`,
+    `UI         ${controls[options.ui]}`
+  );
   if (options.a2ui) lines.push('A2UI       게시글 검색 예제');
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);

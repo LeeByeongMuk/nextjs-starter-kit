@@ -902,3 +902,82 @@ test.each([
   },
   15000
 );
+
+test.each([
+  ['stylesheet', 'none'],
+  ['stylesheet', 'paper'],
+  ['nativewind', 'paper'],
+  ['uniwind', 'reusables'],
+])(
+  '모바일 %s / %s에서 선택한 패키지와 버전만 잠근다',
+  (style, ui) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-native-'));
+    try {
+      const target = join(root, 'mobile');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        'mobile',
+        '--style',
+        style,
+        '--ui',
+        ui,
+        '--delivery',
+        'xcode,gradle,fastlane,eas',
+        '--eas',
+        'local,cloud',
+      ]);
+      createProject(project, bundle.templates.mobile);
+      const read = path => JSON.parse(readFileSync(join(target, path), 'utf8'));
+      const { packages } = read('package-lock.json');
+      const manifest = read('package.json');
+      expect(packages[''].dependencies).toEqual(manifest.dependencies);
+      expect(packages[''].devDependencies).toEqual(manifest.devDependencies);
+      expect(packages['vendor/ui-native']).toBeUndefined();
+      expect(manifest.scripts).toHaveProperty('fastlane:ios:build');
+      expect(manifest.scripts).toHaveProperty('eas:android:cloud');
+      expect(packages['node_modules/react-native-paper']?.version).toBe(
+        ui === 'paper' ? '5.15.5' : undefined
+      );
+      expect(packages['node_modules/tailwindcss']?.version).toBe(
+        { nativewind: '3.4.19', uniwind: '4.3.3' }[style]
+      );
+      if (ui === 'paper') {
+        expect(packages['node_modules/react-is'].version).toBe('16.13.1');
+        expect(
+          packages['node_modules/prop-types/node_modules/react-is']
+        ).toBeUndefined();
+      }
+      if (style === 'nativewind') {
+        expect(packages['node_modules/arg'].version).toBe('5.0.2');
+        expect(
+          packages['node_modules/@expo/cli/node_modules/arg']
+        ).toBeUndefined();
+        expect(packages['node_modules/react-native-reanimated'].version).toBe(
+          '4.7.1'
+        );
+        expect(packages['node_modules/react-native-worklets'].version).toBe(
+          '0.13.3'
+        );
+      }
+      expect(packages['node_modules/@tailwindcss/node']?.version).toBe(
+        style === 'uniwind' ? '4.3.3' : undefined
+      );
+      for (const dependency of [
+        '@a2ui/react',
+        '@frontend-kit/ui',
+        'react-router',
+        '@tailwindcss/postcss',
+        'next',
+        'vite',
+        'sass',
+      ]) {
+        expect(packages['node_modules/' + dependency]).toBeUndefined();
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);

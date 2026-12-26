@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { templates, templateSegments } from '../src/createProject.mjs';
-import { resolveLock } from '../src/lock.mjs';
+import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
 
 const repositoryRoot = resolve(
@@ -539,6 +539,18 @@ const variantAssets = {
   next: web,
   admin: web,
   mobile: {
+    native: [
+      'nativewind/babel.config.js',
+      'nativewind/global.css',
+      'nativewind/metro.config.js',
+      'nativewind/tailwind.config.js',
+      'paper/Input.tsx',
+      'reusables/Button.tsx',
+      'reusables/Input.tsx',
+      'reusables/LICENSE',
+      'uniwind/global.css',
+      'uniwind/metro.config.js',
+    ],
     fastlane: [
       'Appfile',
       'Fastfile',
@@ -573,7 +585,16 @@ const variantAssets = {
 
 // 설치된 node_modules 없이도 npm이 선택한 패키지만 다시 잠글 수 있게 한다.
 function selectionRegistry(root, template, base) {
-  if (template === 'mobile') return {};
+  if (template === 'mobile') {
+    const registry = readJson(
+      root,
+      'packages/cli/template-assets/variants/native-registry.json'
+    );
+    for (const name of ['nativewind', 'uniwind', 'react-native-paper']) {
+      validateRecords(registry[name]);
+    }
+    return registry;
+  }
   const { packages } = readJson(root, 'package-lock.json');
   const result = {};
   const dependencies = [
@@ -657,7 +678,7 @@ function selectionAssets(template, root) {
 }
 
 /** 현재 저장소의 허용된 파일과 잠금 버전에서 독립 앱 템플릿을 준비한다. */
-export function assembleTemplate(template = 'next', root = repositoryRoot) {
+export function assembleBase(template, root = repositoryRoot) {
   if (!Object.hasOwn(targets, template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
   const target = targets[template];
@@ -685,9 +706,14 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
   files.set('package-lock.json', lock);
   standardFiles(files, root, template);
 
+  return { files, packages: JSON.parse(lock).packages };
+}
+
+export function assembleTemplate(template = 'next', root = repositoryRoot) {
+  const { files, packages } = assembleBase(template, root);
   return {
     format: 1,
-    registry: selectionRegistry(root, template, JSON.parse(lock).packages),
+    registry: selectionRegistry(root, template, packages),
     assets: selectionAssets(template, root),
     files: Object.fromEntries(
       [...files].map(([path, content]) => [path, content.toString('base64')])

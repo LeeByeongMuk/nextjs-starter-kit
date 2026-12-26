@@ -4,6 +4,7 @@ import { applyControls } from './variants/controls.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyExtended } from './variants/extended.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
+import { applyNative } from './variants/native.mjs';
 import { addModules, applyStyles } from './variants/styles.mjs';
 import { applyWebUi } from './variants/webui.mjs';
 
@@ -70,6 +71,7 @@ export function applyProfile(project, files, manifest, snapshot) {
     configureMobile(context);
     applyDelivery(context);
     applyFastlane(context);
+    applyNative(context);
   } else {
     applyStyles(context);
     applyWebUi(context);

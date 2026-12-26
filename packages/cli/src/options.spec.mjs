@@ -104,7 +104,7 @@ function answers(texts, choices, multi = []) {
 test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async () => {
   const ui = answers(
     ['my-app', directory, '나의 앱', 'dev.my.app', 'myapp'],
-    ['mobile', 'custom', 'no', 'create'],
+    ['mobile', 'custom', 'uniwind', 'paper', 'no', 'create'],
     [[], ['ios'], ['eas', 'xcode'], ['cloud', 'local']]
   );
   const project = await wizard(ui, parseCreateArgs, p => diagnostics(p, host));
@@ -113,6 +113,10 @@ test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async ()
     join(directory, 'my-app'),
     '--template',
     'mobile',
+    '--style',
+    'uniwind',
+    '--ui',
+    'paper',
     '--platforms',
     'ios',
     '--delivery',
@@ -270,3 +274,15 @@ test.each(['next', 'admin'])(
     expect(() => web('--ui', 'paper')).toThrow('--ui');
   }
 );
+
+test('모바일 전용 UI와 스타일의 호환성을 검증한다', () => {
+  const defaults = mobile();
+  expect(defaults.options).toMatchObject({ style: 'stylesheet', ui: 'kit' });
+  expect(summary(defaults)).toContain('StyleSheet');
+  expect(() => mobile('--ui', 'reusables')).toThrow('nativewind 또는 uniwind');
+  for (const style of ['nativewind', 'uniwind']) {
+    const project = mobile('--style', style, '--ui', 'reusables');
+    expect(summary(project)).toContain('React Native Reusables');
+    expect(project.options.style).toBe(style);
+  }
+});
