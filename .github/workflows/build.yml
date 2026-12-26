@@ -142,6 +142,7 @@ jobs:
           npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
           npm run test:admin:browser -- --project=chromium
           npm run test:notices
+          npm run test:surfaces
       - name: Check packed CLI and standalone apps
         id: standalone
         if: matrix.suite == 'standalone'

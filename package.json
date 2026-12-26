@@ -10,6 +10,7 @@
   "scripts": {
     "generate:notices": "npm run generate:notices -w @frontend-kit/core",
     "check:notices": "npm run check:notices -w @frontend-kit/core",
+    "test:surfaces": "npm run test:surfaces -w @frontend-kit/cli",
     "test:notices": "npm run test:notices -w @frontend-kit/cli",
     "dev": "npm run dev -w @frontend-kit/starter --",
     "dev:playground": "npm run dev -w @frontend-kit/playground --",

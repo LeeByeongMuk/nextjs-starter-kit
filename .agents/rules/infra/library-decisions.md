@@ -38,6 +38,8 @@ A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/rea
 
 Admin 편집기는 `@puckeditor/core` 0.24.3의 배치·이력 도구를 사용한다. SDK 전용 데이터는 편집 화면 안에서만 유지하며 저장과 게시는 `@frontend-kit/core/board`의 공개 구성으로 변환해 검증한다. 편집 화면을 열 때만 외부 글꼴 요청이 없는 CSS와 자바스크립트를 불러온다. SDK나 번들 구성이 바뀌면 초기 경로, 끌어서 이동, 키보드, 두 탭의 편집 충돌과 미리보기 화면을 확인한다.
 
+공지 초안은 `@ag-ui/client`·`@ag-ui/core`·`@ag-ui/encoder` 1.0.8로 흐름을 재현한다. 브라우저의 모의 전송 계층에서 중단과 승인 후 재개를 확인하며, A2UI는 검증된 미리보기만 표시한다. SDK를 갱신하면 실행·승인 식별자 일치, 중복 및 늦은 응답 거부, 승인 전 저장 금지를 다시 검사한다.
+
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 

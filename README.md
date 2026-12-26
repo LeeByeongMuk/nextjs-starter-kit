@@ -205,6 +205,12 @@ npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example
 
 Admin을 빌드할 때 SDK가 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조한다는 경고가 표시될 수 있습니다. 이 예제는 검증된 검색 결과만 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
 
+### AG-UI로 공지 초안 검토
+
+Playground의 **공지 초안** 메뉴에서 원본을 고르고 **초안 작성**을 누르세요. 모의 에이전트가 검토를 요청하면 제목과 본문을 수정하고 A2UI 미리보기를 확인하세요. **승인하고 초안 저장**을 눌러야 현재 탭에 저장됩니다. 새로고침해도 유지되며 탭을 닫으면 사라집니다. 공지 서버에는 전송하지 않습니다.
+
+**작성 중단**, **거절**, **오류 재현**을 시도한 다음 **AG-UI 실행 기록**을 펼쳐 보세요. [모의 응답](apps/playground/src/views/assistant/api/mockAgent.ts)을 브라우저에서 생성하므로 외부 모델과 계정 없이 실행할 수 있습니다.
+
 ### Expo 모바일 앱
 
 ```sh
@@ -416,7 +422,10 @@ npm run build:admin:api
 npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
 npm run test:admin:browser
 npm run test:notices
+npm run test:surfaces
 ```
+
+`npm run test:surfaces`는 빌드한 Playground에서 초안 작성·중단·오류 복구와 승인 후 보관을 확인합니다.
 
 `npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과와 공지 홈의 표시 순서를 대조합니다. 기기별 화면과 제스처는 별도로 확인하세요.
 
