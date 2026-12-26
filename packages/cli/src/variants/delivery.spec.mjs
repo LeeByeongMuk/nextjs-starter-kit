@@ -359,3 +359,30 @@ test('EAS 클라우드 빌드는 로컬 도구가 필요 없고 제출에는 명
   ])
     expect(invoke('eas:submit:ios', {}, args).calls).toEqual([]);
 });
+
+test('외부 인증 파일은 실제 저장 위치를 확인하고 파일 자체의 링크와 프로젝트 내부 파일을 거부한다', () => {
+  const { invoke, cwd } = install(['gradle'], ['android']);
+  const dir = join(temp, 'private');
+  const alias = join(temp, 'alias');
+  mkdirSync(dir);
+  symlinkSync(dir, alias, 'dir');
+  const key = join(dir, 'upload.jks');
+  writeFileSync(key, 'fixture');
+  const link = join(temp, 'another.jks');
+  symlinkSync(key, link);
+  const local = join(cwd, 'upload.jks');
+  writeFileSync(local, 'fixture');
+  const run = path =>
+    invoke('android:build', {
+      ANDROID_KEYSTORE_PATH: path,
+      ANDROID_KEY_ALIAS: 'upload',
+      ANDROID_KEY_PASSWORD: 'mock-key',
+      ANDROID_STORE_PASSWORD: 'mock-store',
+    });
+  const inside = join(cwd, 'link');
+  symlinkSync(dir, inside, 'dir');
+  expect(run(join(inside, 'upload.jks')).calls).toEqual([]);
+  expect(run(link).calls).toEqual([]);
+  expect(run(local).calls).toEqual([]);
+  expect(run(join(alias, 'upload.jks')).status).toBe(0);
+});

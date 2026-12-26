@@ -19,6 +19,7 @@ import { Cancelled, terminal } from './terminal.mjs';
 import { wizard } from './wizard.mjs';
 
 export { templates } from './options.mjs';
+const checkedParents = new WeakMap();
 const packageNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
 const reservedNames = new Set(['node_modules', 'favicon.ico']);
 
@@ -52,9 +53,11 @@ export function parseCreateArgs(args) {
 
   ensureMissing(requested);
   const parent = realpathSync(dirname(requested));
-  if (!lstatSync(parent).isDirectory())
-    throw new Error('상위 경로가 디렉터리가 아닙니다.');
-  return { name, target: join(parent, name), template, options };
+  const stat = lstatSync(parent, { bigint: true });
+  if (!stat.isDirectory()) throw new Error('상위 경로가 디렉터리가 아닙니다.');
+  const project = { name, target: join(parent, name), template, options };
+  checkedParents.set(project, { path: parent, stat });
+  return project;
 }
 
 const decode = value => Buffer.from(value, 'base64');
@@ -170,8 +173,19 @@ export function createProject(project, snapshot) {
   const entries = projectEntries(snapshot, project);
   const created = [];
   const directories = new Map();
+  const base = checkedParents.get(project);
+  if (base) directories.set(base.path, base);
+  function checkParent(path) {
+    const entry = directories.get(path);
+    if (
+      (base || entry) &&
+      (!entry || !unchanged(entry) || !entry.stat.isDirectory())
+    )
+      throw new Error(`생성 중 상위 폴더가 변경되었습니다: ${path}`);
+  }
   const createDirectory = path => {
     if (directories.has(path)) return;
+    checkParent(dirname(path));
     mkdirSync(path);
     const directory = {
       path,
@@ -191,6 +205,7 @@ export function createProject(project, snapshot) {
         createDirectory(parent);
       }
       const path = join(parent, segments.at(-1));
+      checkParent(parent);
       const fd = openSync(path, 'wx');
       try {
         const file = {

@@ -32,7 +32,10 @@ function build() {
       '--no-daemon',
       '--rerun-tasks',
     ],
-    { cwd: join(root, 'android') }
+    {
+      cwd: join(root, 'android'),
+      env: { ...process.env, ANDROID_KEYSTORE_PATH: key },
+    }
   );
   file(path, 'AAB');
   if (previous && previous.mtimeMs === lstatSync(path).mtimeMs)

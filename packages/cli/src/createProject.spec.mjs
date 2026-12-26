@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -178,6 +179,25 @@ test.each(['next', 'admin', 'mobile'])(
       );
     expect(readFileSync(join(directory, 'file'), 'utf8')).toBe('original');
     expect(lstatSync(join(directory, 'link')).isSymbolicLink()).toBe(true);
+  }
+);
+
+test.each(['folder', 'symlink'])(
+  '확인 중 상위 폴더가 교체되면 새 대상에 쓰지 않는다 (%s)',
+  kind => {
+    const parent = join(directory, 'parent');
+    const replacement = join(directory, 'replacement');
+    mkdirSync(parent);
+    const project = parseCreateArgs(args('parent/app'));
+    renameSync(parent, join(directory, 'saved'));
+    mkdirSync(replacement);
+    if (kind === 'symlink') symlinkSync(replacement, parent, 'dir');
+    else mkdirSync(parent);
+    expect(() => createProject(project, snapshot())).toThrow(
+      '상위 폴더가 변경'
+    );
+    expect(existsSync(join(parent, 'app'))).toBe(false);
+    expect(existsSync(join(replacement, 'app'))).toBe(false);
   }
 );
 

@@ -7,10 +7,19 @@ export class Cancelled extends Error {
 }
 
 function inputLine(input, output, prompt, initial) {
+  const previous = input.isRaw;
   const rl = createInterface({ input, output, terminal: true });
   return new Promise((resolve, reject) => {
+    const cancel = (_, key) => {
+      if (key?.name === 'escape') rl.close();
+    };
+    input.on('keypress', cancel);
     rl.once('SIGINT', () => rl.close());
-    rl.once('close', () => reject(new Cancelled()));
+    rl.once('close', () => {
+      input.off('keypress', cancel);
+      if (input.isRaw !== previous) input.setRawMode(previous);
+      reject(new Cancelled());
+    });
     rl.question(`${prompt}${initial ? ' (' + initial + ')' : ''} › `, value => {
       resolve(value.trim() || initial);
       rl.close();

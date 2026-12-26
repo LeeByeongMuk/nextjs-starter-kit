@@ -136,7 +136,10 @@ export function diagnostics({ template, options }, tools = host()) {
 }
 
 export function installPackages(target) {
-  const [program, args, options] = npmCommand(['ci'], target);
+  const [program, args, options] = npmCommand(
+    ['ci', '--prefix', '.', '--workspaces=false'],
+    target
+  );
   const result = spawnSync(program, args, { ...options, stdio: 'inherit' });
   if (result.status !== 0)
     throw new Error(
