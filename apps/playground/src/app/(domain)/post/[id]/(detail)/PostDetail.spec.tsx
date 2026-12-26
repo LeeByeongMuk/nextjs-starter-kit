@@ -40,7 +40,7 @@ describe('게시글 상세 페이지 테스트', () => {
   const mockPush = jest.fn();
   let view: ReturnType<typeof render>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     queryClient.clear();
     (useSession as jest.Mock).mockReturnValue({
       data: { user: { id: '1' } },
@@ -63,6 +63,8 @@ describe('게시글 상세 페이지 테스트', () => {
     // given - 게시글 상세 페이지가 그려짐
     view = render(<PostDetail />, { wrapper });
     render(<Toaster />);
+    // 첫 응답 전에는 invalidateQueries가 새 MSW 핸들러로 요청하지 않고 진행 중인 조회를 재사용한다.
+    await screen.findByRole('heading', { name: postData.getById.data.title });
   });
 
   test('게시글 수정 권한이 없으면 수정 링크를 표시하지 않는다', async () => {
@@ -114,7 +116,6 @@ describe('게시글 상세 페이지 테스트', () => {
   });
 
   test('오프라인에서 처음 여는 글은 재연결을 기다렸다 조회한다', async () => {
-    await screen.findByRole('heading', { name: postData.getById.data.title });
     onlineManager.setOnline(false);
     try {
       (useParams as jest.Mock).mockReturnValue({ id: '2' });
