@@ -23,7 +23,7 @@ user-invocable: true
 `src/`와 앱 설정 파일은 작업 앱 루트 기준이다.
 <!-- kit-only:start -->
 
-키트에서는 먼저 `apps/starter` 또는 `apps/playground`를 선택한다. 해당 앱과 영향을 받는 패키지 범위만 수정하며 전체 품질 검사는 키트 루트에서 실행한다. Playground 인증 작업에서는 `.agents/rules/architecture/auth.md`를 먼저 읽는다.
+키트에서는 먼저 `apps/starter`, `apps/playground`, `apps/admin` 중 하나를 선택한다. Admin의 라우트는 `src/app/routes.tsx`에 있으며 로컬 예제에서는 QueryClient와 MSW 단계가 필요 없다. 해당 앱과 영향을 받는 패키지 범위만 수정하며 전체 품질 검사는 키트 루트에서 실행한다. Playground 인증 작업에서는 `.agents/rules/architecture/auth.md`를 먼저 읽는다.
 <!-- kit-only:end -->
 
 1. 룰 선독 — `.agents/rules/architecture/fsd-architecture.md`, `.agents/rules/code-style/code-conventions.md`, 대상에 따라 `data-fetching.md` / `form-patterns.md` / `styling.md`.

@@ -2,6 +2,7 @@ FROM node:26.13.1-alpine
 
 WORKDIR /var/www
 COPY package.json package-lock.json ./
+COPY apps/admin/package.json ./apps/admin/
 COPY apps/playground/package.json ./apps/playground/
 COPY apps/starter/package.json ./apps/starter/
 COPY packages/ui/package.json ./packages/ui/

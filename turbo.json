@@ -27,6 +27,12 @@
         "next-env.d.ts"
       ]
     },
+    "@frontend-kit/admin#build": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["VITE_*"],
+      "outputs": ["build/**"]
+    },
     "lint": {
       "dependsOn": ["transit"]
     },
@@ -56,6 +62,16 @@
         "$TURBO_ROOT$/scripts/jest.mjs",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/package-lock.json",
+        "$TURBO_ROOT$/apps/admin/package.json",
+        "$TURBO_ROOT$/apps/admin/AGENTS.md",
+        "$TURBO_ROOT$/apps/admin/src/**",
+        "$TURBO_ROOT$/apps/admin/e2e/**",
+        "$TURBO_ROOT$/apps/admin/public/**",
+        "$TURBO_ROOT$/apps/admin/index.html",
+        "$TURBO_ROOT$/apps/admin/*.mjs",
+        "$TURBO_ROOT$/apps/admin/*.js",
+        "$TURBO_ROOT$/apps/admin/*.ts",
+        "$TURBO_ROOT$/apps/admin/tsconfig.json",
         "$TURBO_ROOT$/apps/starter/package.json",
         "$TURBO_ROOT$/apps/starter/AGENTS.md",
         "$TURBO_ROOT$/apps/starter/src/**",

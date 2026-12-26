@@ -1,6 +1,7 @@
 'use client';
 
 import { useSessionUserId } from '@entities/auth';
+import { useDeletedDuringVisit } from '@entities/post';
 import {
   PostDetail,
   PostDetailActions,
@@ -13,16 +14,24 @@ import { useParams } from 'next/navigation';
 /** 조회 오류와 로딩을 분리한 읽기 화면이다. */
 export default function PostDetailView() {
   const { id } = useParams<{ id: string }>();
-  const userId = useSessionUserId();
-  return <PostDetailContent key={JSON.stringify({ id, userId })} />;
+  return <PostVisit key={id} id={Number(id)} />;
 }
 
-function PostDetailContent() {
+function PostVisit({ id }: { id: number }) {
+  const userId = useSessionUserId();
+  const deleted = useDeletedDuringVisit(id);
+  return (
+    <PostDetailContent key={JSON.stringify({ userId })} deleted={deleted} />
+  );
+}
+
+function PostDetailContent({ deleted }: { deleted: boolean }) {
   const {
     id,
     post,
     isError,
     isOffline,
+    deleteProgress,
     isLoading,
     isFetching,
     canEdit,
@@ -32,7 +41,7 @@ function PostDetailContent() {
     handleDeletePost,
     handleCancelDeletePost,
     handleConfirmDeletePost,
-  } = usePostDetail();
+  } = usePostDetail(deleted);
 
   if (isError)
     return (
@@ -58,9 +67,16 @@ function PostDetailContent() {
       >
         <span aria-hidden="true">←</span> 게시판
       </Link>
-      {isOffline ? (
+      {deleteProgress ? (
+        <p role="status">
+          {deleteProgress === 'paused'
+            ? '연결되면 게시글 삭제를 요청합니다.'
+            : '게시글을 삭제하는 중입니다.'}
+        </p>
+      ) : isOffline ? (
         <p role="status">네트워크에 연결되면 게시글을 불러옵니다.</p>
-      ) : (
+      ) : null}
+      {!isOffline && (
         <PostDetail post={post} isLoading={isFetching || isLoading} />
       )}
 

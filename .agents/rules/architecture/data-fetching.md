@@ -12,6 +12,20 @@ paths:
 > 대상: **TanStack Query v5** + `src/shared/lib/api.ts`의 `fetchApi` 래퍼
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
 
+<!-- kit-only:start -->
+
+## Admin의 두 가지 저장 방식
+
+목록 조건과 상세 대상은 React Router의 URL에 둔다. 기본 모드에서는 `src/shared/ui/data-list/`가 입력 데이터에서 조건을 적용하고 TanStack Table로 정렬과 페이지를 계산한다. 더 보기는 화면에 표시할 행을 누적한다.
+
+`entities/member`와 `entities/post`가 `shared/lib/collection.ts`로 같은 출처의 패키지별 `localStorage`에 접근한다. Zod로 읽기와 쓰기 형식을 검사하고 저장 직전에 최신 값을 읽는다. 손상된 값은 자동으로 덮어쓰지 않는다.
+
+API 모드에서는 `src/features/session-access`가 세션을 확인한 뒤 관리 화면을 연다. `src/shared/api/admin.ts`에서 같은 출처로 요청한다. `src/entities/*/api`는 도메인 스키마를 지정하고, `src/shared/api/resource.ts`는 서버의 응답과 행 버전을 검증한다. 목록 조건이나 화면이 바뀌면 이전 조회를 취소한다. 세션·목록·상세 조회는 응답 본문까지 15초로 제한한다. 변경 요청은 시간 제한이나 자동 재시도를 적용하지 않는다. 변경이 성공하면 해당 목록에 알려 새로 조회한다. 상세 화면을 이미 닫았어도 목록은 갱신한다.
+
+서버가 검색과 정렬을 마친 뒤 한 페이지를 반환하며, `DataList`는 해당 행을 다시 자르지 않는다. `src/app/api/`의 옵션과 오류 처리는 [독립 앱에 포함하는 API 계약](../../../packages/cli/template-assets/admin/rules/architecture/data-fetching.md)에 정리한다. 아래의 서버 액션·Query 규칙은 Next.js 앱에 적용한다.
+
+<!-- kit-only:end -->
+
 ## 1. 계층 분리
 
 | 경계                   | 사용 수단                                                                |
@@ -72,7 +86,7 @@ useQuery({ queryKey: ['post', { id, userId }], ... });
 
 <!-- kit-only:start -->
 
-Playground의 게시글 변경은 `@entities/post`의 `invalidatePostQueries`를 사용한다. 삭제 시에는 `deleted: true`를 전달해 사라진 글의 상세를 다시 요청하지 않는다.
+Playground의 게시글 변경은 `@entities/post`의 `invalidatePostQueries`를 사용한다. 삭제 시에는 `deleted: true`를 전달한다. 같은 글의 진행 중인 조회를 취소하고 모든 계정의 기존 상세 캐시를 `null`로 비운 뒤 무효화한다. 삭제가 진행 중일 때 요청을 보낸 화면에서는 수정 링크를 숨기고 삭제 버튼에 포커스를 유지한 채 중복 요청을 막는다. 같은 글을 다시 연 화면에서는 본문과 편집 버튼을 숨긴다. 두 화면 모두 삭제를 위해 연결을 기다리는 상태와 요청을 처리 중인 상태를 구분해 표시한다. 실패하면 다시 표시하고 성공하면 추가 조회 없이 글이 없음을 알린다. 같은 방문에서 세션 확인이 끝나도 삭제 상태를 유지하고, 다음 방문에서는 다시 조회한다. 삭제 요청을 보낸 화면만 이동한다.
 
 ```ts
 // src/features/post-create/model/useCreatePost.ts

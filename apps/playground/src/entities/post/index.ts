@@ -16,7 +16,10 @@ export { POST_FORM_DEFAULT_VALUES, PostFormSchema } from './model/form';
 export { invalidatePostQueries } from './model/invalidatePostQueries';
 export type { PostType } from './model/types';
 export { PostTypeSchema } from './model/types';
-export { default as useDeletePost } from './model/useDeletePost';
+export {
+  useDeletedDuringVisit,
+  default as useDeletePost,
+} from './model/useDeletePost';
 export { default as ButtonBox } from './ui/Form/ButtonBox';
 export { default as IsOpenCheckbox } from './ui/Form/IsOpenCheckbox';
 export { default as PostForm } from './ui/Form/PostForm';
