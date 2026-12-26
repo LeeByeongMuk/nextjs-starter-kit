@@ -298,6 +298,21 @@ function noticeRequirements({ template, options }, files) {
   }
 }
 
+function checkVendors({ target, template, options }, vendors, declared, check) {
+  for (const vendor of vendors) {
+    const id = '@frontend-kit/' + vendor;
+    const path = 'vendor/' + vendor;
+    const manifest = inspect(target, path + '/package.json', true);
+    if (vendor === 'core' && (options.notices || template === 'admin'))
+      check(
+        'vendor/core/package.json · @frontend-kit/core/notices 공개 경로',
+        manifest?.exports?.['./notices'] === './src/notices.ts'
+      );
+    if (declared[id] !== 'file:' + path || manifest?.name !== id)
+      check(path + '/package.json · 로컬 패키지 연결을 확인하세요.', false);
+  }
+}
+
 /** 앱 코드와 설치 스크립트를 실행하지 않고 생성 설정과 파일을 대조한다. */
 export function doctor(project, tools) {
   const { target, template, name } = project;
@@ -340,20 +355,7 @@ export function doctor(project, tools) {
     lines.push(
       '안내 · 현재 Admin은 공지 API에 @frontend-kit/core를 사용합니다. 이전 킷으로 만든 앱은 당시의 CLI로 확인하거나 preset save로 설정을 저장해 새 폴더에 생성하세요.'
     );
-  for (const vendor of vendors) {
-    const id = '@frontend-kit/' + vendor;
-    const path = 'vendor/' + vendor;
-    const manifest = inspect(target, path + '/package.json', true);
-    if (vendor === 'core' && (project.options.notices || template === 'admin'))
-      check(
-        'vendor/core/package.json · @frontend-kit/core/notices 공개 경로',
-        manifest?.exports?.['./notices'] === './src/notices.ts'
-      );
-    if (declared[id] !== 'file:' + path || manifest?.name !== id)
-      lines.push(
-        '! ' + path + '/package.json · 로컬 패키지 연결을 확인하세요.'
-      );
-  }
+  checkVendors(project, vendors, declared, check);
   const missing = files.filter(file => !inspect(target, file));
   const absent = dependencies.filter(key => !text(declared[key]));
   const invalid = scripts
