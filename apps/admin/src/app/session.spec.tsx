@@ -556,6 +556,49 @@ function listenForLogout() {
     );
 }
 
+test.each([true, false])(
+  '다른 탭에서 관리자로 다시 로그인하면 같은 서버에서만 편집을 이어간다 (동일 %s)',
+  async same => {
+    const notify = listenForLogout();
+    const expiresAt = Date.now() + 60000;
+    const current = {
+      authenticated: true,
+      role: 'admin',
+      expiresAt,
+      draftScope: randomUUID(),
+    };
+    const next = {
+      ...current,
+      expiresAt: expiresAt + 1,
+      draftScope: same ? current.draftScope : randomUUID(),
+    };
+    fetchApi
+      .mockResolvedValueOnce(Response.json(current))
+      .mockResolvedValueOnce(Response.json(next));
+    visit();
+    fireEvent.change(await screen.findByLabelText('제목'), {
+      target: { value: '이전 서버의 공지' },
+    });
+    await act(async () => notify(next.expiresAt, false, 'admin'));
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    if (same) {
+      expect(screen.getByLabelText('제목')).toHaveValue('이전 서버의 공지');
+      return;
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '서버가 바뀌었습니다'
+    );
+    expect(screen.queryByLabelText('제목')).toBeNull();
+    fetchApi.mockResolvedValueOnce(Response.json(next));
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: 'example' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    expect(await screen.findByLabelText('제목')).toHaveValue('');
+    expect(screen.queryByDisplayValue('이전 서버의 공지')).toBeNull();
+  }
+);
+
 test('다른 탭의 권한 전환은 작성 화면을 닫고 조회 세션에 초안을 복구하지 않는다', async () => {
   const notify = listenForLogout();
   const expiresAt = Date.now() + 60000;
@@ -568,13 +611,16 @@ test('다른 탭의 권한 전환은 작성 화면을 닫고 조회 세션에 �
   fetchApi
     .mockResolvedValueOnce(Response.json(status))
     .mockResolvedValueOnce(
+      Response.json({ ...status, expiresAt: expiresAt + 1 })
+    )
+    .mockResolvedValueOnce(
       Response.json({ ...status, role: 'viewer', expiresAt: expiresAt + 2 })
     )
     .mockResolvedValueOnce(list([]));
   visit();
   const title = await screen.findByLabelText('제목');
   fireEvent.change(title, { target: { value: '이전 관리자 초안' } });
-  act(() => notify(expiresAt + 1, false, 'admin'));
+  await act(async () => notify(expiresAt + 1, false, 'admin'));
   expect(title).toHaveValue('이전 관리자 초안');
   act(() => notify(expiresAt + 2, false, 'viewer'));
   expect(screen.getByRole('alert')).toHaveTextContent(

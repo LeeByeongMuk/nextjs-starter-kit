@@ -74,6 +74,11 @@ export default function SessionGate({ children, recovery }: SessionGateProps) {
                   : '로그인 시간이 만료되었습니다. 다시 로그인해 주세요.'}
               </p>
             )}
+            {state === 'restarted' && (
+              <p role="alert" className="mb-4 text-danger">
+                연결한 서버가 바뀌었습니다. 다시 로그인해 주세요.
+              </p>
+            )}
             {state === 'signedOut' && (
               <p role="status" className="mb-4">
                 로그아웃했습니다.

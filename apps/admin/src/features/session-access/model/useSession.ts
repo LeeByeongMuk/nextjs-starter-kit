@@ -15,15 +15,9 @@ import { type SessionRes, SessionResSchema } from '../api/types';
 export const LogoutContext = createContext<(() => Promise<void>) | null>(null);
 
 type ActiveSession = Extract<SessionRes, { authenticated: true }>;
+type EndReason = 'expired' | 'signedOut' | 'failed' | 'changed' | 'restarted';
 type SessionState =
-  | 'checking'
-  | 'suspended'
-  | 'failed'
-  | 'anonymous'
-  | 'expired'
-  | 'signedOut'
-  | 'changed'
-  | ActiveSession;
+  'checking' | 'suspended' | 'anonymous' | EndReason | ActiveSession;
 
 async function session(options: RequestInit): Promise<SessionRes> {
   return SessionResSchema.parse(await requestAdmin('/session', options));
@@ -43,10 +37,7 @@ export function useSession(recovery: SessionRecovery) {
   const channel = useRef<BroadcastChannel | null>(null);
 
   const close = useCallback(
-    (
-      reason: 'expired' | 'signedOut' | 'failed' | 'changed',
-      discard = false
-    ) => {
+    (reason: EndReason, discard = false) => {
       const requested =
         signingOut.current && signingOut.current === pending.current;
       if (requested) {
@@ -120,7 +111,7 @@ export function useSession(recovery: SessionRecovery) {
 
   useLayoutEffect(() => {
     let recheck: AbortController | undefined;
-    async function confirmLogout(current: ActiveSession, uncertain: boolean) {
+    async function confirmSession(current: ActiveSession, uncertain: boolean) {
       recheck?.abort();
       recheck = new AbortController();
       const { signal } = recheck;
@@ -129,8 +120,14 @@ export function useSession(recovery: SessionRecovery) {
         const result = await session({ signal }).catch(() => null);
         if (signal.aborted || active.current !== current) return;
         if (result) {
-          if (result.authenticated && result.role !== current.role)
-            return close('changed');
+          if (result.authenticated) {
+            if (result.role !== current.role) return close('changed');
+            if (
+              result.role === 'admin' &&
+              result.draftScope !== current.draftScope
+            )
+              return close('restarted', true);
+          }
           // 폐기 응답을 잃은 사이 다른 탭이 새 쿠키로 로그인했을 수 있다.
           if (
             !result.authenticated ||
@@ -152,13 +149,11 @@ export function useSession(recovery: SessionRecovery) {
         const current = active.current;
         if (message.type === 'login') {
           if (message.role !== 'admin' && message.role !== 'viewer') return;
-          if (
-            current &&
-            current.role !== message.role &&
-            current.expiresAt < message.expiresAt
-          )
-            close('changed');
-          else if (
+          if (current && current.expiresAt < message.expiresAt) {
+            if (current.role !== message.role) close('changed');
+            else if (current.role === 'admin')
+              void confirmSession(current, false);
+          } else if (
             !current &&
             pending.current &&
             !pending.current.signal.aborted
@@ -169,7 +164,8 @@ export function useSession(recovery: SessionRecovery) {
         if (message.type !== 'logout') return;
         if (current && current.expiresAt <= message.expiresAt)
           close('signedOut');
-        else if (current) void confirmLogout(current, message.recheck === true);
+        else if (current)
+          void confirmSession(current, message.recheck === true);
         // 조회·로그인 응답보다 먼저 도착한 로그아웃은 응답의 만료 시각과 대조한다.
         else if (pending.current && !pending.current.signal.aborted) {
           revocation.current.through = Math.max(
@@ -182,7 +178,7 @@ export function useSession(recovery: SessionRecovery) {
     }
     function checkAccess() {
       if (!channel.current && active.current && !signingOut.current)
-        void confirmLogout(active.current, false);
+        void confirmSession(active.current, false);
     }
     function suspend(event: PageTransitionEvent) {
       if (!event.persisted) return;
