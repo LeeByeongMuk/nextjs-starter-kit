@@ -132,6 +132,16 @@ export function matchPrevious(project, updated, original, base) {
     return;
   }
   original.set(fsd, previous);
+  if (options.ui === 'base') {
+    const dialog = 'vendor/ui/src/Dialog.tsx';
+    if (!read(target, dialog).equals(original.get(dialog)))
+      restoreGroup(
+        original,
+        target,
+        [dialog],
+        '78ba830a4bf7fee404802f3650bf0eb13c5b6a7953a6ee29d39637fa38f42e50'
+      );
+  }
   restoreNotices(original, project);
   restoreA2ui(original, project, base);
 }

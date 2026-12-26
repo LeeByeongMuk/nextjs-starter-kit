@@ -492,6 +492,32 @@ test.each(['next', 'mobile'])(
   60000
 );
 
+test('이전 Base UI 대화상자는 직접 수정하지 않은 원본만 갱신한다', async () => {
+  create('next', '--ui', 'base');
+  const fsd = 'vendor/eslint-config/fsd.mjs';
+  writeFileSync(
+    file(fsd),
+    read(fsd).toString().replace("          '@frontend-kit/core/board',\n", '')
+  );
+  const dialog = 'vendor/ui/src/Dialog.tsx';
+  const previous = read(dialog)
+    .toString()
+    .replace(/function labelFocusGuards\([\s\S]*?\n\}\n\n/, '')
+    .replace('          ref={labelFocusGuards}\n', '');
+  writeFileSync(file(dialog), previous + '\n');
+  const edited = files();
+  await expect(run('add', target, 'assistant')).rejects.toThrow(dialog);
+  expectUnchanged(edited);
+
+  writeFileSync(file(dialog), previous);
+  const before = files();
+  const plan = await run('add', target, 'assistant', '--dry-run');
+  expect(plan.lines.join('\n')).toContain(dialog);
+  expectUnchanged(before);
+  await run('add', target, 'assistant');
+  expectCreated('next', '--ui', 'base', '--assistant');
+}, 60000);
+
 test('이전 Webpack 설정을 수정했으면 호환 처리와 나머지 변경을 모두 중단한다', async () => {
   const flags = ['--bundler', 'webpack'];
   const project = create('next', ...flags, '--a2ui');
