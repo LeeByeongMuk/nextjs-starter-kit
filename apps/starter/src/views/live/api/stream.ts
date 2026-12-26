@@ -45,7 +45,9 @@ export function openNoticeStream(request: Request) {
   const encoder = new TextEncoder();
   const stop = new AbortController();
   const signal = AbortSignal.any([request.signal, stop.signal]);
-  const cursor = request.headers.get('last-event-id');
+  const cursor =
+    request.headers.get('last-event-id') ??
+    new URL(request.url).searchParams.get('after');
   let id = cursor && /^[1-9]\d{0,8}$/.test(cursor) ? Number(cursor) : 0;
   let previous = '';
   const stream = new ReadableStream({

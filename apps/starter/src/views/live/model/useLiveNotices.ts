@@ -1,5 +1,5 @@
 import type { NoticeSummary } from '@frontend-kit/core/notices';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { LiveListResSchema } from '../api/types';
 
@@ -12,12 +12,16 @@ interface Feed {
 export function useLiveNotices() {
   const [feed, setFeed] = useState<Feed>({ status: 'connecting', items: [] });
   const [session, setSession] = useState(1);
+  const cursor = useRef('');
 
   useEffect(() => {
     if (!session) return;
     let source: EventSource;
     try {
-      source = new EventSource('/api/live');
+      // 수동 재연결은 EventSource가 이전 연결의 Last-Event-ID를 보내지 않는다.
+      source = new EventSource(
+        cursor.current ? `/api/live?after=${cursor.current}` : '/api/live'
+      );
     } catch {
       const failed = window.setTimeout(() => {
         setFeed({ status: 'closed', items: [] });
@@ -39,6 +43,8 @@ export function useLiveNotices() {
       try {
         if (previous === event.data) return;
         const { items } = LiveListResSchema.parse(JSON.parse(event.data));
+        if (/^[1-9]\d{0,8}$/.test(event.lastEventId))
+          cursor.current = event.lastEventId;
         previous = event.data;
         setFeed({ status: 'connected', items });
       } catch {

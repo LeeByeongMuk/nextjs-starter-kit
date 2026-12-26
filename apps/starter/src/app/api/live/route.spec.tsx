@@ -43,6 +43,12 @@ test('예시 공지는 별도 API 없이 도착하며 다시 연결하면 최신
   ).body!.getReader();
   expect(await read(resumed)).toEqual(latest);
   await resumed.cancel();
+  const manual = GET(new Request(url + '&after=2')).body!.getReader();
+  expect(await read(manual)).toEqual(latest);
+  await manual.cancel();
+  const bad = GET(new Request(url + '&after=bad')).body!.getReader();
+  expect((await read(bad)).items).toHaveLength(1);
+  await bad.cancel();
   expect(fetch).not.toHaveBeenCalled();
 });
 
