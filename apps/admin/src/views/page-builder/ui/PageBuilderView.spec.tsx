@@ -121,6 +121,28 @@ test('이미 반영된 입력을 복구할 때는 최신 버전으로 다음 편
   expect(await screen.findByText('초안을 저장했습니다.')).toBeVisible();
 });
 
+test('게시 확인 중인 편집기에만 실행 취소와 다시 실행을 막는다', async () => {
+  visit();
+  const field = await title();
+  const edit = (inputType: string) =>
+    fireEvent(
+      field,
+      new InputEvent('beforeinput', {
+        bubbles: true,
+        cancelable: true,
+        inputType,
+      })
+    );
+  await change('검토한 구성');
+  expect(edit('historyUndo')).toBe(true);
+  click('게시');
+  expect(edit('historyUndo')).toBe(false);
+  expect(edit('historyRedo')).toBe(false);
+  confirm('취소');
+  expect(edit('historyUndo')).toBe(true);
+  expect(edit('historyRedo')).toBe(true);
+});
+
 test('확인한 내용과 다른 입력은 게시하지 않는다', async () => {
   visit();
   await change('검토한 구성');

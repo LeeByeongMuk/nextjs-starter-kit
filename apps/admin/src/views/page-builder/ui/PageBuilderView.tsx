@@ -40,6 +40,17 @@ function confirmationText(pending: Confirmation) {
   };
 }
 
+function lockEditorHistory(container: HTMLDivElement | null) {
+  if (!container) return;
+  // WebKit은 확인창에 초점이 있어도 이전 입력란으로 실행 취소를 보낸다.
+  function guard(event: InputEvent) {
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo')
+      event.preventDefault();
+  }
+  container.addEventListener('beforeinput', guard);
+  return () => container.removeEventListener('beforeinput', guard);
+}
+
 function useEditorShortcuts(blocked: boolean) {
   useLayoutEffect(() => {
     function guard(event: KeyboardEvent) {
@@ -131,7 +142,7 @@ function Workspace({ session, reload }: WorkspaceProps) {
           12개까지 넣을 수 있습니다.
         </p>
       )}
-      <div inert={blocked}>
+      <div inert={blocked} ref={blocked ? lockEditorHistory : undefined}>
         <BoardEditor
           key={workspace.version}
           initial={editor.initial}
