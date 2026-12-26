@@ -21,9 +21,9 @@
   min-height: 3rem;
   border: 1px solid var(--line);
   border-radius: 0.25rem;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
 }
 
 .submit {

@@ -68,8 +68,16 @@ export const metadata = { title: 'A2UI 게시글 검색' };
   replace(
     files,
     layout,
-    /^( *)\{children\}$/m,
-    (line, indent) => navigation.replace(/^/gm, indent) + '\n' + line
+    /^( *)<main\s+id="main-content"\s+tabIndex=\{-1\}\s+(className=(?:"[^"]+"|\{styles\.main\}))\s*>\n( *)\{children\}\n *<\/main>/m,
+    (_, outer, className, inner) =>
+      [
+        outer + '<div ' + className + '>',
+        navigation.replace(/^/gm, inner),
+        inner + '<main id="main-content" tabIndex={-1}>',
+        inner + '  {children}',
+        inner + '</main>',
+        outer + '</div>',
+      ].join('\n')
   );
   if (extension) {
     append(
