@@ -2,7 +2,7 @@ import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { parseOptions, templates } from './options.mjs';
+import { featureLabels, parseOptions, templates } from './options.mjs';
 import { readConfig } from './readConfig.mjs';
 
 const metadata = '.frontend-kit.json';
@@ -18,8 +18,9 @@ const reusable = {
   style: '--style',
   ui: '--ui',
   bundler: '--bundler',
-  a2ui: '--a2ui',
-  notices: '--notices',
+  ...Object.fromEntries(
+    Object.keys(featureLabels).map(key => [key, `--${key}`])
+  ),
   platforms: '--platforms',
   delivery: '--delivery',
   eas: '--eas',
@@ -66,7 +67,7 @@ function optionFlags({ template, options }) {
   for (const [key, flag] of Object.entries({ ...reusable, ...identities })) {
     if (!Object.hasOwn(options, key)) continue;
     const value = options[key];
-    if (key === 'a2ui' || key === 'notices') {
+    if (Object.hasOwn(featureLabels, key)) {
       if (typeof value !== 'boolean') invalid();
       if (value) flags.push(flag);
     } else {

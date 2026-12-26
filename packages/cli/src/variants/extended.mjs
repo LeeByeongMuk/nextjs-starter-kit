@@ -1,4 +1,4 @@
-import { adaptAdminPortalTests } from './webui.mjs';
+import { adaptAdminPortalTests, splitAdminUi } from './webui.mjs';
 
 const dependencies = {
   antd: { antd: '6.7.5' },
@@ -24,34 +24,34 @@ function baseControl(files, name) {
   );
 }
 
-function splitAdminUi(files, ui) {
-  const scope =
-    ui === 'antd'
-      ? '(antd|@ant-design|@rc-component)'
-      : '@(base-ui|floating-ui)';
+function controlLiveInput(files) {
+  const path = 'src/views/live/ui/PreferencesForm.tsx';
   replace(
     files,
-    'vite.config.ts',
-    "build: { outDir: api ? 'out/api' : 'build' },",
-    String.raw`build: {
-      outDir: api ? 'out/api' : 'build',
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [
-              {
-                name: 'react',
-                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-              },
-              {
-                name: '${ui}',
-                test: /node_modules[\\/]${scope}[\\/]/,
-              },
-            ],
-          },
-        },
-      },
-    },`
+    path,
+    "import { FormProvider, useFormContext, useWatch } from 'react-hook-form';",
+    `import {
+  FormProvider,
+  useController,
+  useFormContext,
+  useWatch,
+} from 'react-hook-form';`
+  );
+  replace(
+    files,
+    path,
+    '  const scope = useWatch',
+    `  const { field: keyword } = useController<PreferencesInput, 'keyword'>({
+    name: 'keyword',
+    defaultValue: '',
+  });
+  const scope = useWatch`
+  );
+  replace(
+    files,
+    path,
+    '...register(field.name),',
+    "...(field.type === 'text' ? keyword : register(field.name)),"
   );
 }
 
@@ -254,6 +254,7 @@ export function applyExtended({ template, options, files, manifest, asset }) {
     files.set('vendor/ui/src/Input.tsx', read('Input.tsx'));
     antProvider(files, template, manifest);
     if (template === 'next') {
+      if (options.live) controlLiveInput(files);
       controlledField(files, 'src/views/home/ui/ProjectNameForm.tsx', 'name');
     } else {
       controlledField(files, 'src/features/member-edit/ui/MemberForm.tsx');

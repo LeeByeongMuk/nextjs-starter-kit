@@ -1,0 +1,24 @@
+{
+  "views/board/ui/BoardContent": {
+    "board": "grid min-w-0 gap-9 wrap-anywhere break-keep",
+    "title": "text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.5rem]",
+    "banner": "rounded-xl bg-accent-soft p-6",
+    "message": "py-1",
+    "heading": "text-xl leading-snug font-bold tracking-tight text-ink",
+    "body": "mt-2 leading-[1.9] whitespace-pre-wrap text-ink",
+    "listTitle": "mb-3 text-xl font-bold tracking-tight",
+    "list": "divide-y divide-line border-y border-line",
+    "row": "relative flex flex-col gap-1 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6",
+    "link": "leading-relaxed font-semibold text-ink underline-offset-4 after:absolute after:inset-0 hover:text-accent hover:underline focus-visible:underline",
+    "date": "shrink-0 text-sm whitespace-nowrap text-muted tabular-nums",
+    "empty": "border-y border-line py-6 text-muted",
+    "destination": "inline-flex min-h-12 max-w-full items-center justify-self-start rounded bg-accent px-5 py-2 font-semibold text-inverse hover:bg-accent-hover",
+    "toolbar": "mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3",
+    "home": "inline-flex min-h-11 items-center font-semibold text-accent underline-offset-4 hover:underline",
+    "refresh": "min-h-11 font-semibold text-accent underline-offset-4 hover:underline disabled:text-muted",
+    "preview": "mb-5 leading-relaxed text-muted",
+    "errorTitle": "text-2xl font-bold",
+    "errorHint": "mt-3 leading-relaxed text-muted",
+    "notices": "mt-4 inline-flex min-h-11 items-center text-accent underline"
+  }
+}

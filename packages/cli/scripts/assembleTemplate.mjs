@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { templates, templateSegments } from '../src/createProject.mjs';
 import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
-import { mcpFiles, mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
+import { mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
 import { noticeFiles } from '../src/variants/notices.mjs';
-import { liveFiles } from '../src/variants/surfaces.mjs';
-import { boardFiles, detachBoard } from './boardTemplate.mjs';
+import { surfaces } from '../src/variants/surfaces.mjs';
+import { detachBoard } from './boardTemplate.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -485,7 +485,12 @@ function standardFiles(files, root, template) {
 }
 
 const web = {
-  a2ui: ['A2uiView.module.css', 'bindings.json', 'catalog.module.css'],
+  a2ui: [
+    'A2uiView.module.css',
+    'bindings.json',
+    'catalog.module.css',
+    'zod.cjs',
+  ],
   extended: [
     'antd/Button.tsx',
     'antd/Dialog.spec.tsx',
@@ -612,6 +617,7 @@ const variantAssets = {
 
 // 설치된 node_modules 없이도 npm이 선택한 패키지만 다시 잠글 수 있게 한다.
 function selectionRegistry(root, template, base) {
+  const result = {};
   if (template === 'mobile') {
     const registry = readJson(
       root,
@@ -620,29 +626,34 @@ function selectionRegistry(root, template, base) {
     for (const name of ['nativewind', 'uniwind', 'react-native-paper']) {
       validateRecords(registry[name]);
     }
-    return registry;
+    Object.assign(result, registry);
   }
   const { packages } = readJson(root, 'package-lock.json');
-  const result = {};
-  const dependencies = [
-    'sass',
-    '@radix-ui/react-slot',
-    '@radix-ui/react-dialog',
-    '@mui/material',
-    '@emotion/react',
-    '@emotion/styled',
-    'antd',
-    '@ant-design/cssinjs',
-    '@base-ui/react',
-    '@a2ui/react',
-    '@a2ui/web_core',
-  ];
+  const dependencies =
+    template === 'mobile'
+      ? []
+      : [
+          'sass',
+          '@radix-ui/react-slot',
+          '@radix-ui/react-dialog',
+          '@mui/material',
+          '@emotion/react',
+          '@emotion/styled',
+          'antd',
+          '@ant-design/cssinjs',
+          '@base-ui/react',
+          '@a2ui/react',
+          '@a2ui/web_core',
+        ];
   if (template === 'next')
     dependencies.push(
       '@mui/material-nextjs',
       '@emotion/cache',
       '@ant-design/nextjs-registry'
     );
+  for (const item of Object.values(surfaces(template))) {
+    dependencies.push(...(item.packages ?? []), ...(item.dev ?? []));
+  }
   for (const name of dependencies) {
     const records = {};
     function visit(path) {
@@ -684,32 +695,31 @@ function selectionRegistry(root, template, base) {
 
 function selectionAssets(template, root) {
   const assets = {};
-  if (template === 'admin') {
-    for (const path of mcpFiles) {
-      assets[path] = readTemplateFile(root, `apps/admin/${path}`).toString(
+  for (const [key, item] of Object.entries(surfaces(template))) {
+    for (const path of item.files) {
+      let source = `${targets[template].app}/${path}`;
+      if (path === 'vendor/core/src/board.ts')
+        source = 'packages/core/src/board.ts';
+      if (key === 'assistant' || key === 'openui')
+        source =
+          'apps/playground/' + path.replace('src/app/', 'src/app/(domain)/');
+      assets[item.prefix + path] = readTemplateFile(root, source).toString(
         'base64'
       );
     }
-  }
-  if (template === 'next') {
-    for (const path of liveFiles) {
-      assets[`live/${path}`] = readTemplateFile(
-        root,
-        `apps/starter/${path}`
-      ).toString('base64');
+    if (item.modules?.length) {
+      const names = [
+        'bindings.json',
+        ...item.modules.map(entry => entry.split('/').at(-1) + '.module.css'),
+      ];
+      for (const name of names) {
+        const path = `styles/${key}/${name}`;
+        assets[path] = readTemplateFile(
+          root,
+          'packages/cli/template-assets/variants/' + path
+        ).toString('base64');
+      }
     }
-  }
-  if (boardFiles[template]) {
-    for (const path of boardFiles[template]) {
-      assets[`board/${path}`] = readTemplateFile(
-        root,
-        `${targets[template].app}/${path}`
-      ).toString('base64');
-    }
-    assets['board/vendor/core/src/board.ts'] = readTemplateFile(
-      root,
-      'packages/core/src/board.ts'
-    ).toString('base64');
   }
   if (template !== 'mobile') {
     for (const path of viewFiles) {

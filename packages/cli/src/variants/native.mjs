@@ -139,6 +139,12 @@ function localControls({ files, manifest }) {
         ]);
       } else {
         edit(files, path, [kitUi, sharedUi]);
+        if (path === 'src/views/board/ui/BoardView.tsx') {
+          edit(files, path, [
+            /^(import .+ from '@shared\/ui\/controls';\n)(import type \{ Spec \} from '@json-render\/core';\n[\s\S]*?from '@json-render\/react-native';\n)/m,
+            '$2$1',
+          ]);
+        }
       }
     }
   }

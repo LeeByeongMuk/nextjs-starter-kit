@@ -84,6 +84,8 @@ function app(template, args, vendors, required, files, scripts) {
     const manifest = { ...packages[resolved] };
     if (vendor === 'core' && (project.options.notices || template === 'admin'))
       manifest.exports = { './notices': './src/notices.ts' };
+    if (vendor === 'core' && template === 'admin')
+      manifest.exports['./board'] = './src/board.ts';
     json(resolved + '/package.json', manifest);
   }
   for (const file of ['tsconfig.json', 'eslint.config.mjs', ...files])
@@ -242,6 +244,7 @@ test('Admin SCSS와 A2UI를 검사하고 선택하지 않은 UI 패키지는 요
     [
       'src/styles/globals.css',
       'vendor/core/src/notices.ts',
+      'vendor/core/src/board.ts',
       'index.html',
       'vite.config.ts',
       'src/app/main.tsx',
@@ -251,6 +254,7 @@ test('Admin SCSS와 A2UI를 검사하고 선택하지 않은 UI 패키지는 요
       'src/shared/ui/controls/Button.tsx',
       'src/views/a2ui/index.ts',
       'src/views/a2ui/ui/catalog.tsx',
+      'scripts/a2ui-zod.cjs',
       'src/views/a2ui/ui/A2uiView.tsx',
       'src/views/a2ui/model/messages.ts',
     ],

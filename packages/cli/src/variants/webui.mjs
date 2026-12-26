@@ -216,22 +216,52 @@ function adaptPortals({ template, files }) {
   );
 }
 
-function splitAdminUi({ files, options: { ui } }) {
-  const scope = ui === 'mui' ? '(mui|emotion)' : 'radix-ui';
+/** 편집기가 사용하는 청크 분할을 유지하면서 선택한 UI 라이브러리만 분리한다. */
+export function splitAdminUi(files, ui) {
+  const scopes = {
+    shadcn: '@radix-ui',
+    mui: '@(mui|emotion)',
+    antd: '(antd|@ant-design|@rc-component)',
+    base: '@(base-ui|floating-ui)',
+  };
+  const groups = [];
+  if (ui === 'antd' || ui === 'base')
+    groups.push(['react', '(react|react-dom|scheduler)']);
+  groups.push([ui, scopes[ui]]);
+  addAdminChunks(files, groups);
+}
+
+export function addAdminChunks(files, groups) {
+  const path = 'vite.config.ts';
+  const editor = files.get(path).toString().includes("name: 'editor-text'");
+  const chunks = groups
+    .map(
+      ([name, pattern]) => String.raw`              {
+                name: '${name}',${editor || name === 'zod' ? '\n                entriesAware: true,' : ''}
+                test: /node_modules[\\/]${pattern}[\\/]/,
+              },`
+    )
+    .join('\n');
+  if (files.get(path).toString().includes('codeSplitting: {')) {
+    replace(
+      files,
+      path,
+      '            groups: [\n',
+      `            groups: [\n${chunks}\n`
+    );
+    return;
+  }
   replace(
     files,
-    'vite.config.ts',
+    path,
     "build: { outDir: api ? 'out/api' : 'build' },",
-    String.raw`build: {
+    `build: {
       outDir: api ? 'out/api' : 'build',
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
-              {
-                name: '${ui}',
-                test: /node_modules[\\/]@${scope}[\\/]/,
-              },
+${chunks}
             ],
           },
         },
@@ -289,7 +319,8 @@ export function applyWebUi(context) {
   );
   if (ui === 'mui') addMaterial(context);
   else addShadcn(context);
-  if (context.template === 'admin') splitAdminUi(context);
+  if (context.template === 'admin')
+    splitAdminUi(context.files, context.options.ui);
   adaptPortals(context);
   addGuide(context);
 }

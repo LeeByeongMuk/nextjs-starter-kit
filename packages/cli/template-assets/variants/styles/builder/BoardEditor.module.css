@@ -1,0 +1,236 @@
+.editor {
+  container-type: inline-size;
+  --puck-font-family: var(--font-sans);
+  --puck-color-interactive: var(--accent);
+  --puck-color-selection-border: var(--accent);
+  --puck-color-focus-ring: var(--accent);
+  --puck-actionbar-action-space: 14px;
+  --puck-actionbar-color-bg: var(--ink);
+  --puck-actionbar-color-text: var(--surface);
+}
+
+.layout {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0.5rem;
+}
+
+.panel {
+  min-width: 0;
+}
+
+.header,
+.previewHeader,
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header,
+.previewHeader {
+  margin-bottom: 0.5rem;
+}
+
+.previewHeader {
+  flex-wrap: wrap;
+}
+
+.heading,
+.label {
+  font-weight: 600;
+}
+
+.blockCount,
+.handle,
+.help,
+.label,
+.remove,
+.viewport {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.blockCount {
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui {
+  display: flex;
+}
+
+.iconButton {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.25rem;
+  color: var(--muted);
+}
+
+.iconButton:enabled:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.iconButton:focus-visible {
+  outline-offset: -2px;
+}
+
+.iconButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.item,
+.canvas,
+.readOnly {
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--surface);
+}
+
+.handle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding-inline-start: 0.25rem;
+}
+
+.disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.draggable {
+  cursor: grab;
+}
+
+.draggable:hover,
+.viewport:hover {
+  color: var(--accent);
+}
+
+.help {
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+
+.selection {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.label {
+  display: block;
+}
+
+.select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  margin-top: 0.25rem;
+  font-weight: 400;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.actions {
+  margin-top: 0.25rem;
+  display: flex;
+  align-items: center;
+}
+
+.remove,
+.viewport {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.25rem;
+}
+
+.remove {
+  margin-inline-start: auto;
+  gap: 0.25rem;
+  color: var(--danger);
+}
+
+.remove:hover {
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+
+.viewport {
+  gap: 0.375rem;
+  color: var(--muted);
+}
+
+.viewport[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.scroll {
+  overflow: auto;
+}
+
+.canvas,
+.readOnly {
+  margin-inline: auto;
+}
+
+.canvas {
+  min-height: 24rem;
+}
+
+.mobile {
+  max-width: 390px;
+}
+
+.desktop {
+  min-width: 32rem;
+}
+
+.empty {
+  padding-inline: 1rem;
+  padding-bottom: 1rem;
+  color: var(--muted);
+}
+
+.readOnly {
+  max-width: 760px;
+}
+
+@container (min-width: 32rem) {
+  .desktop {
+    min-width: 0;
+  }
+}
+
+@container (min-width: 48rem) {
+  .layout {
+    grid-template-columns: 17.5rem minmax(0, 1fr);
+  }
+}

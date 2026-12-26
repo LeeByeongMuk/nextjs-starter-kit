@@ -416,3 +416,157 @@ test('실행 파일에서 도움말과 진단 결과에 맞는 종료 코드를 
   expect(call('doctor').status).toBe(1);
   expect(call('add', target, '--install').status).toBe(1);
 }, 30000);
+
+test.each([
+  [
+    'next',
+    ['--style', 'scss', '--ui', 'none', '--bundler', 'webpack'],
+    ['live', 'assistant,openui', 'a2ui,board'],
+  ],
+  ['admin', ['--ui', 'antd'], ['mcp', 'a2ui', 'builder']],
+  [
+    'mobile',
+    ['--style', 'nativewind', '--ui', 'reusables'],
+    ['notices', 'board'],
+  ],
+])(
+  '%s 기능을 나눠 추가한 결과가 처음부터 선택한 앱과 같고 진단과 프리셋을 통과한다',
+  async (template, setup, groups) => {
+    create(template, ...setup);
+    const args = groups
+      .join(',')
+      .split(',')
+      .map(key => '--' + key);
+    for (const group of groups) {
+      const before = files();
+      const plan = await run('add', target, group, '--dry-run');
+      expect(plan.lines[0]).toContain('예정');
+      expectUnchanged(before);
+      await run('add', target, group);
+      const report = await run('doctor', target);
+      expect(report.lines.filter(line => line.startsWith('!'))).toEqual([]);
+    }
+    expectCreated(template, ...setup, ...args);
+    const before = files();
+    expect((await run('add', target, groups.join(','))).lines[0]).toContain(
+      '이미'
+    );
+    expectUnchanged(before);
+    const preset = join(directory, 'options.json');
+    await run('preset', 'save', target, preset);
+    const options = JSON.parse(readFileSync(preset, 'utf8')).options;
+    for (const arg of args) expect(options[arg.slice(2)]).toBe(true);
+    unlinkSync(file(record));
+    await run('adopt', target, '--template', template, ...setup, ...args);
+    expectUnchanged(before);
+  },
+  90000
+);
+
+test.each(['next', 'mobile'])(
+  '%s 이전 기본 앱은 board를 추가할 때 원본인 경계 설정만 갱신한다',
+  async template => {
+    create(template);
+    const config = 'vendor/eslint-config/fsd.mjs';
+    const original = read(config).toString();
+    const previous = original.replace(
+      "          '@frontend-kit/core/board',\n",
+      ''
+    );
+    expect(previous).not.toEqual(original);
+    writeFileSync(file(config), previous + '\n');
+    const before = files();
+    await expect(run('add', target, 'board')).rejects.toThrow(config);
+    expectUnchanged(before);
+    writeFileSync(file(config), previous);
+    const plan = await run('add', target, 'board', '--dry-run');
+    expect(plan.lines.join('\n')).toContain(config);
+    expect(read(config).toString()).toBe(previous);
+    await run('add', target, 'board');
+    expectCreated(template, '--board');
+  },
+  60000
+);
+
+test('이전 Webpack 설정을 수정했으면 호환 처리와 나머지 변경을 모두 중단한다', async () => {
+  const flags = ['--bundler', 'webpack'];
+  const project = create('next', ...flags, '--a2ui');
+  const config = 'next.config.js';
+  const layout = 'src/app/layout.tsx';
+  const script = 'scripts/a2ui-zod.cjs';
+  const base = projectEntries(get('next'), {
+    ...project,
+    options: { ...project.options, a2ui: false },
+  });
+  const webpack = base.find(
+    ({ segments }) => segments.join('/') === config
+  ).content;
+  const fsd = 'vendor/eslint-config/fsd.mjs';
+  writeFileSync(
+    file(fsd),
+    read(fsd).toString().replace("          '@frontend-kit/core/board',\n", '')
+  );
+  writeFileSync(
+    file(layout),
+    read(layout)
+      .toString()
+      .replace('mb-8 flex flex-wrap gap-x-5', 'mb-8 flex gap-5')
+  );
+  writeFileSync(
+    file('README.md'),
+    read('README.md')
+      .toString()
+      .replace(
+        'Vite와 Webpack 앱은 `scripts/a2ui-zod.cjs`에서 SDK가 `ZodEffects`를 참조하기 전에 생성자가 있는지 확인합니다.',
+        'SDK에서 Zod 4에 없는 `ZodEffects`를 참조해 빌드 경고가 표시될 수 있습니다.'
+      )
+  );
+  unlinkSync(file(script));
+  writeFileSync(file(config), webpack.toString() + '\n');
+  const before = files();
+  await expect(run('add', target, 'a2ui')).rejects.toThrow(config);
+  expectUnchanged(before);
+  writeFileSync(file(config), webpack);
+  await run('add', target, 'a2ui');
+  expectCreated('next', ...flags, '--a2ui');
+}, 60000);
+
+test('같은 잠금 파일이어도 설정과 알림 화면이 다르면 생성 기록을 쓰지 않는다', async () => {
+  create('next');
+  unlinkSync(file(record));
+  const before = files();
+  await expect(
+    run('adopt', target, '--template', 'next', '--live')
+  ).rejects.toThrow('src/app/live/page.tsx');
+  expectUnchanged(before);
+  await run('adopt', target, '--template', 'next');
+  await run('add', target, 'live');
+  unlinkSync(file(record));
+  await expect(run('adopt', target, '--template', 'next')).rejects.toThrow(
+    '--live'
+  );
+  expect(existsSync(file(record))).toBe(false);
+  unlinkSync(file('src/app/api/live/route.ts'));
+  await expect(
+    run('adopt', target, '--template', 'next', '--live')
+  ).rejects.toThrow('src/app/api/live/route.ts');
+  expect(existsSync(file(record))).toBe(false);
+}, 60000);
+
+test.each(['', '--mcp'])(
+  'Admin은 편집기 없이도 공개 구성의 파일과 내보내기를 검사한다 %s',
+  async flag => {
+    create('admin', ...(flag ? [flag] : []));
+    const contract = 'vendor/core/src/board.ts';
+    unlinkSync(file(contract));
+    const manifest = json('vendor/core/package.json');
+    delete manifest.exports['./board'];
+    write('vendor/core/package.json', manifest);
+    const report = await run('doctor', target);
+    expect(report.ok).toBe(false);
+    expect(report.lines.join('\n')).toContain(contract);
+    expect(report.lines.join('\n')).toContain(
+      '@frontend-kit/core/board 공개 경로'
+    );
+  }
+);

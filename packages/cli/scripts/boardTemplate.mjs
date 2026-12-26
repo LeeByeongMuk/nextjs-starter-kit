@@ -1,49 +1,3 @@
-export const boardFiles = {
-  admin: [
-    'src/app/api/board.ts',
-    'src/app/api/index.ts',
-    'src/app/api/index.spec.tsx',
-    'src/app/api/session.ts',
-    'src/app/routes.tsx',
-    'src/entities/board/index.ts',
-    'src/entities/board/model/draft.ts',
-    'src/entities/board/model/workspace.ts',
-    'src/entities/board/model/workspace.spec.tsx',
-    'src/views/page-builder/api/board.ts',
-    'src/views/page-builder/index.ts',
-    'src/views/page-builder/lib/editorData.ts',
-    'src/views/page-builder/model/useWorkspace.ts',
-    'src/views/page-builder/ui/BoardBlocks.tsx',
-    'src/views/page-builder/ui/BoardEditor.spec.tsx',
-    'src/views/page-builder/ui/BoardEditor.tsx',
-    'src/views/page-builder/ui/PageBuilderView.spec.tsx',
-    'src/views/page-builder/ui/PageBuilderView.tsx',
-    'src/widgets/admin-navigation/ui/AdminNavigation.tsx',
-    'src/widgets/admin-navigation/ui/ResetSamples.tsx',
-    'vite.config.ts',
-  ],
-  next: [
-    'src/app/board/Board.spec.tsx',
-    'src/app/board/page.tsx',
-    'src/views/board/index.ts',
-    'src/views/board/ui/BoardContent.tsx',
-    'src/views/board/ui/BoardView.tsx',
-    'src/views/notices/ui/Notices.tsx',
-  ],
-  mobile: [
-    'src/app/_layout.tsx',
-    'src/app/board.tsx',
-    'src/app/index.tsx',
-    'src/entities/notice/index.ts',
-    'src/entities/notice/model/useBoard.ts',
-    'src/views/board/index.ts',
-    'src/views/board/ui/BoardView.tsx',
-    'src/views/home/ui/HomeView.tsx',
-    'tests/board.spec.tsx',
-    'tests/read-board.mjs',
-  ],
-};
-
 function replace(files, path, ...rules) {
   let code = files.get(path).toString();
   for (const [from, to = ''] of rules) {
@@ -57,6 +11,9 @@ function replace(files, path, ...rules) {
 
 function detachBuilder(files, manifest) {
   delete manifest.dependencies['@puckeditor/core'];
+  replace(files, 'jest.config.mjs', [
+    /    \/\/ Node 24에서도 .*\n    '\^@dnd-kit\/.*\n/,
+  ]);
   replace(
     files,
     'src/app/api/index.ts',
@@ -123,7 +80,8 @@ export function detachBoard(template, files, manifest) {
       files,
       'src/views/notices/ui/Notices.tsx',
       [/^  \{ href: '\/board', .*\n/m],
-      [/^  \{ href: '\/live', .*\n/m]
+      [/^  \{ href: '\/live', .*\n/m],
+      [/const entryLinks = \[\n  (\{.*\}),\n\];/, 'const entryLinks = [$1];']
     );
     return;
   }

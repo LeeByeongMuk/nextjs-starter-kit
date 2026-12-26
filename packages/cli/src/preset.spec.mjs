@@ -64,8 +64,11 @@ const mobile = [
 test.each([
   ['next'],
   ['next', '--style', 'scss', '--ui', 'none', '--bundler', 'webpack', '--a2ui'],
+  ['next', '--board', '--assistant', '--openui', '--live'],
   ['admin', '--ui', 'shadcn'],
+  ['admin', '--builder', '--mcp'],
   ['mobile'],
+  ['mobile', '--board', '--notices'],
   ['mobile', '--platforms', 'android', '--delivery', 'gradle'],
   mobile,
 ])(
@@ -91,6 +94,25 @@ test.each([
       template: original.template,
       options: original.options,
     });
+  }
+);
+
+test.each([
+  ['next', '--board', '--assistant', '--openui', '--live'],
+  ['admin', '--builder', '--mcp'],
+  ['mobile', '--board'],
+])(
+  '%s 프리셋의 선택 기능을 복원하고 같은 기능의 재지정을 거부한다',
+  (template, ...flags) => {
+    const original = project(template, ...flags);
+    writeFileSync(preset, presetBytes(original));
+    const args = ['--preset', preset];
+    expect(parseOptions(expandPreset(args), 'new-app').options).toEqual(
+      original.options
+    );
+    for (const flag of flags) {
+      expect(() => expandPreset([...args, flag])).toThrow('중복');
+    }
   }
 );
 
@@ -182,6 +204,10 @@ test('형식 오류와 허용하지 않은 설정의 값을 오류 메시지에 
     JSON.stringify({ ...raw, template: 'discard-me' }),
     JSON.stringify({ ...raw, options: [] }),
     JSON.stringify({ ...raw, options: { ...raw.options, a2ui: 'false' } }),
+    JSON.stringify({ ...raw, options: { ...raw.options, board: true } }),
+    JSON.stringify({ ...raw, options: { ...raw.options, builder: true } }),
+    JSON.stringify({ ...raw, options: { ...raw.options, live: 'true' } }),
+    JSON.stringify({ ...raw, options: { ...raw.options, assistant: false } }),
     JSON.stringify({
       ...raw,
       options: { ...raw.options, style: ['tailwind'] },

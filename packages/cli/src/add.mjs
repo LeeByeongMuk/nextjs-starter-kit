@@ -2,8 +2,10 @@ import { join } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import { projectEntries } from './createProject.mjs';
+import { matchPrevious } from './matchPrevious.mjs';
 import {
   availableDelivery,
+  availableFeatures,
   choice,
   easLabels,
   parseOptions,
@@ -43,15 +45,20 @@ export function additions(project, args) {
     throw new Error(
       '추가할 기능을 쉼표로 구분하고 --eas는 한 번만 지정하세요.'
     );
-  const supported =
-    template === 'mobile'
-      ? availableDelivery(options.platforms)
-      : { a2ui: 'A2UI' };
-  if (template !== 'admin') supported.notices = '공지사항';
-  const features = choice('add', positionals[0], supported, true);
-  if (features.includes('notices')) next.notices = true;
+  const supported = availableFeatures(template);
+  const delivery =
+    template === 'mobile' ? availableDelivery(options.platforms) : {};
+  const features = choice(
+    'add',
+    positionals[0],
+    { ...supported, ...delivery },
+    true
+  );
+  for (const key of features) {
+    if (Object.hasOwn(supported, key)) next[key] = true;
+  }
   if (template === 'mobile') {
-    const tools = features.filter(feature => feature !== 'notices');
+    const tools = features.filter(key => Object.hasOwn(delivery, key));
     next.delivery = union(options.delivery, tools);
     if (values.eas) {
       if (!tools.includes('eas'))
@@ -61,10 +68,7 @@ export function additions(project, args) {
         choice('eas', values.eas[0], easLabels, true)
       );
     }
-  } else {
-    if (values.eas) throw new Error('--eas는 모바일에서만 지원합니다.');
-    if (features.includes('a2ui')) next.a2ui = true;
-  }
+  } else if (values.eas) throw new Error('--eas는 모바일에서만 지원합니다.');
   const flags = projectFlags({ ...project, options: next });
   return {
     updated: { ...project, ...parseOptions(flags, name) },
@@ -117,35 +121,56 @@ function preserveScripts(before, after, current) {
   };
 }
 
+function planChanges(project, updated, snapshot, current) {
+  const original = entries(snapshot, project);
+  const next = isDeepStrictEqual(project.options, updated.options)
+    ? new Map(original)
+    : entries(snapshot, updated);
+  const manifest = 'package.json';
+  const beforeManifest = original.get(manifest);
+  const nextManifest = next.get(manifest);
+  if (!beforeManifest.equals(nextManifest)) {
+    const { before, after } = preserveScripts(
+      beforeManifest,
+      nextManifest,
+      current
+    );
+    original.set(manifest, before);
+    next.set(manifest, after);
+  }
+  matchPrevious(project, updated, original, () =>
+    entries(snapshot, {
+      ...project,
+      options: { ...project.options, a2ui: false },
+    })
+  );
+  const changes = [];
+  for (const [path, after] of next) {
+    const before = original.get(path) ?? null;
+    if (before?.equals(after)) continue;
+    changes.push({ path, before, after });
+  }
+  for (const path of original.keys()) {
+    if (!next.has(path))
+      throw new Error(`기존 파일을 삭제하는 변경은 지원하지 않습니다. ${path}`);
+  }
+  return changes;
+}
+
 export function addFeatures(project, updated, snapshot, dryRun) {
   const current = readManifest(project.target);
   if (current.manifest?.name !== project.name)
     throw new Error('앱의 이름과 생성 기록이 일치하지 않습니다.');
   if (
     project.template === 'next' &&
-    updated.options.notices &&
-    !project.options.notices &&
+    ((updated.options.notices && !project.options.notices) ||
+      (updated.options.live && !project.options.live)) &&
     !projectFile(project.target, 'src/shared/lib/api.ts')
   )
     throw new Error(
       '공지사항을 추가하려면 src/shared/lib/api.ts에서 fetchApi와 ApiError를 제공해야 합니다. 파일과 경로를 확인하세요.'
     );
-  const original = entries(snapshot, project);
-  const next = entries(snapshot, updated);
-  const changes = [];
-  for (const [path, after] of next) {
-    const before = original.get(path) ?? null;
-    if (before?.equals(after)) continue;
-    const change =
-      path === 'package.json'
-        ? preserveScripts(before, after, current)
-        : { before, after };
-    changes.push({ path, ...change });
-  }
-  for (const path of original.keys()) {
-    if (!next.has(path))
-      throw new Error(`기존 파일을 삭제하는 변경은 지원하지 않습니다. ${path}`);
-  }
+  const changes = planChanges(project, updated, snapshot, current);
   writeChanges(project.target, changes, { dryRun });
   if (!changes.length)
     return ['이미 선택한 기능입니다. 변경된 파일이 없습니다.'];
@@ -164,7 +189,36 @@ export function addFeatures(project, updated, snapshot, dryRun) {
   return lines;
 }
 
+function checkSelections({ template, target, options }) {
+  const mobile = template === 'mobile';
+  const entry = {
+    a2ui: ['src/views/a2ui/index.ts'],
+    notices: [
+      mobile ? 'src/app/notices/index.tsx' : 'src/app/notices/page.tsx',
+    ],
+    board: [mobile ? 'src/app/board.tsx' : 'src/app/board/page.tsx'],
+    builder: ['src/views/page-builder/index.ts', 'src/app/api/board.ts'],
+    mcp: ['mcp/server.ts', 'mcp/host.ts'],
+    assistant: ['src/app/assistant/page.tsx'],
+    openui: ['src/app/openui/page.tsx'],
+    live: [
+      'src/app/live/page.tsx',
+      'src/app/api/live/route.ts',
+      'src/views/live/index.ts',
+    ],
+  };
+  for (const key of Object.keys(availableFeatures(template))) {
+    for (const path of entry[key]) {
+      if (!!options[key] !== !!projectFile(target, path))
+        throw new Error(
+          `--${key} 선택과 기존 앱의 파일이 일치하지 않습니다. ${path}`
+        );
+    }
+  }
+}
+
 export function adoptProject(project, snapshot, dryRun) {
+  checkSelections(project);
   const original = entries(snapshot, project);
   const checks = ['package.json', 'package-lock.json', '.nvmrc'];
   if (project.template === 'mobile') checks.push('app.json');

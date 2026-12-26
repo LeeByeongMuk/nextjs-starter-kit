@@ -4,7 +4,14 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { diagnostics } from './environment.mjs';
 import { projectFile, readConfig } from './readConfig.mjs';
+import { mcpScripts } from './variants/mcp.mjs';
 import { noticeFiles } from './variants/notices.mjs';
+import {
+  needsEffects,
+  surfacePath,
+  surfaces,
+  usesA2ui,
+} from './variants/surfaces.mjs';
 
 const record = value =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -140,8 +147,9 @@ function web({ template, options }, { files, dependencies, scripts, vendors }) {
       'src/views/a2ui/model/messages.ts'
     );
     if (next) files.push('src/app/a2ui/page.tsx');
-    dependencies.push('@a2ui/react', '@a2ui/web_core');
   }
+  if (usesA2ui(options)) dependencies.push('@a2ui/react', '@a2ui/web_core');
+  if (needsEffects(template, options)) files.push('scripts/a2ui-zod.cjs');
 }
 
 function mobile({ options }, { files, dependencies, scripts, vendors }) {
@@ -285,7 +293,7 @@ function mobileSettings({ target, options }, pkg, check) {
 }
 
 function noticeRequirements({ template, options }, files) {
-  if (options.notices || template === 'admin')
+  if (options.notices || options.live || template === 'admin')
     files.push('vendor/core/src/notices.ts');
   if (options.notices) {
     files.push(...noticeFiles[template]);
@@ -298,15 +306,44 @@ function noticeRequirements({ template, options }, files) {
   }
 }
 
+function surfaceRequirements(
+  { template, options },
+  { files, dependencies, scripts }
+) {
+  for (const [key, spec] of Object.entries(surfaces(template))) {
+    if (!options[key]) continue;
+    files.push(...spec.files.map(path => surfacePath(path, options)));
+    dependencies.push(...(spec.packages ?? []), ...(spec.dev ?? []));
+    if (template !== 'mobile' && options.style !== 'tailwind') {
+      for (const path of spec.modules ?? [])
+        files.push(surfacePath(path + '.module.css', options));
+    }
+  }
+  if (options.live) files.push('src/shared/lib/api.ts');
+  if (template === 'admin') files.push('vendor/core/src/board.ts');
+  if (options.mcp) {
+    dependencies.push('playwright');
+    scripts.push(...Object.entries(mcpScripts));
+  }
+}
+
 function checkVendors({ target, template, options }, vendors, declared, check) {
   for (const vendor of vendors) {
     const id = '@frontend-kit/' + vendor;
     const path = 'vendor/' + vendor;
     const manifest = inspect(target, path + '/package.json', true);
-    if (vendor === 'core' && (options.notices || template === 'admin'))
+    if (
+      vendor === 'core' &&
+      (options.notices || options.live || template === 'admin')
+    )
       check(
         'vendor/core/package.json · @frontend-kit/core/notices 공개 경로',
         manifest?.exports?.['./notices'] === './src/notices.ts'
+      );
+    if (vendor === 'core' && (options.board || template === 'admin'))
+      check(
+        'vendor/core/package.json · @frontend-kit/core/board 공개 경로',
+        manifest?.exports?.['./board'] === './src/board.ts'
       );
     if (declared[id] !== 'file:' + path || manifest?.name !== id)
       check(path + '/package.json · 로컬 패키지 연결을 확인하세요.', false);
@@ -346,6 +383,12 @@ export function doctor(project, tools) {
 
   const { files, dependencies, vendors, scripts } = requirements;
   noticeRequirements(project, files);
+  surfaceRequirements(project, requirements);
+  if (project.options.openui)
+    check(
+      'package.json · OpenUI 설치 통계 스크립트 차단',
+      pkg?.allowScripts?.['@openuidev/lang-core'] === false
+    );
   const declared = { ...pkg?.dependencies, ...pkg?.devDependencies };
   if (
     template === 'admin' &&
@@ -356,7 +399,7 @@ export function doctor(project, tools) {
       '안내 · 현재 Admin은 공지 API에 @frontend-kit/core를 사용합니다. 이전 킷으로 만든 앱은 당시의 CLI로 확인하거나 preset save로 설정을 저장해 새 폴더에 생성하세요.'
     );
   checkVendors(project, vendors, declared, check);
-  const missing = files.filter(file => !inspect(target, file));
+  const missing = [...new Set(files)].filter(file => !inspect(target, file));
   const absent = dependencies.filter(key => !text(declared[key]));
   const invalid = scripts
     .filter(script =>
