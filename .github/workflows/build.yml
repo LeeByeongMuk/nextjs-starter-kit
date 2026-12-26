@@ -17,12 +17,14 @@ on:
     branches:
       - develop
       - main
+      - feat/expo-mobile-starter
       - feat/interactive-cli
       - feat/fastlane-integration
       - feat/style-options
       - feat/web-ui-options
       - feat/web-ui-extended
       - feat/a2ui
+      - feat/mobile-ui-options
   workflow_dispatch:
 
 concurrency:
@@ -149,6 +151,23 @@ jobs:
             );
             process.stdout.write(archive.filename);
           ' "$pack_dir/pack.json")
+          check_profile() {
+            local name="$1"
+            shift
+            npm run create -- "$pack_dir/local/$name" "$@"
+            (
+              cd "$pack_dir"
+              npm exec --yes --offline --cache "$pack_dir/cache-$name" --package "$pack_dir/$tarball" -- frontend-kit create "$name" "$@"
+              diff -qr "local/$name" "$name"
+              cd "$name"
+              npm ci --dry-run --offline --ignore-scripts --no-audit --no-fund
+              npm audit --package-lock-only
+            )
+          }
+          check_profile next-portal --template next --style scss --ui none --a2ui --bundler webpack
+          check_profile admin-dashboard --template admin --ui antd --a2ui
+          check_profile mobile-field --template mobile --style nativewind --ui reusables --delivery xcode,gradle,fastlane,eas --eas local,cloud
+          check_profile mobile-support --template mobile --style uniwind --ui paper --platforms ios --delivery fastlane
           for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"

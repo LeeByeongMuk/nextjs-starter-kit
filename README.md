@@ -311,6 +311,7 @@ GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 
 
 - 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드를 Chromium에서 확인합니다.
 - 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
+- A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
 - 루트 설명과 일반 문서만 변경한 PR은 앱 검사를 생략하고, 생성에 쓰이는 규칙과 템플릿이 변경되면 검사합니다.
 
 `cli-recovery.yml`은 CLI·모바일 자산·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 세 템플릿의 복사를 중단한 뒤 재시도해 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다.
