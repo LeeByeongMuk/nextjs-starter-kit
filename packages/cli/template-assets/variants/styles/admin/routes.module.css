@@ -1,0 +1,112 @@
+.layout {
+  min-height: 100dvh;
+}
+
+.skipLink:not(:focus),
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.skipLink:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10;
+  padding: 0.75rem;
+  border-radius: 0.25rem;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.main {
+  width: 100%;
+  min-width: 0;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.main:focus-visible {
+  outline-offset: -4px;
+}
+
+.error {
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: 6rem 1.25rem 0;
+}
+
+.notFound > :not(:last-child),
+.error > :not(:last-child) {
+  margin-bottom: 1rem;
+}
+
+.heading {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+}
+
+.link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.description {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.retry {
+  min-height: 2.75rem;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  color: var(--inverse);
+  padding-inline: 1rem;
+  font-weight: 600;
+}
+
+.retry:hover {
+  background: var(--accent-hover);
+}
+
+@media (min-width: 40rem) {
+  .main {
+    padding-inline: 2rem;
+    padding-top: 2.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .main {
+    padding-inline: 2.5rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  .main {
+    padding-inline: 3.5rem;
+    padding-top: 3rem;
+  }
+}

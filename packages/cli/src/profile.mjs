@@ -1,5 +1,7 @@
+import { updateLock } from './lock.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
+import { applyStyles } from './variants/styles.mjs';
 
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
@@ -65,6 +67,7 @@ export function applyProfile(project, files, manifest, snapshot) {
     applyDelivery(context);
     applyFastlane(context);
   }
+  applyStyles(context);
   if (options.bundler === 'webpack') {
     manifest.scripts.dev = 'next dev --webpack';
     manifest.scripts.build = 'next build --webpack';
@@ -77,4 +80,5 @@ export function applyProfile(project, files, manifest, snapshot) {
     );
   }
   files.set('package.json', json(manifest));
+  updateLock(context, snapshot.registry);
 }

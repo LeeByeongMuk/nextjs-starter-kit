@@ -13,13 +13,18 @@ export const deliveryLabels = {
 };
 export const easLabels = { local: 'Local', cloud: 'Cloud' };
 export const bundlerLabels = { turbopack: 'Turbopack', webpack: 'Webpack' };
+export const webStyles = {
+  tailwind: 'Tailwind CSS',
+  'css-modules': 'CSS Modules',
+  scss: 'SCSS Modules',
+};
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
 const switches = new Set(['install', 'no-install', 'dry-run']);
 const shared = ['template', ...switches];
 const allowed = {
-  next: ['bundler'],
-  admin: [],
+  next: ['bundler', 'style'],
+  admin: ['style'],
   mobile: [
     'platforms',
     'delivery',
@@ -36,6 +41,8 @@ export function help() {
 터미널에서 frontend-kit create만 실행하면 단계별로 설정할 수 있습니다.
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
+  Next.js / Admin
+    --style ${Object.keys(webStyles).join('|')}
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
   Mobile
@@ -187,6 +194,7 @@ export function parseOptions(args, name) {
       bundlerLabels
     );
   if (template === 'mobile') Object.assign(options, mobileOptions(input, name));
+  else options.style = choice('style', input.style ?? 'tailwind', webStyles);
   return { template, options };
 }
 
@@ -195,6 +203,7 @@ export function summary({ template, name, target, options }) {
     `${templateLabels[template]} · ${name}`,
     `생성 위치  ${target}`,
   ];
+  if (options.style) lines.push(`스타일     ${webStyles[options.style]}`);
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
   if (template === 'mobile') {

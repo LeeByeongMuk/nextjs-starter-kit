@@ -1,0 +1,71 @@
+.symbol {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.successIcon {
+  color: var(--accent);
+}
+
+.errorIcon {
+  color: var(--danger);
+}
+
+.toast {
+  display: flex;
+  width: var(--width);
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-radius: 0.25rem;
+  border: 1px solid;
+  background-color: var(--surface);
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--ink);
+}
+
+.toast:focus-visible {
+  box-shadow: none !important;
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 4px !important;
+}
+
+.success {
+  border-color: var(--line);
+}
+
+.error {
+  border-color: var(--danger);
+}
+
+.icon {
+  margin-top: 0.75rem;
+  flex-shrink: 0;
+}
+
+.content {
+  min-width: 0;
+  flex: 1;
+  padding-block: 0.75rem;
+}
+
+.title {
+  text-wrap: balance;
+}
+
+.close {
+  order: 9999;
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  color: var(--muted);
+}
+
+.close:hover {
+  color: var(--ink);
+}

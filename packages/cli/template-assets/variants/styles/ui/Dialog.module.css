@@ -1,0 +1,29 @@
+.dialog {
+  width: calc(100% - 2.5rem);
+  max-width: 28rem;
+  margin: auto;
+  padding: 1.5rem;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: color-mix(in oklab, var(--paper) 85%, transparent);
+}
+
+.title {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.description {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--muted);
+}

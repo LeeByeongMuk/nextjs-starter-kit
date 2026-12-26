@@ -750,3 +750,46 @@ test('iOS 빌드 도구 여덟 조합은 요청된 경로 및 준비 안내만 �
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+describe.each(['next', 'admin'])('%s 스타일 설치', template => {
+  test.each(['css-modules', 'scss'])(
+    '%s 잠금을 선택한 의존성에 맞춰 생성한다',
+    style => {
+      const root = mkdtempSync(join(tmpdir(), 'frontend-kit-style-'));
+      try {
+        const snapshot = bundle.templates[template];
+        const target = join(root, 'project');
+        const project = parseCreateArgs([
+          'create',
+          target,
+          '--template',
+          template,
+          '--style',
+          style,
+        ]);
+        createProject(project, snapshot);
+        const read = name =>
+          JSON.parse(readFileSync(join(target, name), 'utf8'));
+        const manifest = read('package.json');
+        const { packages } = read('package-lock.json');
+        expect(packages[''].devDependencies).toEqual(manifest.devDependencies);
+        expect(packages['node_modules/tailwindcss']).toBeUndefined();
+        expect(packages['node_modules/sass']?.version).toBe(
+          style === 'scss' ? '1.109.0' : undefined
+        );
+        expect(
+          Object.keys(packages).some(key =>
+            key.startsWith('node_modules/@tailwindcss/')
+          )
+        ).toBe(false);
+        const standard = JSON.parse(
+          Buffer.from(snapshot.files['package-lock.json'], 'base64')
+        );
+        expect(standard.packages['node_modules/sass']).toBeUndefined();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    15000
+  );
+});

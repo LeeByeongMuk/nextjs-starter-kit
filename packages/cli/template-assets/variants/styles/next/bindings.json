@@ -1,0 +1,32 @@
+{
+  "app/error": {
+    "message": "space-y-5",
+    "heading": "text-3xl font-semibold text-balance",
+    "hint": "text-muted"
+  },
+  "app/layout": {
+    "skipLink": "fixed top-3 left-5 z-50 -translate-y-24 rounded bg-accent px-5 py-3 font-semibold text-inverse focus:translate-y-0",
+    "main": "mx-auto min-h-svh w-full max-w-[760px] px-5 pt-16 pb-20 sm:px-8 sm:pt-24"
+  },
+  "app/not-found": {
+    "message": "space-y-5",
+    "heading": "text-3xl font-semibold text-balance",
+    "hint": "text-muted",
+    "link": "inline-flex min-h-12 items-center rounded bg-accent px-5 py-3 font-semibold text-inverse hover:bg-accent-hover"
+  },
+  "views/home/ui/HomeView": {
+    "intro": "border-b border-line pb-10 sm:pb-12",
+    "title": "text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl",
+    "description": "mt-5 max-w-xl text-lg text-muted",
+    "path": "mt-6 inline-block rounded border border-line bg-surface px-4 py-3 text-sm text-ink",
+    "preview": "pt-8 sm:pt-10",
+    "heading": "text-xl font-semibold",
+    "hint": "mt-2 text-sm text-muted"
+  },
+  "views/home/ui/ProjectNameForm": {
+    "form": "mt-6 space-y-4",
+    "label": "block text-sm font-semibold",
+    "input": "mt-2",
+    "actions": "flex flex-wrap items-center gap-3"
+  }
+}

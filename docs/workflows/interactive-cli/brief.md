@@ -21,7 +21,7 @@
 - [x] `AC-02` 이름과 경로, 심볼릭 링크, 템플릿 충돌, 설치 실패, 중단 복구, 환경 진단과 설치 재시도 안내를 검사한다.
 - [x] `AC-03` 플랫폼, 식별자, Xcode, Gradle 및 EAS 로컬·클라우드 선택을 독립 지원한다. 일반 빌드에서 업로드를 실행하지 않는다.
 - [x] `AC-04` Fastlane을 추가한 8가지 iOS 도구 조합과 Android 경로, 인증 누락과 실패 전파를 확인한다.
-- [ ] `AC-05` 웹 앱의 Tailwind, CSS Modules, SCSS 및 Next 번들러 선택이 실제 소스와 빌드를 변경한다.
+- [x] `AC-05` 웹 앱의 Tailwind, CSS Modules, SCSS 및 Next 번들러 선택이 실제 소스와 빌드를 변경한다.
 - [ ] `AC-06` 기본 UI, shadcn/ui, Material UI, Ant Design, Base UI와 외부 키트 없는 구성을 생성한다. 선택된 화면·토큰·문서·의존성이 일치한다.
 - [ ] `AC-07` Playground와 생성 웹 앱에서 외부 계정 없이 A2UI 메시지, 렌더링, 사용자 이벤트, 유효하지 않은 입력을 검사한다.
 - [ ] `AC-08` StyleSheet, NativeWind, Uniwind와 기본 모바일 UI, Paper, React Native Reusables, 기본 컨트롤의 호환 조합을 검증한다.
@@ -54,6 +54,8 @@
 - **5A** Node 26.13.1과 npm 11.20.0에서 CLI 테스트 158개, macOS 중단 복구 3개, 린트와 포맷을 통과했다. 실제 터미널에서 한글 이름, iOS, Xcode와 EAS 두 환경을 골라 만든 앱을 압축 CLI의 인자 방식과 대조했다. 이 앱과 Webpack으로 설치한 Next 앱의 독립 감사·타입·린트·포맷·테스트·빌드를 통과했다. 모바일은 Expo 진단과 iOS 번들을 확인했다. 네이티브·클라우드 작업은 실제 명령 호출을 가짜 도구로 검증했다. 각 플랫폼의 기존 네이티브 디렉터리도 확인한 뒤 prebuild를 실행하도록 했다.
 
 - **5B** Node 26.13.1에서 CLI 테스트 167개와 린트·포맷을 통과했다. iOS 빌드 경로 8가지 조합, Android 릴리스 키 누락 및 전송 분리, 기존 네이티브 파일 보호를 검사했다. 실제 압축 CLI로 iOS, Android, 두 플랫폼 앱을 생성했다. Ruby 4.0.6 및 Fastlane 2.243.0에서 Bundler 잠금, Appfile의 식별자, Fastfile 구문과 플랫폼별 lane 3개씩을 확인했다. 가짜 산출물을 사용해 전송 없이 각 lane의 인수와 실패 조건을 확인했다.
+
+- **6A** Next와 Admin에서 CSS Modules와 SCSS를 실제 컴포넌트와 테스트에 연결했다. Node 26.13.1에서 CLI 181개, 독립 Next 17개와 Admin 196개, Chromium 23개가 통과했다. 설치·감사·타입·린트·포맷과 빌드, Webpack + SCSS 및 Admin API 빌드를 확인했다. 오프라인 패키지와 저장소에서 만든 Next CSS Modules와 Admin SCSS 파일을 각각 대조했다. 선택형 Sass는 CLI 개발 의존성으로 잠그고 기본 프로젝트 잠금에서는 제외한다.
 
 ## 남은 위험
 

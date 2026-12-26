@@ -1,0 +1,46 @@
+.button {
+  border-radius: 0.25rem;
+  font-weight: 600;
+}
+
+.button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.primary {
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  color: var(--inverse);
+  background-color: var(--accent);
+}
+
+.secondary,
+.danger {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.secondary {
+  border: 1px solid var(--line);
+}
+
+.danger {
+  color: var(--inverse);
+  background-color: var(--danger);
+}
+
+@media (hover: hover) {
+  .primary:enabled:hover {
+    background-color: var(--accent-hover);
+  }
+  .secondary:enabled:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .danger:enabled:hover {
+    background-color: color-mix(in oklab, var(--danger) 90%, transparent);
+  }
+}

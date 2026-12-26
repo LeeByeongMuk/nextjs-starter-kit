@@ -1,19 +1,10 @@
 import { isUtf8 } from 'node:buffer';
-import { execFileSync } from 'node:child_process';
-import {
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { templates, templateSegments } from '../src/createProject.mjs';
+import { resolveLock } from '../src/lock.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -201,12 +192,6 @@ const webVendors = {
   'eslint-config': [...configFiles, 'react.mjs'],
   'typescript-config': ['base.json', 'react.json'],
 };
-const nextPackages =
-  /^(?:next|@next|eslint-config-next|@tanstack\/(?:eslint-plugin-query|react-query|react-query-devtools|query-core)|msw|@msw)(?:\/|$)/;
-const adminPackages =
-  /^(?:vite|@vitejs|react-router|react-router-dom|@react-router)(?:\/|$)/;
-const mobilePackages =
-  /^(?:expo|@expo|react-native|@react-native|@frontend-kit\/ui-native)(?:-|\/|$)/;
 const targets = {
   next: {
     app: 'apps/starter',
@@ -221,13 +206,11 @@ const targets = {
         'node.json',
       ],
     },
-    forbidden: [adminPackages, mobilePackages],
   },
   admin: {
     app: 'apps/admin',
     files: adminFiles,
     vendors: webVendors,
-    forbidden: [nextPackages, mobilePackages],
   },
   mobile: {
     app: 'apps/mobile',
@@ -239,11 +222,6 @@ const targets = {
       'eslint-config': [...configFiles, 'native.mjs'],
       'typescript-config': ['base.json', 'native.json'],
     },
-    forbidden: [
-      nextPackages,
-      adminPackages,
-      /^(?:@frontend-kit\/ui|tailwindcss|@tailwindcss|sonner|playwright|@tanstack\/react-table)(?:\/|$)/,
-    ],
   },
 };
 const webRules = [
@@ -262,9 +240,6 @@ const mobileRules = [
   'testing/unit-testing.md',
 ];
 const commonOverrides = ['glob', 'minimatch', 'cross-spawn', 'ws', 'parse5'];
-const forbiddenPackages =
-  /(?:^|\/)(?:next-auth|@auth|@toast-ui|dompurify|@msw\/serve|express)(?:\/|$)/;
-
 function json(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
@@ -410,82 +385,6 @@ export function seedLock(root, manifest, vendors, app) {
   };
 }
 
-function generateLock(root, manifest, vendors, target) {
-  const directory = realpathSync(
-    mkdtempSync(join(tmpdir(), 'frontend-kit-lock-'))
-  );
-  try {
-    writeFileSync(join(directory, 'package.json'), json(manifest));
-    writeFileSync(
-      join(directory, 'package-lock.json'),
-      json(seedLock(root, manifest, vendors, target.app))
-    );
-    for (const [name, vendor] of Object.entries(vendors)) {
-      const path = join(directory, 'vendor', name);
-      mkdirSync(path, { recursive: true });
-      writeFileSync(join(path, 'package.json'), json(vendor));
-    }
-
-    // npm의 resolver가 정확한 잠금 버전과 platform optional dependencies를 지키며 사용하지 않는 항목을 제거한다.
-    const npmCli = process.env.npm_execpath;
-    if (!npmCli)
-      throw new Error(
-        'npm run create 또는 npm pack 명령에서 템플릿을 준비해 주세요.'
-      );
-    execFileSync(
-      process.execPath,
-      [
-        npmCli,
-        'install',
-        '--prefix',
-        directory,
-        '--workspaces=false',
-        '--package-lock-only',
-        '--ignore-scripts',
-        '--offline',
-        '--cache',
-        join(directory, '.npm-cache'),
-        '--no-audit',
-        '--no-fund',
-      ],
-      { cwd: directory, stdio: 'pipe' }
-    );
-
-    const lock = JSON.parse(
-      readFileSync(join(directory, 'package-lock.json'), 'utf8')
-    );
-    const vendorPaths = Object.keys(vendors).map(name => `vendor/${name}`);
-    for (const [path, dependency] of Object.entries(lock.packages)) {
-      const allowedPath =
-        path === '' ||
-        path.startsWith('node_modules/') ||
-        vendorPaths.some(
-          vendor =>
-            path === vendor || path.startsWith(`${vendor}/node_modules/`)
-        );
-      const allowedResolution =
-        !dependency.resolved ||
-        (dependency.link
-          ? vendorPaths.includes(dependency.resolved)
-          : dependency.resolved.startsWith('https://registry.npmjs.org/'));
-      if (
-        !allowedPath ||
-        path.split('/').includes('..') ||
-        !allowedResolution ||
-        forbiddenPackages.test(path) ||
-        target.forbidden.some(pattern =>
-          pattern.test(path.split('node_modules/').at(-1))
-        )
-      ) {
-        throw new Error(`독립 앱에서 허용하지 않는 잠금 항목입니다: ${path}`);
-      }
-    }
-    return Buffer.from(json(lock));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
 function readGuide(root, path) {
   const content = readTemplateFile(root, path)
     .toString('utf8')
@@ -565,7 +464,54 @@ function standardFiles(files, root, template) {
   files.set(skill, readGuide(root, skill));
 }
 
+const web = {
+  styles: [
+    'admin/AdminNavigation.module.css',
+    'admin/DataList.module.css',
+    'admin/DeletePostButton.module.css',
+    'admin/ListSearchForm.module.css',
+    'admin/LogoutButton.module.css',
+    'admin/MarkdownEditor.module.css',
+    'admin/MarkdownPreview.module.css',
+    'admin/MemberDialog.module.css',
+    'admin/MemberForm.module.css',
+    'admin/MembersView.module.css',
+    'admin/PageControls.module.css',
+    'admin/PostEditorView.module.css',
+    'admin/PostForm.module.css',
+    'admin/PostsView.module.css',
+    'admin/ResetSamples.module.css',
+    'admin/SessionGate.module.css',
+    'admin/SignInForm.module.css',
+    'admin/bindings.json',
+    'admin/globals.css',
+    'admin/index.module.css',
+    'admin/jest.styles.js',
+    'admin/routes.module.css',
+    'next/HomeView.module.css',
+    'next/ProjectNameForm.module.css',
+    'next/bindings.json',
+    'next/error.module.css',
+    'next/globals.css',
+    'next/layout.module.css',
+    'next/not-found.module.css',
+    'styling.md',
+    'ui/Button.module.css',
+    'ui/ConfirmDialog.module.css',
+    'ui/Dialog.module.css',
+    'ui/Input.module.css',
+    'ui/LayerSpinner.module.css',
+    'ui/Spinner.module.css',
+    'ui/Toaster.module.css',
+    'ui/ValidationError.module.css',
+    'ui/base.css',
+    'ui/bindings.json',
+  ],
+};
+
 const variantAssets = {
+  next: web,
+  admin: web,
   mobile: {
     fastlane: [
       'Appfile',
@@ -598,6 +544,50 @@ const variantAssets = {
     ],
   },
 };
+
+// 설치된 node_modules 없이도 npm이 선택한 패키지만 다시 잠글 수 있게 한다.
+function selectionRegistry(root, template, base) {
+  if (template === 'mobile') return {};
+  const { packages } = readJson(root, 'package-lock.json');
+  const result = {};
+  for (const name of ['sass']) {
+    const records = {};
+    function visit(path) {
+      if (base[path] || records[path]) return;
+      const info = packages[path];
+      if (
+        !info ||
+        info.link ||
+        !info.resolved?.startsWith('https://registry.npmjs.org/')
+      )
+        throw new Error(`선택 의존성 잠금을 확인하세요: ${path}`);
+      records[path] = info;
+      for (const dependency of Object.keys({
+        ...info.dependencies,
+        ...info.optionalDependencies,
+        ...info.peerDependencies,
+      })) {
+        let parent = path;
+        const suffix = `node_modules/${dependency}`;
+        while (parent && !packages[`${parent}/${suffix}`]) {
+          parent = parent.slice(
+            0,
+            Math.max(0, parent.lastIndexOf('/node_modules/'))
+          );
+        }
+        const child = parent ? `${parent}/${suffix}` : suffix;
+        if (
+          packages[child] &&
+          !info.peerDependenciesMeta?.[dependency]?.optional
+        )
+          visit(child);
+      }
+    }
+    visit(`node_modules/${name}`);
+    result[name] = records;
+  }
+  return result;
+}
 
 function selectionAssets(template, root) {
   const assets = {};
@@ -635,11 +625,16 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
   }
   const manifest = standaloneManifest(root, template);
   files.set('package.json', Buffer.from(json(manifest)));
-  files.set('package-lock.json', generateLock(root, manifest, vendors, target));
+  const seed = seedLock(root, manifest, vendors, target.app);
+  // Next와 Vite의 선택 peer를 기본 프로젝트에 끌어오지 않는다.
+  delete seed.packages['node_modules/sass'];
+  const lock = resolveLock(template, manifest, vendors, seed);
+  files.set('package-lock.json', lock);
   standardFiles(files, root, template);
 
   return {
     format: 1,
+    registry: selectionRegistry(root, template, JSON.parse(lock).packages),
     assets: selectionAssets(template, root),
     files: Object.fromEntries(
       [...files].map(([path, content]) => [path, content.toString('base64')])

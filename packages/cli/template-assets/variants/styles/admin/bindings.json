@@ -1,0 +1,196 @@
+{
+  "app/routes": {
+    "layout": "min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]",
+    "skipLink": "sr-only z-10 rounded bg-surface text-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:p-3",
+    "main": "mx-auto w-full min-w-0 max-w-6xl px-4 pt-6 pb-12 focus-visible:-outline-offset-4 sm:px-8 sm:pt-10 lg:px-10 xl:px-14 xl:pt-12",
+    "status": "sr-only",
+    "notFound": "space-y-4",
+    "heading": "text-2xl font-bold",
+    "link": "inline-flex min-h-11 items-center text-accent underline underline-offset-4",
+    "error": "mx-auto max-w-lg space-y-4 px-5 pt-24",
+    "description": "text-muted",
+    "actions": "flex flex-wrap items-center gap-4",
+    "retry": "min-h-11 rounded bg-accent px-4 font-semibold text-inverse hover:bg-accent-hover"
+  },
+  "features/member-edit/ui/MemberDialog": {
+    "actions": "mt-6 flex justify-end"
+  },
+  "features/member-edit/ui/MemberForm": {
+    "field": "min-w-0",
+    "label": "mb-1.5 block text-sm font-semibold",
+    "select": "min-h-12 w-full rounded border border-line bg-surface pl-3 pr-9 text-ink",
+    "form": "mt-5 space-y-4",
+    "choices": "grid gap-4 sm:grid-cols-2",
+    "error": "text-sm text-danger",
+    "actions": "flex flex-wrap justify-end gap-3 border-t border-line pt-5"
+  },
+  "features/post-delete/ui/DeletePostButton": {
+    "error": "mb-2 text-sm text-danger",
+    "remove": "inline-flex items-center gap-1.5 text-danger max-sm:px-2.5"
+  },
+  "features/post-edit/ui/PostForm": {
+    "form": "mt-6 space-y-5",
+    "label": "mb-2 block text-sm font-semibold",
+    "choices": "grid grid-cols-2 gap-3 sm:gap-5",
+    "field": "min-w-0",
+    "select": "min-h-12 w-full rounded border border-line bg-surface px-3 py-2 text-ink",
+    "error": "text-sm text-danger",
+    "actions": "flex flex-wrap justify-end gap-3"
+  },
+  "features/session-access/ui/LogoutButton": {
+    "logout": "inline-flex min-h-11 items-center gap-2 rounded text-sm text-muted hover:text-accent"
+  },
+  "features/session-access/ui/SessionGate": {
+    "main": "mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12 sm:px-8",
+    "heading": "flex items-center gap-3 text-2xl font-bold tracking-tight",
+    "logo": "grid size-9 place-items-center rounded-lg bg-accent text-inverse",
+    "introduction": "mt-4 border-b border-line pb-6 text-sm leading-6 text-muted",
+    "content": "mt-6",
+    "error": "text-danger",
+    "retry": "mt-5 w-full",
+    "alert": "mb-4 text-danger",
+    "notice": "mb-4"
+  },
+  "features/session-access/ui/SignInForm": {
+    "label": "mb-2 block font-semibold",
+    "error": "mt-3 text-sm text-danger",
+    "submit": "mt-6 w-full"
+  },
+  "shared/ui/markdown-editor/MarkdownEditor": {
+    "header": "mb-1 flex flex-wrap items-center justify-between gap-x-2",
+    "label": "text-sm font-semibold",
+    "toggle": "inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:text-accent-hover",
+    "editor": "rounded border border-line bg-surface",
+    "toolbar": "flex flex-wrap items-center border-b border-line px-1 py-1",
+    "tool": "grid size-11 place-items-center rounded text-muted hover:bg-accent-soft hover:text-accent focus-visible:-outline-offset-2",
+    "split": "grid sm:grid-cols-2",
+    "textarea": "block min-h-52 w-full min-w-0 resize-y rounded-b border-0 bg-surface p-4 text-base leading-[1.9] text-ink caret-accent placeholder:text-muted focus-visible:-outline-offset-2 sm:text-[17px]",
+    "preview": "max-h-96 min-w-0 overflow-auto border-t border-line p-4 sm:border-t-0 sm:border-s",
+    "hint": "text-muted"
+  },
+  "shared/ui/markdown-editor/MarkdownPreview": {
+    "article": "min-w-0 space-y-4 text-base leading-[1.9] wrap-anywhere sm:text-[17px] [&_blockquote]:border-s [&_blockquote]:border-line [&_blockquote]:ps-4 [&_blockquote]:text-muted [&_code]:rounded [&_code]:bg-paper [&_code]:px-1 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-semibold [&_h4]:font-semibold [&_hr]:border-line [&_ol]:list-decimal [&_ol]:ps-6 [&_pre]:overflow-auto [&_pre]:rounded [&_pre]:bg-paper [&_pre]:p-3 [&_td]:border [&_td]:border-line [&_td]:p-2 [&_th]:border [&_th]:border-line [&_th]:bg-paper [&_th]:p-2 [&_ul]:list-disc [&_ul]:ps-6",
+    "link": "text-accent underline underline-offset-4",
+    "table": "overflow-x-auto"
+  },
+  "shared/ui/record-loader/index": {
+    "actions": "mt-4 flex flex-wrap items-center gap-3",
+    "link": "inline-flex min-h-11 items-center text-accent underline underline-offset-4",
+    "heading": "text-2xl font-bold"
+  },
+  "views/members/ui/MembersView": {
+    "active": "text-accent",
+    "pending": "text-muted",
+    "suspended": "text-danger",
+    "register": "inline-flex items-center justify-center gap-2",
+    "member": "group flex min-h-11 max-w-full items-center gap-3 rounded text-left",
+    "avatar": "hidden size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent sm:grid",
+    "identity": "min-w-0",
+    "name": "block font-semibold text-ink underline-offset-4 group-hover:text-accent group-hover:underline",
+    "email": "block text-xs leading-5 break-all text-muted sm:text-sm",
+    "role": "block text-xs text-muted md:hidden",
+    "status": "inline-flex items-center gap-1.5 font-medium whitespace-nowrap",
+    "dot": "size-1.5 rounded-full bg-current",
+    "joined": "text-muted tabular-nums whitespace-nowrap"
+  },
+  "views/post-editor/ui/PostEditorView": {
+    "heading": "text-2xl font-bold",
+    "recovery": "mt-5 max-w-[760px] space-y-4",
+    "hint": "text-sm text-muted",
+    "label": "block text-sm font-semibold",
+    "input": "mt-2",
+    "textarea": "mt-2 block w-full rounded border border-line bg-surface p-3 text-base font-normal text-ink",
+    "link": "mt-4 inline-flex min-h-11 items-center text-accent underline underline-offset-4",
+    "editor": "mx-auto w-full max-w-[760px]",
+    "title": "text-2xl font-bold tracking-tight sm:text-3xl"
+  },
+  "views/posts/ui/PostsView": {
+    "create": "inline-flex min-h-12 items-center justify-center gap-2 rounded bg-accent px-4 py-2 font-semibold text-inverse hover:bg-accent-hover",
+    "post": "group flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-1 rounded text-left",
+    "title": "font-semibold wrap-anywhere underline-offset-4 group-hover:text-accent group-hover:underline",
+    "summary": "text-xs text-muted tabular-nums md:hidden",
+    "metadata": "whitespace-nowrap text-muted",
+    "status": "inline-flex items-center gap-1.5 whitespace-nowrap font-medium",
+    "published": "text-accent",
+    "draft": "text-muted",
+    "dot": "size-1.5 rounded-full bg-current",
+    "date": "whitespace-nowrap text-muted tabular-nums",
+    "details": "mt-2 border-b border-line pb-4 text-sm text-muted tabular-nums",
+    "body": "my-5 max-h-[48dvh] overflow-auto",
+    "actions": "mt-5 flex flex-wrap items-center justify-end gap-2",
+    "remove": "mr-auto",
+    "close": "max-sm:px-2.5",
+    "edit": "inline-flex min-h-11 items-center gap-1.5 rounded bg-accent px-2.5 py-2 text-sm font-semibold text-inverse hover:bg-accent-hover sm:px-4"
+  },
+  "widgets/admin-navigation/ui/AdminNavigation": {
+    "sidebar": "flex flex-wrap items-center justify-between gap-x-3 border-b border-line bg-surface px-4 pt-2 pb-3 sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-5 lg:pt-11 lg:pb-5",
+    "brand": "flex min-h-12 items-center gap-2.5 font-bold tracking-tight lg:px-3 lg:text-lg",
+    "logo": "grid size-8 place-items-center rounded-lg bg-accent text-inverse",
+    "subtitle": "text-xs font-normal text-muted lg:hidden",
+    "menu": "order-3 mt-2 flex w-full gap-1 lg:order-none lg:mt-10 lg:flex-col lg:gap-1.5",
+    "link": "flex min-h-11 flex-1 items-center justify-center gap-2.5 rounded-md px-3 text-sm lg:justify-start lg:text-base",
+    "active": "bg-accent-soft font-semibold text-accent",
+    "inactive": "font-medium text-muted hover:bg-paper hover:text-ink",
+    "info": "lg:mt-auto lg:border-t lg:border-line lg:px-3 lg:pt-5",
+    "heading": "hidden text-sm font-semibold lg:block",
+    "description": "mt-1 hidden text-sm leading-6 text-muted lg:block",
+    "hint": "text-sm text-muted lg:hidden"
+  },
+  "widgets/admin-navigation/ui/ResetSamples": {
+    "reset": "inline-flex min-h-11 items-center gap-2 rounded text-sm text-muted hover:text-accent"
+  },
+  "shared/ui/data-list/ui/DataList": {
+    "cell": "px-2.5 first:pl-3 last:pr-3 sm:px-4 sm:first:pl-5 sm:last:pr-5",
+    "secondary": "hidden md:table-cell",
+    "alignRight": "text-right",
+    "header": "mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8",
+    "heading": "text-2xl font-bold tracking-tight sm:text-3xl",
+    "clearSort": "mt-2 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-accent md:hidden",
+    "visuallyHidden": "sr-only",
+    "controls": "mt-5 mb-2.5 flex flex-wrap items-center justify-between gap-2",
+    "status": "text-sm text-muted tabular-nums",
+    "count": "font-semibold text-ink",
+    "modes": "flex gap-1",
+    "mode": "inline-flex min-h-11 items-center gap-1.5 rounded px-2 text-sm font-medium text-muted hover:text-accent aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent sm:px-3",
+    "frame": "rounded-lg border border-line bg-surface",
+    "table": "w-full text-sm",
+    "head": "border-b border-line bg-paper/70 text-muted",
+    "column": "whitespace-nowrap font-medium",
+    "sort": "inline-flex min-h-11 items-center gap-1.5 rounded hover:text-accent",
+    "sorted": "font-semibold text-accent",
+    "rows": "divide-y divide-line",
+    "row": "focus-within:bg-accent-soft/40 hover:bg-accent-soft/40",
+    "value": "py-2.5",
+    "primary": "w-full md:w-auto",
+    "failure": "flex flex-wrap items-center justify-center gap-2 border-t border-line px-4 py-5 text-sm",
+    "error": "text-danger",
+    "retry": "min-h-11 rounded px-2 font-semibold text-accent underline underline-offset-4",
+    "empty": "grid justify-items-center gap-2 px-4 py-16 text-center",
+    "icon": "mb-1 text-muted",
+    "message": "font-semibold",
+    "reset": "min-h-11 rounded text-sm font-semibold text-accent underline underline-offset-4",
+    "footer": "mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-between",
+    "page": "hidden text-sm text-muted tabular-nums sm:block"
+  },
+  "shared/ui/data-list/ui/ListSearchForm": {
+    "form": "flex flex-wrap items-center gap-2",
+    "search": "relative w-full min-w-0 sm:w-auto sm:min-w-56 sm:flex-1 md:min-w-60",
+    "label": "sr-only",
+    "input": "pr-14",
+    "submit": "absolute inset-y-0 right-0 grid w-12 place-items-center rounded text-muted hover:text-accent",
+    "field": "min-w-0 flex-1 sm:flex-none",
+    "select": "min-h-12 w-full rounded border-line bg-surface px-2 pr-7 text-ink sm:min-w-32 sm:pl-3",
+    "reset": "inline-flex min-h-12 min-w-11 items-center justify-center gap-2 rounded px-2 text-sm font-medium text-muted hover:bg-accent-soft hover:text-accent sm:px-3",
+    "caption": "hidden md:inline"
+  },
+  "shared/ui/data-list/ui/PageControls": {
+    "step": "inline-grid size-11 place-items-center rounded text-muted enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-45",
+    "more": "inline-flex min-h-11 items-center gap-2 rounded px-4 font-semibold text-accent hover:bg-accent-soft",
+    "end": "text-sm text-muted",
+    "pages": "flex items-center gap-0.5 tabular-nums",
+    "number": "size-11 rounded text-sm font-semibold",
+    "overflow": "hidden sm:block",
+    "current": "bg-accent-soft text-accent",
+    "other": "text-muted hover:bg-accent-soft hover:text-accent"
+  }
+}

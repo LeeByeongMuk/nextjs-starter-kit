@@ -9,6 +9,7 @@ import {
   platformLabels,
   summary,
   templateLabels,
+  webStyles,
 } from './options.mjs';
 import { Cancelled } from './terminal.mjs';
 
@@ -56,6 +57,7 @@ async function configure(ui, template, args, name) {
       await ui.select('빌드 도구', bundlerLabels, 'turbopack')
     );
   if (template === 'mobile') await configureMobile(ui, args, name);
+  else args.push('--style', await ui.select('스타일', webStyles, 'tailwind'));
 }
 
 /** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */

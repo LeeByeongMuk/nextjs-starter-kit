@@ -1,0 +1,73 @@
+.heading,
+.title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+}
+
+.recovery {
+  margin-top: 1.25rem;
+  max-width: 760px;
+}
+
+.recovery > :not(:last-child) {
+  margin-bottom: 1rem;
+}
+
+.hint {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--muted);
+}
+
+.label {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.input {
+  margin-top: 0.5rem;
+}
+
+.textarea {
+  margin-top: 0.5rem;
+  display: block;
+  width: 100%;
+  border-radius: 0.25rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.link {
+  margin-top: 1rem;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.editor {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 760px;
+}
+
+.title {
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 40rem) {
+  .title {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+}

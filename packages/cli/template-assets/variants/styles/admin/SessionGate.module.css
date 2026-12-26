@@ -1,0 +1,64 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 28rem;
+  min-height: 100dvh;
+  padding: 3rem 1.25rem;
+  margin-inline: auto;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.logo {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--inverse);
+}
+
+.introduction {
+  margin-top: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--muted);
+}
+
+.content {
+  margin-top: 1.5rem;
+}
+
+.error,
+.alert {
+  color: var(--danger);
+}
+
+.retry {
+  margin-top: 1.25rem;
+  width: 100%;
+}
+
+.alert,
+.notice {
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 40rem) {
+  .main {
+    padding-inline: 2rem;
+  }
+}

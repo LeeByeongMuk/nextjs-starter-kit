@@ -42,6 +42,7 @@ test.each([
   ['--template', 'next'],
   ['--install', '--no-install'],
   ['--bundler', 'webpack'],
+  ['--style', 'tailwind'],
   ['--scheme'],
   ['--scheme', '--dry-run'],
   ['invalid'],
@@ -141,6 +142,7 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
       'next',
       'custom',
       'webpack',
+      'scss',
       'yes',
       'back',
       'admin',
@@ -153,6 +155,7 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
   expect(result.template).toBe('admin');
   expect(result.options.install).toBe(false);
   expect(ui.lines.join(' ')).toContain('Webpack');
+  expect(ui.lines.join(' ')).toContain('SCSS Modules');
   expect(existsSync(join(directory, 'demo'))).toBe(false);
 });
 test('추천 설치와 최종 취소를 구분한다', async () => {
@@ -230,4 +233,12 @@ test('Fastlane 자체 설정과 EAS 설치 조건은 별개다', () => {
   expect(lines).toContain('Bundler');
   expect(lines).toContain('Xcode');
   expect(lines).not.toMatch(/EAS|Android/);
+});
+
+test('웹에서 스타일 이름과 템플릿 범위를 검사한다', () => {
+  const next = ['--template', 'next', '--style'];
+  expect(() => parseOptions([...next, 'css'])).toThrow('--style');
+  expect(() => parseOptions([...next, 'scss,tailwind'])).toThrow('--style');
+  expect(help()).toContain('--style tailwind|css-modules|scss');
+  expect(parseOptions(['--template', 'admin']).options.style).toBe('tailwind');
 });

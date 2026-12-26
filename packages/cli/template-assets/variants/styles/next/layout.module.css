@@ -1,0 +1,31 @@
+.skipLink {
+  position: fixed;
+  top: 0.75rem;
+  left: 1.25rem;
+  z-index: 50;
+  transform: translateY(-6rem);
+  border-radius: 0.25rem;
+  background: var(--accent);
+  color: var(--inverse);
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.skipLink:focus {
+  transform: translateY(0);
+}
+
+.main {
+  width: 100%;
+  max-width: 760px;
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: 4rem 1.25rem 5rem;
+}
+
+@media (min-width: 40rem) {
+  .main {
+    padding-inline: 2rem;
+    padding-top: 6rem;
+  }
+}
