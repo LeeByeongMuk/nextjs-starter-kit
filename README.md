@@ -220,6 +220,8 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. Admin의 두 모드를 Chromium에서 확인합니다. 로컬 CLI와 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 파일 일치 여부와 독립 앱의 품질 검사를 확인합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
 
+`cli-recovery.yml`은 CLI·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 디렉터리에 하드 링크를 시도해 실패를 유도하고 두 템플릿의 잠금 파일 구간에서 각각 복사를 중단합니다. 재시도 후 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다. 로그의 복구 경로는 검사 후 삭제하는 임시 폴더 기준입니다.
+
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 
 Dependabot은 npm과 GitHub Actions를 월간 확인하고 minor·patch 업데이트를 묶습니다. npm 보안 업데이트는 별도 그룹으로 묶으며 메이저 업데이트는 개별 검토합니다. [라이브러리 결정](.agents/rules/infra/library-decisions.md)에서 보류한 TypeScript·ESLint 메이저와 Node 런타임 메이저를 따르는 `@types/node` 메이저는 버전 업데이트에서 제외합니다. 버전 업데이트 PR 상한은 npm 3개, GitHub Actions 2개입니다.
