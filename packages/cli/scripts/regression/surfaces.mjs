@@ -167,7 +167,11 @@ async function editBoard(page) {
   await button(page, '게시').click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
+  await page.keyboard.press('Meta+z');
   await page.keyboard.press('Control+z');
+  await expect(page.getByLabel('페이지 제목', { exact: true })).toHaveValue(
+    '게시할 구성'
+  );
   await button(dialog, '게시하기').click();
   await expect(page.getByText('구성을 게시했습니다.')).toBeVisible();
   await page.reload();

@@ -211,7 +211,9 @@ async function verifyBuilder(admin, viewer, web, url, origin, password) {
     await expect(admin.getByRole('alertdialog')).toBeVisible();
     await admin.keyboard.press('Meta+z');
     await admin.keyboard.press('Control+z');
-    await expect(field(admin)).toHaveValue(title);
+    await expect(admin.getByLabel('페이지 제목', { exact: true })).toHaveValue(
+      title
+    );
     await button(admin.getByRole('alertdialog'), '게시하기').click();
     await expect(admin.getByText('구성을 게시했습니다.')).toBeVisible();
     await publishedTitle(web, url, origin, title, 1);
