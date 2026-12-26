@@ -192,6 +192,10 @@ test('공용 API 파일이 없는 Next 앱에는 다른 기능과 함께 공지�
   writeFileSync(file(api), content);
   await run('add', target, 'notices');
   unlinkSync(file(api));
+  const withNotices = files();
+  for (const flags of [[], ['--dry-run']])
+    await expect(run('add', target, 'board', ...flags)).rejects.toThrow(api);
+  expectUnchanged(withNotices);
   const report = await run('doctor', target);
   expect(report.ok).toBe(false);
   expect(report.lines.join('\n')).toContain(api);
@@ -552,6 +556,44 @@ test('같은 잠금 파일이어도 설정과 알림 화면이 다르면 생성 
   ).rejects.toThrow('src/app/api/live/route.ts');
   expect(existsSync(file(record))).toBe(false);
 }, 60000);
+
+test.each([
+  ['next', '--a2ui', 'src/app/a2ui/page.tsx'],
+  ['next', '--notices', 'src/app/notices/[id]/page.tsx'],
+  ['mobile', '--board', 'src/views/board/index.ts'],
+  ['admin', '--mcp', 'mcp/preview.ts'],
+])(
+  '%s에서 %s 진입점이 없으면 생성 기록을 추가하지 않는다',
+  async (template, flag, missing) => {
+    create(template, flag);
+    unlinkSync(file(record));
+    unlinkSync(file(missing));
+    const before = files();
+    for (const mode of [[], ['--dry-run']])
+      await expect(
+        run('adopt', target, '--template', template, flag, ...mode)
+      ).rejects.toThrow(missing);
+    expectUnchanged(before);
+  }
+);
+
+test('공개 API 진입점이 없는 Admin은 MCP 추가와 생성 기록 등록 전에 중단한다', async () => {
+  create('admin');
+  const api = 'src/app/api/index.ts';
+  unlinkSync(file(api));
+  const before = files();
+  for (const mode of [[], ['--dry-run']])
+    await expect(run('add', target, 'mcp', ...mode)).rejects.toThrow(api);
+  expectUnchanged(before);
+  const report = await run('doctor', target);
+  expect(report.ok).toBe(false);
+  expect(report.lines.join('\n')).toContain(api);
+  unlinkSync(file(record));
+  await expect(run('adopt', target, '--template', 'admin')).rejects.toThrow(
+    api
+  );
+  expect(existsSync(file(record))).toBe(false);
+});
 
 test.each(['', '--mcp'])(
   'Admin은 편집기 없이도 공개 구성의 파일과 내보내기를 검사한다 %s',

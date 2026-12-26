@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { diagnostics } from './environment.mjs';
 import { projectFile, readConfig } from './readConfig.mjs';
 import { mcpScripts } from './variants/mcp.mjs';
-import { noticeFiles } from './variants/notices.mjs';
+import { noticeApiEntry, noticeFiles } from './variants/notices.mjs';
 import {
   needsEffects,
   surfacePath,
@@ -292,12 +292,14 @@ function mobileSettings({ target, options }, pkg, check) {
   }
 }
 
-function noticeRequirements({ template, options }, files) {
+function noticeRequirements(project, files) {
+  const { template, options } = project;
+  const entry = noticeApiEntry(project);
+  if (entry) files.push(entry);
   if (options.notices || options.live || template === 'admin')
     files.push('vendor/core/src/notices.ts');
   if (options.notices) {
     files.push(...noticeFiles[template]);
-    if (template === 'next') files.push('src/shared/lib/api.ts');
     if (template === 'next' && options.style !== 'tailwind')
       files.push(
         'src/views/notices/ui/Notices.module.' +
@@ -319,7 +321,6 @@ function surfaceRequirements(
         files.push(surfacePath(path + '.module.css', options));
     }
   }
-  if (options.live) files.push('src/shared/lib/api.ts');
   if (template === 'admin') files.push('vendor/core/src/board.ts');
   if (options.mcp) {
     dependencies.push('playwright');

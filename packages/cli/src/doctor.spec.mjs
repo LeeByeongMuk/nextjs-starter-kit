@@ -246,6 +246,7 @@ test('Admin SCSS와 A2UI를 검사하고 선택하지 않은 UI 패키지는 요
       'vendor/core/src/notices.ts',
       'vendor/core/src/board.ts',
       'index.html',
+      'src/app/api/index.ts',
       'vite.config.ts',
       'src/app/main.tsx',
       'src/app/routes.tsx',

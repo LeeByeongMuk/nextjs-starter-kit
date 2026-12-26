@@ -12,6 +12,7 @@ import {
 } from './options.mjs';
 import { projectFlags } from './preset.mjs';
 import { projectFile, readConfig } from './readConfig.mjs';
+import { noticeApiEntry } from './variants/notices.mjs';
 import { writeChanges } from './writeChanges.mjs';
 
 export function readManifest(target) {
@@ -157,19 +158,21 @@ function planChanges(project, updated, snapshot, current) {
   return changes;
 }
 
+function checkNoticeApi(project) {
+  const entry = noticeApiEntry(project);
+  if (entry && !projectFile(project.target, entry))
+    throw new Error(
+      project.template === 'next'
+        ? `공지 조회에 필요한 ${entry}에서 fetchApi와 ApiError를 제공해야 합니다. 파일과 경로를 확인하세요.`
+        : `관리자 공지 API를 시작하려면 ${entry} 파일이 필요합니다. 파일과 경로를 확인하세요.`
+    );
+}
+
 export function addFeatures(project, updated, snapshot, dryRun) {
   const current = readManifest(project.target);
   if (current.manifest?.name !== project.name)
     throw new Error('앱의 이름과 생성 기록이 일치하지 않습니다.');
-  if (
-    project.template === 'next' &&
-    ((updated.options.notices && !project.options.notices) ||
-      (updated.options.live && !project.options.live)) &&
-    !projectFile(project.target, 'src/shared/lib/api.ts')
-  )
-    throw new Error(
-      '공지사항을 추가하려면 src/shared/lib/api.ts에서 fetchApi와 ApiError를 제공해야 합니다. 파일과 경로를 확인하세요.'
-    );
+  checkNoticeApi(updated);
   const changes = planChanges(project, updated, snapshot, current);
   writeChanges(project.target, changes, { dryRun });
   if (!changes.length)
@@ -192,15 +195,21 @@ export function addFeatures(project, updated, snapshot, dryRun) {
 function checkSelections({ template, target, options }) {
   const mobile = template === 'mobile';
   const entry = {
-    a2ui: ['src/views/a2ui/index.ts'],
-    notices: [
-      mobile ? 'src/app/notices/index.tsx' : 'src/app/notices/page.tsx',
+    a2ui: [
+      'src/views/a2ui/index.ts',
+      ...(template === 'next' ? ['src/app/a2ui/page.tsx'] : []),
     ],
-    board: [mobile ? 'src/app/board.tsx' : 'src/app/board/page.tsx'],
+    notices: mobile
+      ? ['src/app/notices/index.tsx', 'src/app/notices/[id].tsx']
+      : ['src/app/notices/page.tsx', 'src/app/notices/[id]/page.tsx'],
+    board: [
+      mobile ? 'src/app/board.tsx' : 'src/app/board/page.tsx',
+      'src/views/board/index.ts',
+    ],
     builder: ['src/views/page-builder/index.ts', 'src/app/api/board.ts'],
-    mcp: ['mcp/server.ts', 'mcp/host.ts'],
-    assistant: ['src/app/assistant/page.tsx'],
-    openui: ['src/app/openui/page.tsx'],
+    mcp: ['mcp/server.ts', 'mcp/host.ts', 'mcp/preview.ts'],
+    assistant: ['src/app/assistant/page.tsx', 'src/views/assistant/index.ts'],
+    openui: ['src/app/openui/page.tsx', 'src/views/openui/index.ts'],
     live: [
       'src/app/live/page.tsx',
       'src/app/api/live/route.ts',
@@ -219,6 +228,7 @@ function checkSelections({ template, target, options }) {
 
 export function adoptProject(project, snapshot, dryRun) {
   checkSelections(project);
+  checkNoticeApi(project);
   const original = entries(snapshot, project);
   const checks = ['package.json', 'package-lock.json', '.nvmrc'];
   if (project.template === 'mobile') checks.push('app.json');

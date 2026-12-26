@@ -27,6 +27,12 @@ export const noticeFiles = {
   ],
 };
 
+export function noticeApiEntry({ template, options }) {
+  if (template === 'admin') return 'src/app/api/index.ts';
+  if (template === 'next' && (options.notices || options.live))
+    return 'src/shared/lib/api.ts';
+}
+
 function edit(files, path, ...changes) {
   let source = files.get(path).toString();
   for (const [from, to] of changes) {
