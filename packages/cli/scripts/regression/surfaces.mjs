@@ -121,6 +121,9 @@ async function live(page) {
   await button(page, '설정 저장').click();
   await expect(keyword).toHaveCount(0);
   await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 14000 });
+  await button(page, '수신 멈추기').press('Enter');
+  await button(page, '다시 연결').press('Enter');
+  await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 3500 });
 }
 
 async function inspect(browser, url, run) {
@@ -154,41 +157,84 @@ async function inspect(browser, url, run) {
   }
 }
 
-const browser = await chromium.launch();
-try {
-  await preview(
-    join(apps, 'playground'),
-    'next',
-    async url => {
-      await inspect(browser, url, assistant);
-      await inspect(browser, new URL('/openui', url).href, openui);
-    },
-    {
-      path: '/assistant',
-      env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
-    }
-  );
-  await preview(
-    join(apps, 'starter'),
-    'next',
-    async url => {
-      await inspect(browser, url, async page => {
-        await page.getByRole('link', { name: '공지 알림' }).click();
-        await live(page);
-      });
-    },
-    {
-      path: '/',
-      env: {
-        APP_API_URL: undefined,
-        LIVE_NOTIFICATIONS: 'true',
-        LIVE_PREFERENCES: 'true',
-      },
-    }
-  );
-} finally {
-  await browser.close();
+async function editBoard(page) {
+  const title = page.getByRole('textbox', { name: '페이지 제목' });
+  await expect(title).toHaveValue('공지 홈');
+  await title.fill('브라우저에서 확인한 초안');
+  await button(page, '임시 저장').click();
+  await expect(page.getByText('초안을 저장했습니다.')).toBeVisible();
+  await title.fill('게시할 구성');
+  await button(page, '게시').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await button(dialog, '게시하기').click();
+  await expect(page.getByText('구성을 게시했습니다.')).toBeVisible();
+  await page.reload();
+  await expect(title).toHaveValue('게시할 구성');
+  await button(page, '버전 0 복원').click();
+  await button(dialog, '초안으로 복원').click();
+  await expect(title).toHaveValue('공지 홈');
 }
-process.stdout.write(
-  '초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
-);
+
+async function viewBoard(page) {
+  await page.getByRole('link', { name: '공지 홈', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('공지 홈');
+  await expect(
+    page.getByRole('link', { name: '모든 공지 보기' })
+  ).toHaveAttribute('href', '/notices');
+}
+
+/** 브라우저 저장소를 분리해 각 선택 화면을 처음부터 확인한다. */
+export async function verifyGeneratedSurfaces(browser, url, template) {
+  const route = path => new URL(path, url).href;
+  if (template === 'admin') {
+    await inspect(browser, route('/board'), editBoard);
+    return;
+  }
+  await inspect(browser, route('/'), viewBoard);
+  await inspect(browser, route('/assistant'), assistant);
+  await inspect(browser, route('/openui'), openui);
+  await inspect(browser, route('/live'), live);
+}
+
+if (import.meta.main) {
+  const browser = await chromium.launch();
+  try {
+    await preview(
+      join(apps, 'playground'),
+      'next',
+      async url => {
+        await inspect(browser, url, assistant);
+        await inspect(browser, new URL('/openui', url).href, openui);
+      },
+      {
+        path: '/assistant',
+        env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
+      }
+    );
+    await preview(
+      join(apps, 'starter'),
+      'next',
+      async url => {
+        await inspect(browser, url, async page => {
+          await page.getByRole('link', { name: '공지 알림' }).click();
+          await live(page);
+        });
+      },
+      {
+        path: '/',
+        env: {
+          APP_API_URL: undefined,
+          LIVE_NOTIFICATIONS: 'true',
+          LIVE_PREFERENCES: 'true',
+        },
+      }
+    );
+  } finally {
+    await browser.close();
+  }
+  process.stdout.write(
+    '초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
+  );
+}
