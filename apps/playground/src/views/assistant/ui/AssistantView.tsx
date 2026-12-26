@@ -16,6 +16,7 @@ const messages = {
   deciding: '응답을 확인하고 있습니다.',
   rejected: '초안을 거절했습니다. 이 초안은 저장되지 않았습니다.',
   saved: '이 탭에 초안을 저장했습니다.',
+  discarded: '저장하지 않은 초안을 버렸습니다.',
   unsaved:
     '이 탭에 저장하지 못했습니다. 아래 내용을 복사하거나 다시 저장해 주세요.',
 };
@@ -23,15 +24,25 @@ const messages = {
 /** 외부 서비스 없이 AG-UI의 실행과 승인, A2UI 미리보기를 체험한다. */
 export default function AssistantView() {
   const [post, setPost] = useState(0);
-  const { phase, step, events, saved, start, stop, decide, retrySave } =
-    useAssistant();
+  const {
+    phase,
+    step,
+    events,
+    saved,
+    start,
+    stop,
+    decide,
+    retrySave,
+    discard,
+  } = useAssistant();
   const startButton = useRef<HTMLButtonElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const busy =
     phase.name === 'running' ||
     phase.name === 'review' ||
-    phase.name === 'deciding';
+    phase.name === 'deciding' ||
+    phase.name === 'unsaved';
   const failed = phase.name === 'failed' || phase.name === 'unsaved';
   const retry = phase.name === 'failed' || phase.name === 'stopped';
 
@@ -114,9 +125,14 @@ export default function AssistantView() {
             <h2>{phase.entry.draft.title}</h2>
             <p>{phase.entry.draft.body}</p>
           </article>
-          <button type="button" onClick={retrySave}>
-            다시 저장
-          </button>
+          <div className={styles.actions}>
+            <button type="button" onClick={retrySave}>
+              다시 저장
+            </button>
+            <button type="button" onClick={discard}>
+              저장하지 않은 초안 버리기
+            </button>
+          </div>
         </>
       )}
 

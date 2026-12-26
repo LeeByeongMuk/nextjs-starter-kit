@@ -21,7 +21,8 @@ type Session = ReturnType<typeof createSession>;
 type Phase =
   | { name: 'idle' | 'running' | 'stopped' | 'failed' | 'saved' | 'rejected' }
   | { name: 'review' | 'deciding'; interruptId: string; draft: DraftFormInput }
-  | { name: 'unsaved'; entry: SavedDraft };
+  | { name: 'unsaved'; entry: SavedDraft }
+  | { name: 'discarded' };
 
 /** 중단·화면 이탈 후 도착한 이벤트를 버리고 명시적인 승인만 저장한다. */
 export default function useAssistant() {
@@ -43,7 +44,7 @@ export default function useAssistant() {
   }, []);
 
   async function start(post: number, fail: boolean) {
-    if (current.current) return;
+    if (current.current || phase.name === 'unsaved') return;
     const session = createSession(
       event => {
         if (session === current.current) setEvents(list => [...list, event]);
@@ -117,6 +118,9 @@ export default function useAssistant() {
     start,
     stop,
     decide,
+    discard: () => {
+      if (phase.name === 'unsaved') setPhase({ name: 'discarded' });
+    },
     retrySave: () => {
       if (phase.name === 'unsaved') store(phase.entry);
     },
