@@ -565,6 +565,41 @@ function standardFiles(files, root, template) {
   files.set(skill, readGuide(root, skill));
 }
 
+const variantAssets = {
+  mobile: {
+    delivery: [
+      'ExportOptions.plist',
+      'android.md',
+      'android.mjs',
+      'check-native.mjs',
+      'delivery.mjs',
+      'eas-android.md',
+      'eas-cloud.md',
+      'eas-ios.md',
+      'eas-local.md',
+      'eas.md',
+      'eas.mjs',
+      'release.gradle',
+      'xcode.md',
+      'xcode.mjs',
+    ],
+  },
+};
+
+function selectionAssets(template, root) {
+  const assets = {};
+  for (const [folder, paths] of Object.entries(variantAssets[template] ?? {})) {
+    for (const path of paths) {
+      const key = folder + '/' + path;
+      assets[key] = readTemplateFile(
+        root,
+        'packages/cli/template-assets/variants/' + key
+      ).toString('base64');
+    }
+  }
+  return assets;
+}
+
 /** 현재 저장소의 허용된 파일과 잠금 버전에서 독립 앱 템플릿을 준비한다. */
 export function assembleTemplate(template = 'next', root = repositoryRoot) {
   if (!Object.hasOwn(targets, template))
@@ -592,6 +627,7 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
 
   return {
     format: 1,
+    assets: selectionAssets(template, root),
     files: Object.fromEntries(
       [...files].map(([path, content]) => [path, content.toString('base64')])
     ),

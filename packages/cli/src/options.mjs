@@ -1,0 +1,213 @@
+export const templates = ['next', 'admin', 'mobile'];
+export const templateLabels = {
+  next: 'Next.js 웹 서비스',
+  admin: 'React + Vite 관리자',
+  mobile: 'React Native + Expo 모바일',
+};
+export const platformLabels = { ios: 'iOS', android: 'Android' };
+export const deliveryLabels = {
+  xcode: 'Xcode 직접 빌드 및 업로드',
+  gradle: 'Gradle Android 로컬 빌드',
+  eas: 'Expo EAS',
+};
+export const easLabels = { local: 'Local', cloud: 'Cloud' };
+export const bundlerLabels = { turbopack: 'Turbopack', webpack: 'Webpack' };
+export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
+
+const switches = new Set(['install', 'no-install', 'dry-run']);
+const shared = ['template', ...switches];
+const allowed = {
+  next: ['bundler'],
+  admin: [],
+  mobile: [
+    'platforms',
+    'delivery',
+    'eas',
+    'display-name',
+    'scheme',
+    'bundle-id',
+    'android-package',
+  ],
+};
+
+export function help() {
+  return `${usage}
+터미널에서 frontend-kit create만 실행하면 단계별로 설정할 수 있습니다.
+  --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
+  --dry-run                 설정과 환경만 확인
+  Next.js
+    --bundler ${Object.keys(bundlerLabels).join('|')}
+  Mobile
+    --display-name <앱 표시 이름> --scheme <URL 스킴>
+    --platforms ios,android --bundle-id <iOS ID> --android-package <패키지명>
+    --delivery ${Object.keys(deliveryLabels).join(',')} --eas local,cloud
+여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.`;
+}
+
+function flags(args) {
+  const input = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const key = args[i].slice(2);
+    if (!args[i].startsWith('--') || !/^[a-z][a-z-]*$/.test(key))
+      throw new Error(usage);
+    if (Object.hasOwn(input, key))
+      throw new Error(`옵션이 중복되었습니다: --${key}`);
+    if (switches.has(key)) input[key] = true;
+    else {
+      const value = args[++i];
+      if (!value?.trim() || value.startsWith('--'))
+        throw new Error(`--${key} 값이 필요합니다. ${usage}`);
+      input[key] = value;
+    }
+  }
+  return input;
+}
+
+function checkKeys(template, input) {
+  if (!templates.includes(template))
+    throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
+  const accepted = new Set([...shared, ...allowed[template]]);
+  for (const key of Object.keys(input)) {
+    if (!accepted.has(key))
+      throw new Error(`${template}에서 지원하지 않는 옵션입니다: --${key}`);
+  }
+  if (input.install && input['no-install'])
+    throw new Error('--install과 --no-install을 함께 쓸 수 없습니다.');
+}
+
+export function choice(key, input, labels, multiple = false) {
+  const values = input.split(',');
+  const choices = Object.keys(labels);
+  if (
+    (!multiple && values.length !== 1) ||
+    new Set(values).size !== values.length ||
+    values.some(value => !choices.includes(value))
+  )
+    throw new Error(
+      `--${key}에 사용할 수 있는 값은 ${choices.join(', ')}입니다. 중복은 허용하지 않습니다.`
+    );
+  return multiple ? choices.filter(key => values.includes(key)) : values[0];
+}
+
+export function availableDelivery(platforms) {
+  return Object.fromEntries(
+    Object.entries(deliveryLabels).filter(
+      ([key]) =>
+        (key !== 'xcode' || platforms.includes('ios')) &&
+        (key !== 'gradle' || platforms.includes('android'))
+    )
+  );
+}
+
+export function identifier(name) {
+  return 'com.example.' + ('app' + name.replace(/[^a-z0-9]/g, '')).slice(0, 64);
+}
+
+function validateMobile(input, platforms, delivery) {
+  const bundleId = input['bundle-id'];
+  const androidPackage = input['android-package'];
+  if (input.eas && !delivery.includes('eas'))
+    throw new Error('--eas는 --delivery eas와 함께 사용하세요.');
+  if (
+    (bundleId && !platforms.includes('ios')) ||
+    (androidPackage && !platforms.includes('android'))
+  )
+    throw new Error('선택한 플랫폼의 식별자만 입력하세요.');
+  if (
+    bundleId &&
+    (bundleId.length > 255 ||
+      !/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(bundleId))
+  )
+    throw new Error(
+      'iOS Bundle ID는 점으로 구분한 영문, 숫자, 하이픈만 사용하세요.'
+    );
+  if (
+    androidPackage &&
+    (androidPackage.length > 255 ||
+      !/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/.test(
+        androidPackage
+      ))
+  )
+    throw new Error(
+      'Android 패키지 이름은 영문자로 시작하는 두 개 이상의 구간을 점으로 연결하세요.'
+    );
+  if (input.scheme && !/^[a-z][a-z0-9+.-]*$/.test(input.scheme))
+    throw new Error(
+      'URL 스킴은 소문자로 시작하고 소문자, 숫자, +, . 또는 -만 사용하세요.'
+    );
+  const name = input['display-name'];
+  if (name && (name !== name.trim() || /[\p{Cc}]/u.test(name)))
+    throw new Error('앱 표시 이름에서 앞뒤 공백과 제어 문자를 제거하세요.');
+}
+
+function mobileOptions(input, name) {
+  const platforms = choice(
+    'platforms',
+    input.platforms ?? 'ios,android',
+    platformLabels,
+    true
+  );
+  const delivery = input.delivery
+    ? choice('delivery', input.delivery, availableDelivery(platforms), true)
+    : [];
+  validateMobile(input, platforms, delivery);
+  return {
+    platforms,
+    delivery,
+    eas: delivery.includes('eas')
+      ? choice('eas', input.eas ?? 'cloud', easLabels, true)
+      : [],
+    displayName: input['display-name'],
+    scheme: input.scheme,
+    bundleId:
+      input['bundle-id'] ??
+      (delivery.length && platforms.includes('ios')
+        ? identifier(name)
+        : undefined),
+    androidPackage:
+      input['android-package'] ??
+      (delivery.length && platforms.includes('android')
+        ? identifier(name)
+        : undefined),
+  };
+}
+
+/** 대화형 입력과 자동 실행 모두 동일한 조합 검사를 거친다. */
+export function parseOptions(args, name) {
+  const input = flags(args);
+  const { template } = input;
+  if (!template) throw new Error(usage);
+  checkKeys(template, input);
+  const options = { install: !!input.install, dryRun: !!input['dry-run'] };
+  if (template === 'next')
+    options.bundler = choice(
+      'bundler',
+      input.bundler ?? 'turbopack',
+      bundlerLabels
+    );
+  if (template === 'mobile') Object.assign(options, mobileOptions(input, name));
+  return { template, options };
+}
+
+export function summary({ template, name, target, options }) {
+  const lines = [
+    `${templateLabels[template]} · ${name}`,
+    `생성 위치  ${target}`,
+  ];
+  if (options.bundler)
+    lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
+  if (template === 'mobile') {
+    lines.push(
+      `대상       ${options.platforms.map(key => platformLabels[key]).join(', ')}`
+    );
+    lines.push(`앱 이름    ${options.displayName ?? name}`);
+    if (options.bundleId) lines.push(`Bundle ID  ${options.bundleId}`);
+    if (options.androidPackage)
+      lines.push(`패키지명   ${options.androidPackage}`);
+    if (options.scheme) lines.push(`URL 스킴   ${options.scheme}`);
+    lines.push(`빌드 설정  ${options.delivery.join(', ') || '추가 안 함'}`);
+    if (options.eas.length) lines.push(`EAS        ${options.eas.join(', ')}`);
+  }
+  lines.push(`npm ci     ${options.install ? '설치' : '생략'}`);
+  return lines.join('\n');
+}

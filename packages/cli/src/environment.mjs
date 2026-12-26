@@ -1,0 +1,141 @@
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+
+function available(name, env) {
+  const suffixes =
+    process.platform === 'win32' ? ['.exe', '.cmd', '.bat'] : [''];
+  return (env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .some(directory =>
+      suffixes.some(suffix => {
+        try {
+          accessSync(join(directory, name + suffix), constants.X_OK);
+          return true;
+        } catch {
+          return false;
+        }
+      })
+    );
+}
+
+function xcodeReady(env) {
+  if (process.platform !== 'darwin') return false;
+  const directory =
+    env.DEVELOPER_DIR ||
+    spawnSync('/usr/bin/xcode-select', ['-p'], {
+      encoding: 'utf8',
+      timeout: 2500,
+    }).stdout?.trim();
+  if (!directory) return false;
+  return existsSync(
+    join(
+      directory,
+      directory.endsWith('.app') ? 'Contents/Developer' : '',
+      'usr/bin/xcodebuild'
+    )
+  );
+}
+
+export function npmCommand(args, cwd, env = process.env) {
+  const npm = env.npm_execpath;
+  if (npm) return [process.execPath, [npm, ...args], { cwd }];
+  if (process.platform === 'win32')
+    return [
+      env.ComSpec || 'cmd.exe',
+      ['/d', '/s', '/c', 'npm', ...args],
+      { cwd },
+    ];
+  return ['npm', args, { cwd }];
+}
+
+function npmVersion(env) {
+  return (
+    env.npm_config_user_agent?.match(/^npm\/(\S+)/)?.[1] ??
+    spawnSync(...npmCommand(['--version'], process.cwd(), env).slice(0, 2), {
+      encoding: 'utf8',
+      timeout: 4000,
+    }).stdout?.trim()
+  );
+}
+
+function host() {
+  const env = process.env;
+  return {
+    node: process.versions.node,
+    npm: npmVersion(env),
+    has: name => available(name, env),
+    xcode: () => xcodeReady(env),
+    sdk: () =>
+      [env.ANDROID_HOME, env.ANDROID_SDK_ROOT].some(
+        directory => directory && existsSync(join(directory, 'platforms'))
+      ),
+  };
+}
+
+/** 설치 전에 필요한 도구만 표시하고 로그인이나 시스템 설정은 건드리지 않는다. */
+export function diagnostics({ template, options }, tools = host()) {
+  const lines = [];
+  const check = (label, ok, hint) =>
+    lines.push(ok ? `✓ ${label}` : `! ${label} · ${hint}`);
+  const tool = (command, label, hint) => check(label, tools.has(command), hint);
+  const [major, minor] = tools.node.split('.').map(Number);
+  check(
+    `Node.js ${tools.node}`,
+    major === 26 || (major === 24 && minor >= 7),
+    '24.7.0 이상인 24.x 또는 26.x로 전환'
+  );
+  check(
+    `npm ${tools.npm ?? ''}`.trim(),
+    /^11\.20\.\d+$/.test(tools.npm),
+    'npm 11.20.x 설치'
+  );
+  tool('git', 'Git', '소스 관리에 필요합니다. Git을 설치하세요.');
+  if (template !== 'mobile') return lines;
+  const { platforms, delivery, eas } = options;
+  const has = name => delivery.includes(name);
+  const local = eas.includes('local');
+  if (platforms.includes('ios') && (local || has('xcode'))) {
+    check(
+      'Xcode',
+      tools.xcode(),
+      'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
+    );
+    tool(
+      'pod',
+      'CocoaPods',
+      '네이티브 의존성에 필요합니다. CocoaPods 설치 후 pod --version 확인'
+    );
+    if (eas.includes('local'))
+      tool(
+        'fastlane',
+        'EAS Local용 Fastlane',
+        '로컬 iOS 빌드를 위해 fastlane을 PATH에 추가'
+      );
+  }
+  if (platforms.includes('android') && (local || has('gradle'))) {
+    tool('javac', 'JDK', 'Android 빌드용 JDK 설치 후 JAVA_HOME 확인');
+    check(
+      'Android SDK',
+      tools.sdk(),
+      'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'
+    );
+  }
+  if (has('eas'))
+    tool(
+      'eas',
+      'EAS CLI',
+      'EAS 실행 전에 npm install --global eas-cli 로 설치'
+    );
+  return lines;
+}
+
+export function installPackages(target) {
+  const [program, args, options] = npmCommand(['ci'], target);
+  const result = spawnSync(program, args, { ...options, stdio: 'inherit' });
+  if (result.status !== 0)
+    throw new Error(
+      `의존성 설치가 중단되었습니다. 생성한 파일은 보존했습니다. ${target}에서 npm ci를 다시 실행하세요.`
+    );
+}

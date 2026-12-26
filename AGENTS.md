@@ -16,7 +16,7 @@
 | `packages/ui-native`         | React Native 입력·동작·상태 UI와 기기 테마 훅                         |
 | `packages/eslint-config`     | 기본·React·네이티브·Next.js·FSD 및 워크스페이스 경계 규칙             |
 | `packages/typescript-config` | 기본·React·네이티브·Next.js·Node TypeScript 설정                      |
-| `packages/cli`               | 독립 Next.js 서비스, 관리자 앱, 모바일 앱 조립 및 생성                |
+| `packages/cli`               | 대화형·명령행 독립 프로젝트 생성과 모바일 빌드 설정                   |
 
 각 앱은 자기 `src/`에서 FSD를 유지하고 `package.json`으로 의존성을 선언한다. 공통 패키지는 `exports`에 공개한 API만 사용한다. 앱 간 참조, 패키지에서 앱 참조, 패키지 내부 경로를 넘나드는 상대 import는 금지한다. 루트 `package-lock.json`으로 npm workspaces 전체를 설치한다.
 
@@ -64,6 +64,12 @@ FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문�
 **주석은 최소화한다.** 코드가 보여주지 못하는 제약만 주석으로 적는다. 파일 헤더 주석 금지(export JSDoc 한 줄로 대체), 구분선·이력·"다음 줄 설명" 주석 금지 — ESLint(`comments/comment-conventions`)가 error로 강제한다 (`.agents/rules/code-style/code-conventions.md` §2.2).
 
 라이브러리 전환/도입 판단은 `.agents/rules/infra/library-decisions.md`를 먼저 확인한다. 널리 쓰이는 라이브러리를 선택하고 실제 사용 규모와 호환성을 확인한다. 이미 기각/보류된 후보를 재제안하지 말 것. 과거 메이저 업그레이드 이력은 `.agents/rules/infra/migration-history.md`. 공통 패키지 변경은 네 앱과 세 독립 생성 앱의 소비 경로를 확인한다.
+
+## 생성 CLI
+
+- `npm run create`의 대화형 설정과 인자 방식은 `packages/cli/src/options.mjs`의 동일한 조합 검증을 사용한다. 옵션별로 바뀌는 파일은 `src/variants/`와 `template-assets/variants/`에 두고 패키징 허용 목록을 함께 갱신한다.
+- CLI는 저장소 의존성이 없는 상태에서도 오프라인 패키징이 가능해야 한다. 설정 선택만으로 설치·로그인·빌드·배포를 실행하지 않는다. `--install`은 독립 앱의 npm 의존성만 설치한다.
+- 생성 경로 충돌과 취소, 패키지·로컬 실행 일치, 옵션별 독립 앱, `npm run test:recovery -w @frontend-kit/cli`를 확인한다.
 
 ## 품질 게이트 (PR-ready)
 

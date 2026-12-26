@@ -1,0 +1,1 @@
+- `npm run eas:submit:android`는 AAB를 [Google Play](https://docs.expo.dev/submit/android/) 내부 테스트 트랙의 초안으로 올립니다. Play Console의 앱과 서비스 계정 권한을 먼저 확인하세요. 테스터 배포와 공개는 직접 진행하세요.

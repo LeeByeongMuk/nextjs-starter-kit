@@ -14,7 +14,15 @@ on:
         ready_for_review,
         converted_to_draft,
       ]
-    branches: [develop, main]
+    branches:
+      - develop
+      - main
+      - feat/interactive-cli
+      - feat/fastlane-integration
+      - feat/style-options
+      - feat/web-ui-options
+      - feat/web-ui-extended
+      - feat/a2ui
   workflow_dispatch:
 
 concurrency:
@@ -131,7 +139,13 @@ jobs:
             const [archive] = require(process.argv[1]);
             require("node:assert/strict").deepEqual(
               archive.files.map(file => file.path).sort(),
-              ["package.json", "src/bin.mjs", "src/createProject.mjs", "template.json"]
+              [
+                "package.json",
+                ...require("node:fs").readdirSync("packages/cli/src", { recursive: true })
+                  .filter(file => file.endsWith(".mjs") && !file.endsWith(".spec.mjs"))
+                  .map(file => "src/" + file),
+                "template.json"
+              ].sort()
             );
             process.stdout.write(archive.filename);
           ' "$pack_dir/pack.json")

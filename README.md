@@ -85,7 +85,31 @@ npm run dev
 
 ## 새 서비스 생성
 
-루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다. 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
+Node와 npm을 준비한 뒤 저장소 루트에서 아래 명령을 실행하세요. 이 경로는 전체 워크스페이스를 설치하기 전에도 사용할 수 있습니다.
+
+```bash
+npm run create
+```
+
+1. 앱 이름과 상위 폴더를 입력하세요. 기본 상위 폴더는 이 저장소의 바깥인 `..`입니다.
+2. 웹 서비스, 관리자 또는 모바일 중 하나를 고르고 추천 설정이나 직접 설정을 선택하세요. 방향키로 이동하고 복수 선택은 Space, 확정은 Enter를 사용하세요.
+3. 필요한 개발 도구와 설치 여부를 확인하세요. 설정을 수정하거나 취소할 수 있습니다. 최종 확인 전에는 앱 폴더를 만들지 않습니다.
+4. 생성한 폴더로 이동하세요. 설치를 생략했다면 `npm ci`를 실행하고, 개발 서버는 `npm run dev`로 시작하세요.
+
+`npm run setup`은 킷을 개발할 때 사용하는 전체 저장소 설치 명령입니다. CI에서는 아래처럼 경로와 `--template`을 전달하세요. 기본은 파일만 생성하며 `--install`을 붙이면 생성 앱에서 `npm ci`를 실행합니다. 설치 실패 후에는 같은 앱 폴더에서 `npm ci`를 다시 실행하세요. `--dry-run`은 선택과 환경을 먼저 보여 주고 `npm run create -- --help`는 옵션 목록을 출력합니다.
+
+- Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
+- 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
+- `--delivery xcode,gradle,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
+- 필요한 도구는 진단만 합니다. 빌드, 업로드 및 공개는 앱 생성 시 실행되지 않습니다. 전용 명령과 자격 정보 준비 방법은 생성한 README에 있습니다.
+
+```bash
+npm run create -- ../phone --template mobile --platforms ios \
+  --delivery xcode,eas --eas local,cloud --bundle-id com.example.phone \
+  --display-name '모바일 서비스' --scheme myphone --dry-run
+```
+
+독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
 
 ### Expo 모바일 앱
 

@@ -11,8 +11,8 @@
     "frontend-kit": "./src/bin.mjs"
   },
   "files": [
-    "src/bin.mjs",
-    "src/createProject.mjs",
+    "src/**/*.mjs",
+    "!src/**/*.spec.mjs",
     "template.json"
   ],
   "scripts": {

@@ -1,0 +1,108 @@
+import { join } from 'node:path';
+
+import { diagnostics } from './environment.mjs';
+import {
+  availableDelivery,
+  bundlerLabels,
+  easLabels,
+  identifier,
+  platformLabels,
+  summary,
+  templateLabels,
+} from './options.mjs';
+import { Cancelled } from './terminal.mjs';
+
+async function nonempty(ui, title, choices, initial) {
+  for (;;) {
+    const values = await ui.multi(title, choices, initial);
+    if (values.length) return values;
+    ui.write('한 개 이상 선택하세요.');
+  }
+}
+
+async function configureMobile(ui, args, name) {
+  const platforms = await nonempty(ui, '지원 플랫폼', platformLabels, [
+    'ios',
+    'android',
+  ]);
+  args.push('--platforms', platforms.join(','));
+  args.push('--display-name', await ui.text('앱 표시 이름', name));
+  if (platforms.includes('ios'))
+    args.push('--bundle-id', await ui.text('iOS Bundle ID', identifier(name)));
+  if (platforms.includes('android'))
+    args.push(
+      '--android-package',
+      await ui.text('Android 패키지명', identifier(name))
+    );
+  const scheme = /^[a-z]/.test(name) ? name : 'app-' + name;
+  args.push('--scheme', await ui.text('URL 스킴', scheme.replaceAll('_', '-')));
+  const delivery = await ui.multi(
+    '빌드·배포 설정 (선택 사항)',
+    availableDelivery(platforms)
+  );
+  if (delivery.length) args.push('--delivery', delivery.join(','));
+  if (delivery.includes('eas')) {
+    const modes = await nonempty(ui, 'Expo EAS 실행 환경', easLabels, [
+      'cloud',
+    ]);
+    args.push('--eas', modes.join(','));
+  }
+}
+
+async function configure(ui, template, args, name) {
+  if (template === 'next')
+    args.push(
+      '--bundler',
+      await ui.select('빌드 도구', bundlerLabels, 'turbopack')
+    );
+  if (template === 'mobile') await configureMobile(ui, args, name);
+}
+
+/** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */
+export async function wizard(ui, parse, inspect = diagnostics) {
+  ui.write('Frontend Kit · 새 프로젝트\nEsc 또는 Ctrl+C로 취소할 수 있습니다.');
+  let name = 'my-service';
+  let template = 'next';
+  let mode = 'recommended';
+  let parent = '..';
+  for (;;) {
+    name = await ui.text('프로젝트 이름', name);
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
+      ui.write(
+        '영문 소문자나 숫자로 시작하고 소문자, 숫자, 점, 밑줄, 하이픈으로 입력하세요.'
+      );
+      continue;
+    }
+    parent = await ui.text('생성할 상위 폴더', parent);
+    template = await ui.select('프로젝트 유형', templateLabels, template);
+    mode = await ui.select(
+      '초기 설정',
+      { recommended: '추천 설정으로 시작', custom: '직접 설정' },
+      mode
+    );
+    const args = ['create', join(parent, name), '--template', template];
+    if (mode === 'custom') await configure(ui, template, args, name);
+    let project;
+    try {
+      project = parse(args);
+    } catch (error) {
+      ui.write(error.message);
+      continue;
+    }
+    ui.write('\n필요한 개발 도구\n' + inspect(project).join('\n'));
+    const install = await ui.select(
+      '생성한 앱에서 npm ci를 실행할까요?',
+      { yes: '설치', no: '나중에 설치' },
+      'yes'
+    );
+    project.options.install = install === 'yes';
+    ui.write('\n' + summary(project));
+    const answer = await ui.select(
+      '설정 확인',
+      { create: '생성', back: '설정 수정', cancel: '취소' },
+      'create'
+    );
+    if (answer === 'create') return project;
+    if (answer === 'cancel') throw new Cancelled();
+  }
+}

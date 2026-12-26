@@ -1,0 +1,223 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+
+import { parseCreateArgs } from './createProject.mjs';
+import { diagnostics, installPackages } from './environment.mjs';
+import { help, parseOptions, summary } from './options.mjs';
+import { Cancelled, terminal } from './terminal.mjs';
+import { wizard } from './wizard.mjs';
+
+const mobile = (...flags) =>
+  parseOptions(['--template', 'mobile', ...flags], 'app');
+const host = {
+  node: '24.7.0',
+  npm: '11.20.0',
+  has: () => true,
+  xcode: () => false,
+  sdk: () => false,
+};
+let directory;
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'frontend-kit-options-'));
+});
+afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+test.each([
+  ['--platforms', 'ios,ios'],
+  ['--platforms', 'android', '--delivery', 'xcode'],
+  ['--platforms', 'ios', '--delivery', 'gradle'],
+  ['--platforms', 'ios', '--android-package', 'com.app'],
+  ['--platforms', 'android', '--bundle-id', 'com.app'],
+  ['--eas', 'local'],
+  ['--delivery', 'eas', '--eas', 'invalid'],
+  ['--delivery', 'eas,eas'],
+  ['--display-name', '\ntest'],
+  ['--scheme', 'Demo'],
+  ['--bundle-id', 'foo.$'],
+  ['--android-package', 'app.2'],
+  ['--id', 'bad'],
+  ['--template', 'next'],
+  ['--install', '--no-install'],
+  ['--bundler', 'webpack'],
+  ['--scheme'],
+  ['--scheme', '--dry-run'],
+  ['invalid'],
+])('옵션 오류를 생성 전에 거부한다 (%s)', (...flags) =>
+  expect(() => mobile(...flags)).toThrow()
+);
+
+test('호스트가 필요한 경우만 설치를 안내한다', () => {
+  const local = mobile(
+    '--delivery',
+    'xcode,gradle,eas',
+    '--eas',
+    'local,cloud',
+    '--install',
+    '--bundle-id',
+    'io.hello.app',
+    '--android-package',
+    'dev.hello_app'
+  );
+  expect(local.options.install).toBe(true);
+  expect(summary(local)).toContain('io.hello.app');
+  const result = diagnostics(local, host).join('\n');
+  expect(result).toContain('Fastlane');
+  expect(result).toContain('! Xcode');
+  expect(result).toContain('! Android SDK');
+  expect(result).toContain('✓ Node.js 24.7.0');
+  const cloud = diagnostics(mobile('--delivery', 'eas'), host).join('\n');
+  expect(cloud).toContain('EAS CLI');
+  expect(cloud).not.toMatch(/Xcode|Fastlane|SDK|Bundler/);
+  expect(
+    diagnostics(
+      { template: 'admin' },
+      { ...host, node: '24.6.0', npm: '11.19.0' }
+    ).join('\n')
+  ).toMatch(/! Node.*\n! npm/);
+  expect(help()).toMatch(/--no-install/);
+});
+
+function answers(texts, choices, multi = []) {
+  const lines = [];
+  return {
+    lines,
+    write: line => lines.push(line),
+    text: (_, initial) => texts.shift() || initial,
+    select: (prompt, labels, initial) => {
+      const answer = choices.shift() ?? initial;
+      expect(labels).toHaveProperty(answer);
+      return answer;
+    },
+    multi: () => multi.shift(),
+  };
+}
+
+test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async () => {
+  const ui = answers(
+    ['my-app', directory, '나의 앱', 'dev.my.app', 'myapp'],
+    ['mobile', 'custom', 'no', 'create'],
+    [[], ['ios'], ['eas', 'xcode'], ['cloud', 'local']]
+  );
+  const project = await wizard(ui, parseCreateArgs, p => diagnostics(p, host));
+  const equivalent = parseCreateArgs([
+    'create',
+    join(directory, 'my-app'),
+    '--template',
+    'mobile',
+    '--platforms',
+    'ios',
+    '--delivery',
+    'xcode,eas',
+    '--eas',
+    'local,cloud',
+    '--bundle-id',
+    'dev.my.app',
+    '--scheme',
+    'myapp',
+    '--display-name',
+    '나의 앱',
+  ]);
+  expect(project).toEqual(equivalent);
+  expect(existsSync(project.target)).toBe(false);
+  expect(ui.lines.join(' ')).toContain('한 개 이상');
+});
+test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다', async () => {
+  const ui = answers(
+    [
+      '../bad',
+      'node_modules',
+      directory,
+      'demo',
+      directory,
+      'example',
+      directory,
+    ],
+    [
+      'next',
+      'recommended',
+      'next',
+      'custom',
+      'webpack',
+      'yes',
+      'back',
+      'admin',
+      'recommended',
+      'no',
+      'create',
+    ]
+  );
+  const result = await wizard(ui, parseCreateArgs, () => []);
+  expect(result.template).toBe('admin');
+  expect(result.options.install).toBe(false);
+  expect(ui.lines.join(' ')).toContain('Webpack');
+  expect(existsSync(join(directory, 'demo'))).toBe(false);
+});
+test('추천 설치와 최종 취소를 구분한다', async () => {
+  const ui = answers(
+    ['app', directory],
+    ['next', 'recommended', 'yes', 'cancel']
+  );
+  await expect(wizard(ui, parseCreateArgs, () => [])).rejects.toThrow(
+    Cancelled
+  );
+  expect(existsSync(join(directory, 'app'))).toBe(false);
+  expect(
+    (await wizard(answers(['app', directory], []), parseCreateArgs, () => []))
+      .options.install
+  ).toBe(true);
+});
+test('터미널 입력, 방향키, 공백, 취소 뒤 원래 모드를 복원한다', async () => {
+  const input = new PassThrough();
+  input.isRaw = false;
+  input.setRawMode = value => {
+    input.isRaw = value;
+  };
+  const ui = terminal(input, new PassThrough());
+  const line = ui.text('이름');
+  input.write('hello\r');
+  expect(await line).toBe('hello');
+  const choices = { a: 'A', b: 'B' };
+  const select = ui.select('종류', choices, 'a');
+  input.write('\x1b[A\r');
+  expect(await select).toBe('b');
+  const choose = ui.multi('도구', choices, ['a']);
+  input.write(' \x1b[B \r');
+  expect(await choose).toEqual(['b']);
+  const stop = ui.select('취소', choices, 'a');
+  input.write('\x03');
+  await expect(stop).rejects.toThrow(Cancelled);
+  expect(input.isRaw).toBe(false);
+  input.destroy();
+});
+test('CI의 누락된 인자, 도움말과 설정 미리보기는 설치하지 않는다', () => {
+  const call = (...args) =>
+    spawnSync(process.execPath, ['src/bin.mjs', 'create', ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, CI: 'true' },
+    });
+  expect(call().status).toBe(1);
+  expect(call('--help').stdout).toContain('--delivery');
+  const target = join(directory, 'app');
+  const result = call(target, '--template', 'next', '--install', '--dry-run');
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain('Turbopack');
+  expect(existsSync(target)).toBe(false);
+});
+test('설치 실패 시 작업 파일을 남기고 재실행 방법을 안내한다', () => {
+  const npm = process.env.npm_execpath;
+  const stub = join(directory, 'install.cjs');
+  try {
+    process.env.npm_execpath = stub;
+    writeFileSync(stub, `process.exit(process.argv[2] === 'ci' ? 0 : 2)`);
+    installPackages(directory);
+    writeFileSync(stub, 'process.exit(1)');
+    expect(() => installPackages(directory)).toThrow(/npm ci/);
+    expect(existsSync(stub)).toBe(true);
+  } finally {
+    if (npm) process.env.npm_execpath = npm;
+    else delete process.env.npm_execpath;
+  }
+});

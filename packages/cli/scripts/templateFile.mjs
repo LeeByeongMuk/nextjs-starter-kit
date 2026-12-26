@@ -381,6 +381,24 @@ export function writeTemplate(bundle, file = output) {
   if (bundle.format === 2) {
     const { next, admin, mobile } = bundle.templates;
     expected.push(Buffer.from(JSON.stringify(next)));
+    if (mobile?.assets && next && admin) {
+      const previous = Object.fromEntries(
+        Object.entries(bundle.templates).map(([name, { format, files }]) => [
+          name,
+          { format, files },
+        ])
+      );
+      // 선택 설정이 추가되기 전의 묶음도 원본 파일이 모두 같을 때만 복구한다.
+      for (const legacy of [
+        previous.next,
+        {
+          format: 2,
+          templates: { next: previous.next, admin: previous.admin },
+        },
+        { format: 2, templates: previous },
+      ])
+        expected.push(Buffer.from(JSON.stringify(legacy)));
+    }
     if (mobile && admin) {
       expected.push(
         Buffer.from(JSON.stringify({ format: 2, templates: { next, admin } }))

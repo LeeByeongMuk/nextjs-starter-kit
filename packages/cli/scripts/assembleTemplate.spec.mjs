@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
-  copyFileSync,
+  cpSync,
   existsSync,
   linkSync,
   lstatSync,
@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 
+import { createProject, parseCreateArgs } from '../src/createProject.mjs';
 import {
   assembleBundle,
   assembleTemplate,
@@ -450,10 +451,11 @@ test.each(projects)(
   name => {
     const root = mkdtempSync(join(tmpdir(), 'frontend-kit-packed-test-'));
     try {
-      mkdirSync(join(root, 'src'));
       mkdirSync(join(root, 'local'));
-      for (const file of ['src/bin.mjs', 'src/createProject.mjs'])
-        copyFileSync(file, join(root, file));
+      cpSync('src', join(root, 'src'), {
+        recursive: true,
+        filter: name => !name.endsWith('.spec.mjs'),
+      });
       writeFileSync(join(root, 'template.json'), JSON.stringify(bundle));
       const project = `standalone.${name}`;
       const local = join(root, 'local', project);
@@ -603,4 +605,109 @@ describe('패키징 재시도와 정리', () => {
       else expect(readFileSync(source, 'utf8')).toBe(contents);
     }
   );
+});
+
+test('동일한 기본 소스의 이전 세 앱 묶음만 갱신한다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kit-profiles-upgrade-'));
+  try {
+    const file = join(root, 'template.json');
+    const legacy = {
+      format: 2,
+      templates: Object.fromEntries(
+        Object.entries(bundle.templates).map(([name, { format, files }]) => [
+          name,
+          { format, files: { ...files } },
+        ])
+      ),
+    };
+    writeFileSync(file, JSON.stringify(legacy));
+    writeTemplate(bundle, file);
+    cleanTemplate(bundle, file);
+    legacy.templates.mobile.files['app.json'] = 'YQ==';
+    writeFileSync(file, JSON.stringify(legacy));
+    expect(() => writeTemplate(bundle, file)).toThrow('보존');
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(legacy));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each(['ios', 'android'])(
+  '모바일 %s 전용 앱은 해당 번들과 배포 설정만 포함한다',
+  platform => {
+    const dir = mkdtempSync(join(tmpdir(), 'kit-platform-'));
+    const target = join(dir, 'my-mobile');
+    const other = platform === 'ios' ? 'android' : 'ios';
+    const native = platform === 'ios' ? 'xcode' : 'gradle';
+    const project = parseCreateArgs([
+      'create',
+      target,
+      '--template',
+      'mobile',
+      '--platforms',
+      platform,
+      '--delivery',
+      native + ',eas',
+      '--eas',
+      'local,cloud',
+      '--display-name',
+      '서비스 이름',
+      '--scheme',
+      'example',
+    ]);
+    try {
+      createProject(project, bundle.templates.mobile);
+      const read = path => JSON.parse(readFileSync(join(target, path), 'utf8'));
+      const { expo } = read('app.json');
+      expect(expo).toMatchObject({
+        name: '서비스 이름',
+        slug: 'my-mobile',
+        scheme: 'example',
+        platforms: [platform],
+      });
+      expect(expo).not.toHaveProperty(other);
+      const { scripts } = read('package.json');
+      expect(scripts.build).toContain('--platform ' + platform);
+      expect(scripts.build).not.toContain('--platform ' + other);
+      expect(scripts).toHaveProperty(platform + ':build');
+      expect(scripts).not.toHaveProperty(other + ':build');
+      expect(scripts).toHaveProperty('eas:' + platform + ':local');
+      expect(scripts).not.toHaveProperty('eas:' + other + ':local');
+      expect(existsSync(join(target, 'scripts/check-native.mjs'))).toBe(true);
+      const { build } = read('eas.json');
+      expect(build.cloud).not.toHaveProperty(other);
+      expect(existsSync(join(target, 'Gemfile'))).toBe(false);
+      expect(() =>
+        createProject(
+          { ...project, target: join(dir, 'bad') },
+          { ...bundle.templates.mobile, assets: {} }
+        )
+      ).toThrow('설정 파일');
+      expect(existsSync(join(dir, 'bad'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);
+test('Next 번들러 선택은 개발과 빌드 양쪽에 적용한다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kit-builder-'));
+  try {
+    const target = join(dir, 'app');
+    const project = parseCreateArgs([
+      'create',
+      target,
+      '--template',
+      'next',
+      '--bundler',
+      'webpack',
+    ]);
+    createProject(project, bundle.templates.next);
+    const { scripts } = JSON.parse(
+      readFileSync(join(target, 'package.json'), 'utf8')
+    );
+    expect(scripts.dev).toBe('next dev --webpack');
+    expect(scripts.build).toBe('next build --webpack');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

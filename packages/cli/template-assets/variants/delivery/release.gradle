@@ -1,0 +1,13 @@
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.pluginManager.withPlugin('com.android.application') {
+        project.androidComponents.finalizeDsl { android ->
+            def upload = android.signingConfigs.create('frontendKitUpload')
+            upload.storeFile = new File(System.getenv('ANDROID_KEYSTORE_PATH'))
+            upload.storePassword = System.getenv('ANDROID_STORE_PASSWORD')
+            upload.keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+            upload.keyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+            android.buildTypes.getByName('release').signingConfig = upload
+        }
+    }
+}

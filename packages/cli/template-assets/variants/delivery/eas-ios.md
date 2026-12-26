@@ -1,0 +1,1 @@
+- `npm run eas:submit:ios`는 IPA를 [App Store Connect](https://docs.expo.dev/submit/ios/)에 업로드합니다. 심사와 공개는 직접 진행하세요.
