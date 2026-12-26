@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { templates, templateSegments } from '../src/createProject.mjs';
 import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
+import { noticeFiles } from '../src/variants/notices.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -18,6 +19,7 @@ const nextFiles = [
   'next.config.js',
   'postcss.config.js',
   'tsconfig.json',
+  ...noticeFiles.next,
   'src/app/Page.spec.tsx',
   'src/app/error.tsx',
   'src/app/layout.tsx',
@@ -132,6 +134,7 @@ const mobileFiles = [
   'jest.config.mjs',
   'jest.setup.ts',
   'tsconfig.json',
+  ...noticeFiles.mobile,
   'src/app/_layout.tsx',
   'src/app/+not-found.tsx',
   'src/app/index.tsx',
@@ -537,7 +540,14 @@ const web = {
 };
 
 const variantAssets = {
-  next: web,
+  next: {
+    ...web,
+    styles: [
+      ...web.styles,
+      'notices/Notices.module.css',
+      'notices/bindings.json',
+    ],
+  },
   admin: web,
   mobile: {
     native: [

@@ -159,6 +159,8 @@ export function applyStyles({ template, options, files, manifest, asset }) {
   for (const group of ['ui', template]) {
     addModules(group, files, asset, extension);
   }
+  if (files.has('src/views/notices/ui/Notices.tsx'))
+    addModules('notices', files, asset, extension);
   files.set('vendor/ui/src/styles.css', asset('styles/ui/base.css'));
   files.set('src/styles/globals.css', asset(`styles/${template}/globals.css`));
   if (template === 'admin') {

@@ -14,6 +14,12 @@ paths:
 
 <!-- kit-only:start -->
 
+## 공지 API와 화면
+
+Admin의 로컬 API는 `GET /api/notices`와 `GET /api/notices/:id`에서 게시 중인 공지만 공개한다. 관리 화면에서는 서버 세션의 `role`로 편집 권한을 판단한다. `viewer`는 회원과 게시글의 관리용 목록과 상세를 읽을 수 있고, 변경 요청은 서버가 거절한다. 관리자만 편집 중인 글을 복원한다.
+
+공개 계약의 원본은 `packages/core/src/notices.ts`다. 필드를 바꾸면 `npm run generate:notices`로 `docs/contracts/`의 [OpenAPI](../../../docs/contracts/notices.openapi.json)와 [타입](../../../docs/contracts/notices.d.ts)을 갱신하고 `npm run check:notices`로 일치 여부를 검증한다. Starter는 서버에서 `fetchApi`에 스키마와 `cache: 'no-store'`를 지정한다. [모바일 조회](mobile.md#공지-조회)는 같은 계약을 쓰고 서버 세션과 분리한다.
+
 ## Admin의 두 가지 저장 방식
 
 목록 조건과 상세 대상은 React Router의 URL에 둔다. 기본 모드에서는 `src/shared/ui/data-list/`가 입력 데이터에서 조건을 적용하고 TanStack Table로 정렬과 페이지를 계산한다. 더 보기는 화면에 표시할 행을 누적한다.

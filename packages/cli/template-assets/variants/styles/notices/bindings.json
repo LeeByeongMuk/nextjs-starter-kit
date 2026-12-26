@@ -1,0 +1,19 @@
+{
+  "views/notices/ui/Notices": {
+    "entry": "mt-8 border-t border-line pt-4",
+    "link": "inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline focus-visible:text-accent-hover focus-visible:underline [&_svg]:shrink-0",
+    "heading": "text-3xl leading-[1.35] font-semibold tracking-tight text-balance sm:text-4xl",
+    "state": "my-6 [&_p]:mt-3 [&_p]:text-muted",
+    "header": "mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-ink pb-6",
+    "detail": "mt-6 border-b border-ink pb-6",
+    "list": "list-none",
+    "row": "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line py-4.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-6 [&_svg]:col-start-2 [&_svg]:row-span-2 [&_svg]:row-start-1 [&_svg]:text-accent sm:[&_svg]:col-start-3 sm:[&_svg]:row-span-1",
+    "pages": "mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 [&_span+a]:col-start-3 [&_span+a]:justify-self-end",
+    "empty": "border-b border-line py-12 text-center text-muted",
+    "body": "mt-8 max-w-[72ch] leading-[1.9] whitespace-pre-wrap sm:text-[1.0625rem]",
+    "page": "col-start-2 row-start-1 max-w-[12ch] text-center text-sm text-muted tabular-nums",
+    "label": "leading-relaxed font-semibold underline-offset-4 group-hover:text-accent-hover group-hover:underline group-focus-visible:text-accent-hover group-focus-visible:underline sm:text-[1.0625rem]",
+    "meta": "text-sm text-muted tabular-nums",
+    "updated": "mt-3 block text-sm text-muted tabular-nums"
+  }
+}

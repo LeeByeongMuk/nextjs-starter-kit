@@ -113,6 +113,98 @@ test.each([
   90000
 );
 
+test.each([
+  ['next', ['--style', 'scss', '--ui', 'none'], 'a2ui', ['--a2ui']],
+  [
+    'mobile',
+    ['--style', 'uniwind', '--ui', 'paper'],
+    'fastlane',
+    ['--delivery', 'fastlane'],
+  ],
+])(
+  '%s에서 공지를 선택한 경우에만 경로와 계약을 추가하고 프리셋으로 복원한다',
+  async (template, flags, feature, extra) => {
+    create(template, ...flags);
+    const core = 'vendor/core/package.json';
+    const contract = 'vendor/core/src/notices.ts';
+    expect(json(core).exports['./notices']).toBeUndefined();
+    expect(existsSync(file(contract))).toBe(false);
+    expect(existsSync(file('src/app/notices'))).toBe(false);
+    const before = files();
+    const features = `notices,${feature}`;
+    const preview = await run('add', target, features, '--dry-run');
+    expect(preview.lines.join('\n')).toContain(contract);
+    expectUnchanged(before);
+    await run('add', target, features);
+    expectCreated(template, ...flags, ...extra, '--notices');
+    expect(json(core).exports['./notices']).toBe('./src/notices.ts');
+    expect(existsSync(file(contract))).toBe(true);
+    expect(read('README.md').toString()).toContain(
+      template === 'next' ? 'APP_API_URL' : 'EXPO_PUBLIC_NOTICE_API_URL'
+    );
+    const preset = join(directory, 'notices.json');
+    await run('preset', 'save', target, preset);
+    const replay = parseCreateArgs([
+      'create',
+      join(directory, 'copy'),
+      '--preset',
+      preset,
+    ]);
+    expect(replay.options.notices).toBe(true);
+    expect((await run('add', target, 'notices')).lines.join('')).toContain(
+      '변경된 파일이 없습니다'
+    );
+  },
+  90000
+);
+
+test.each([
+  ['next', 'vendor/core/src/notices.ts'],
+  ['mobile', 'src/app/notices/[id].tsx'],
+])(
+  '%s에서 공지에 필요한 원본이 누락되면 파일을 쓰기 전에 거부한다',
+  (template, missing) => {
+    const project = parseCreateArgs([
+      'create',
+      target,
+      '--template',
+      template,
+      '--notices',
+    ]);
+    const snapshot = structuredClone(get(template));
+    delete snapshot.files[missing];
+    expect(() => createProject(project, snapshot)).toThrow(missing);
+    expect(existsSync(target)).toBe(false);
+  }
+);
+
+test('공용 API 파일이 없는 Next 앱에는 다른 기능과 함께 공지를 추가하지 않는다', async () => {
+  create('next');
+  const api = 'src/shared/lib/api.ts';
+  const content = read(api);
+  unlinkSync(file(api));
+  const before = files();
+  for (const flags of [[], ['--dry-run']])
+    await expect(run('add', target, 'notices,a2ui', ...flags)).rejects.toThrow(
+      api
+    );
+  expectUnchanged(before);
+  writeFileSync(file(api), content);
+  await run('add', target, 'notices');
+  unlinkSync(file(api));
+  const report = await run('doctor', target);
+  expect(report.ok).toBe(false);
+  expect(report.lines.join('\n')).toContain(api);
+});
+
+test('사용자가 수정한 홈 화면을 유지하고 공지 추가 전체를 중단한다', async () => {
+  create('next');
+  writeFileSync(file('src/app/page.tsx'), '내 홈페이지');
+  const before = files();
+  await expect(run('add', target, 'notices')).rejects.toThrow('page.tsx');
+  expectUnchanged(before);
+});
+
 test('도구를 한 번에 또는 순차로 추가하고 EAS 모드를 합친 결과가 같다', async () => {
   const flags = [
     '--display-name',
@@ -175,6 +267,30 @@ test.each(['README.md', '.gitignore', 'app.json', 'fastlane/Fastfile'])(
   }
 );
 
+test('공지 패키지가 없는 Admin은 변경 없이 버전 확인과 프리셋 재사용을 안내한다', async () => {
+  create('admin');
+  const manifest = json('package.json');
+  delete manifest.dependencies['@frontend-kit/core'];
+  write('package.json', manifest);
+  const lock = json('package-lock.json');
+  delete lock.packages[''].dependencies['@frontend-kit/core'];
+  delete lock.packages['node_modules/@frontend-kit/core'];
+  delete lock.packages['vendor/core'];
+  write('package-lock.json', lock);
+  rmSync(file('vendor/core'), { recursive: true });
+  const before = files();
+  const report = await run('doctor', target);
+  expect(report.ok).toBe(false);
+  expect(report.lines.join('\n')).toMatch(/공지 API.+preset save/);
+  await expect(run('add', target, 'a2ui')).rejects.toThrow(
+    /package\.json.+킷 버전.+preset save/
+  );
+  const preset = join(directory, 'admin.json');
+  await run('preset', 'save', target, preset);
+  expect(JSON.parse(readFileSync(preset, 'utf8')).template).toBe('admin');
+  expectUnchanged(before);
+});
+
 test('예전 앱은 원래 설정과 잠금을 확인한 뒤 새 생성 기록만 만든다', async () => {
   create('mobile', '--platforms', 'android');
   const original = read(record);
@@ -226,6 +342,9 @@ test('저장한 프리셋은 새 ID를 받고 기존 파일을 덮어쓰지 않�
 test.each([
   ['next', 'fastlane'],
   ['admin', 'xcode'],
+  ['admin', 'notices'],
+  ['mobile', 'notices,notices'],
+  ['next', 'notices,gradle'],
   ['admin', 'a2ui', '--eas', 'local'],
   ['mobile', 'gradle'],
   ['mobile', 'fastlane', '--eas', 'local'],

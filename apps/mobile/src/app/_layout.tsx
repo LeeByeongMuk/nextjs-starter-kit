@@ -45,6 +45,17 @@ export default function RootLayout() {
             name="preview"
             options={{ title: '미리보기', headerBackTitle: '편집' }}
           />
+          <Stack.Screen
+            name="notices/index"
+            options={{ title: '공지사항', headerBackTitle: '편집' }}
+          />
+          <Stack.Screen
+            name="notices/[id]"
+            options={{
+              title: '공지 상세',
+              headerBackButtonDisplayMode: 'minimal',
+            }}
+          />
           <Stack.Screen name="+not-found" options={{ headerShown: false }} />
         </Stack>
       </Suspense>

@@ -9,7 +9,7 @@ import {
   parseOptions,
 } from './options.mjs';
 import { projectFlags } from './preset.mjs';
-import { readConfig } from './readConfig.mjs';
+import { projectFile, readConfig } from './readConfig.mjs';
 import { writeChanges } from './writeChanges.mjs';
 
 export function readManifest(target) {
@@ -43,13 +43,15 @@ export function additions(project, args) {
     throw new Error(
       '추가할 기능을 쉼표로 구분하고 --eas는 한 번만 지정하세요.'
     );
+  const supported =
+    template === 'mobile'
+      ? availableDelivery(options.platforms)
+      : { a2ui: 'A2UI' };
+  if (template !== 'admin') supported.notices = '공지사항';
+  const features = choice('add', positionals[0], supported, true);
+  if (features.includes('notices')) next.notices = true;
   if (template === 'mobile') {
-    const tools = choice(
-      'delivery',
-      positionals[0],
-      availableDelivery(options.platforms),
-      true
-    );
+    const tools = features.filter(feature => feature !== 'notices');
     next.delivery = union(options.delivery, tools);
     if (values.eas) {
       if (!tools.includes('eas'))
@@ -60,9 +62,8 @@ export function additions(project, args) {
       );
     }
   } else {
-    if (positionals[0] !== 'a2ui' || values.eas)
-      throw new Error('Next와 Admin에서는 a2ui를 추가할 수 있습니다.');
-    next.a2ui = true;
+    if (values.eas) throw new Error('--eas는 모바일에서만 지원합니다.');
+    if (features.includes('a2ui')) next.a2ui = true;
   }
   const flags = projectFlags({ ...project, options: next });
   return {
@@ -87,7 +88,9 @@ function preserveScripts(before, after, current) {
   const next = JSON.parse(after);
   const { bytes, manifest } = current;
   const conflict = () =>
-    new Error('package.json의 생성 설정과 사용자 변경이 충돌합니다.');
+    new Error(
+      'package.json이 현재 킷의 생성 결과와 충돌합니다. 앱을 만든 킷 버전을 확인하거나 preset save로 설정을 저장한 뒤 새 폴더에 생성해 비교하세요.'
+    );
   if (
     !isDeepStrictEqual({ ...manifest, scripts: original.scripts }, original) ||
     !manifest.scripts ||
@@ -118,6 +121,15 @@ export function addFeatures(project, updated, snapshot, dryRun) {
   const current = readManifest(project.target);
   if (current.manifest?.name !== project.name)
     throw new Error('앱의 이름과 생성 기록이 일치하지 않습니다.');
+  if (
+    project.template === 'next' &&
+    updated.options.notices &&
+    !project.options.notices &&
+    !projectFile(project.target, 'src/shared/lib/api.ts')
+  )
+    throw new Error(
+      '공지사항을 추가하려면 src/shared/lib/api.ts에서 fetchApi와 ApiError를 제공해야 합니다. 파일과 경로를 확인하세요.'
+    );
   const original = entries(snapshot, project);
   const next = entries(snapshot, updated);
   const changes = [];

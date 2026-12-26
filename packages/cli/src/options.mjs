@@ -53,12 +53,13 @@ export function availableWebUi(style) {
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
 const commonSwitches = ['install', 'no-install', 'dry-run'];
-const switches = new Set([...commonSwitches, 'a2ui']);
+const switches = new Set([...commonSwitches, 'a2ui', 'notices']);
 const shared = ['template', ...commonSwitches];
 const allowed = {
-  next: ['bundler', 'style', 'ui', 'a2ui'],
+  next: ['bundler', 'style', 'ui', 'a2ui', 'notices'],
   admin: ['style', 'ui', 'a2ui'],
   mobile: [
+    'notices',
     'style',
     'ui',
     'platforms',
@@ -77,6 +78,8 @@ export function help() {
   --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
+  Next.js / Mobile
+    --notices               Admin API의 공개 공지 목록과 상세 화면
   Next.js / Admin
     --style ${Object.keys(webStyles).join('|')}
     --ui ${Object.keys(webUi).join('|')} (모듈 스타일에서는 kit 또는 none)
@@ -95,6 +98,7 @@ export function help() {
   frontend-kit doctor <경로>
   frontend-kit preset save <경로> <파일.json>
   frontend-kit add <경로> a2ui [--dry-run]
+  frontend-kit add <경로> notices [--dry-run]
   frontend-kit add <경로> xcode,gradle,fastlane,eas [--eas local,cloud] [--dry-run]
   frontend-kit adopt <경로> --template next|admin|mobile [기존 생성 옵션] [--dry-run]
 add는 선택한 기능만 추가합니다. 생성 기록이 없는 이전 앱은 원래 설정으로 adopt를 먼저 실행하세요.`;
@@ -270,6 +274,7 @@ export function parseOptions(args, name) {
     options.ui = choice('ui', input.ui ?? 'kit', available);
     options.a2ui = !!input.a2ui;
   }
+  if (input.notices) options.notices = true;
   return { template, options };
 }
 
@@ -284,6 +289,7 @@ export function summary({ template, name, target, options }) {
     `스타일     ${styles[options.style]}`,
     `UI         ${controls[options.ui]}`
   );
+  if (options.notices) lines.push('공지사항   Admin API의 공개 공지 조회');
   if (options.a2ui) lines.push('A2UI       게시글 검색 예제');
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);

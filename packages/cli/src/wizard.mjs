@@ -88,6 +88,14 @@ async function configure(ui, template, args, name) {
     );
     if (sample === 'yes') args.push('--a2ui');
   }
+  if (template !== 'admin') {
+    const notices = await ui.select(
+      '공개 공지 목록과 상세 화면 (조회 시 Admin API 필요)',
+      { no: '제외', yes: '추가' },
+      'no'
+    );
+    if (notices === 'yes') args.push('--notices');
+  }
 }
 
 /** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */

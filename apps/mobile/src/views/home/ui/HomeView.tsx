@@ -1,5 +1,5 @@
 import { ProjectForm } from '@features/project-preview';
-import { Toast, usePalette } from '@frontend-kit/ui-native';
+import { Button, Toast, usePalette } from '@frontend-kit/ui-native';
 import Screen from '@shared/ui/Screen';
 import { useCallback, useState } from 'react';
 import {
@@ -12,10 +12,11 @@ import {
 
 interface HomeViewProps {
   onPreview: () => void;
+  onNotices: () => void;
 }
 
 /** 연결된 서버 없이 이름과 소개를 편집한다. */
-export default function HomeView({ onPreview }: HomeViewProps) {
+export default function HomeView({ onPreview, onNotices }: HomeViewProps) {
   const colors = usePalette();
   const { width, height, fontScale } = useWindowDimensions();
   const wide = width / fontScale >= 760;
@@ -44,13 +45,18 @@ export default function HomeView({ onPreview }: HomeViewProps) {
             compact && styles.compact,
           ]}
         >
-          {!compact && (
-            <Image
-              source={require('@shared/assets/icon.png')}
-              accessible={false}
-              style={styles.icon}
-            />
-          )}
+          <View style={styles.navigation}>
+            {!compact && (
+              <Image
+                source={require('@shared/assets/icon.png')}
+                accessible={false}
+                style={styles.icon}
+              />
+            )}
+            <Button variant="quiet" onPress={onNotices}>
+              공지사항
+            </Button>
+          </View>
           <Text
             accessibilityRole="header"
             style={[styles.title, { color: colors.ink }]}
@@ -82,7 +88,14 @@ const styles = StyleSheet.create({
   editor: { flex: 1 },
   intro: { paddingTop: 16, marginBottom: 36, gap: 12 },
   compact: { paddingTop: 0, marginBottom: 20, gap: 6 },
-  icon: { width: 48, height: 48, borderRadius: 12, marginBottom: 8 },
+  navigation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  icon: { width: 48, height: 48, borderRadius: 12 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: -0.8 },
   hint: { fontSize: 16, lineHeight: 25 },
 });

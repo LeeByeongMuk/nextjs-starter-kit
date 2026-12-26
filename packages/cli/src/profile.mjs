@@ -5,6 +5,7 @@ import { applyDelivery } from './variants/delivery.mjs';
 import { applyExtended } from './variants/extended.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
 import { applyNative } from './variants/native.mjs';
+import { applyNotices } from './variants/notices.mjs';
 import { addModules, applyStyles } from './variants/styles.mjs';
 import { applyWebUi } from './variants/webui.mjs';
 
@@ -87,6 +88,7 @@ export function applyProfile(project, files, manifest, snapshot) {
     return Buffer.from(snapshot.assets[path], 'base64');
   }
   const context = { template, options, files, manifest, asset };
+  applyNotices(context);
   if (template === 'mobile') {
     configureMobile(context);
     applyDelivery(context);

@@ -16,6 +16,7 @@ import { doctor } from './doctor.mjs';
 import { parseOptions } from './options.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
+import { noticeFiles } from './variants/notices.mjs';
 
 const tools = {
   node: '26.13.1',
@@ -80,7 +81,10 @@ function app(template, args, vendors, required, files, scripts) {
     dependencies[id] = 'file:' + resolved;
     packages['node_modules/' + id] = { link: true, resolved };
     packages[resolved] = { name: id, version };
-    json(resolved + '/package.json', packages[resolved]);
+    const manifest = { ...packages[resolved] };
+    if (vendor === 'core' && (project.options.notices || template === 'admin'))
+      manifest.exports = { './notices': './src/notices.ts' };
+    json(resolved + '/package.json', manifest);
   }
   for (const file of ['tsconfig.json', 'eslint.config.mjs', ...files])
     put(file);
@@ -201,11 +205,31 @@ test('Next.js 설치 전에는 npm ci를 안내하고 디렉터리가 있으면 
   expect(after.lines.join('\n')).toContain('✓ node_modules');
 });
 
+test('모바일에서 공지를 선택하면 공개 계약과 앱의 조회 경로를 확인한다', () => {
+  const project = mobile('--notices');
+  expect(errors(project)).toContain('vendor/core/src/notices.ts');
+  put('vendor/core/src/notices.ts');
+  for (const path of noticeFiles.mobile) put(path);
+  expect(doctor(project, tools).ok).toBe(true);
+  rmSync(path('src/app/notices/index.tsx'));
+  expect(errors(project)).toContain('src/app/notices/index.tsx');
+});
+
+test('공지 패키지 이름은 같아도 누락되거나 다른 파일을 가리키는 공개 경로를 찾는다', () => {
+  const project = mobile('--notices');
+  put('vendor/core/src/notices.ts');
+  for (const name of noticeFiles.mobile) put(name);
+  for (const exports of [{}, { './notices': './src/index.ts' }]) {
+    json('vendor/core/package.json', { name: '@frontend-kit/core', exports });
+    expect(errors(project)).toContain('@frontend-kit/core/notices 공개 경로');
+  }
+});
+
 test('Admin SCSS와 A2UI를 검사하고 선택하지 않은 UI 패키지는 요구하지 않는다', () => {
   const project = app(
     'admin',
     ['--ui', 'none', '--style', 'scss', '--a2ui'],
-    [],
+    ['core'],
     [
       'react-dom',
       'react-router',
@@ -217,6 +241,7 @@ test('Admin SCSS와 A2UI를 검사하고 선택하지 않은 UI 패키지는 요
     ],
     [
       'src/styles/globals.css',
+      'vendor/core/src/notices.ts',
       'index.html',
       'vite.config.ts',
       'src/app/main.tsx',

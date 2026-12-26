@@ -10,7 +10,7 @@
 | `apps/admin`                 | 회원·게시글, 공통 탐색·마크다운 편집기가 있는 Vite 백오피스           |
 | `apps/mobile`                | Expo Router 기반 iOS·Android 첫 화면 편집과 미리보기                  |
 | `apps/playground`            | 인증·계정·게시판·에디터 예제와 Mock API                               |
-| `packages/core`              | Starter·Mobile 공용 서비스 이름 스키마와 기본값                       |
+| `packages/core`              | 서비스 이름 스키마와 기본값, 세 앱의 공개 공지 계약                   |
 | `packages/tokens`            | 웹 CSS와 React Native용 의미별 라이트·다크 색상                       |
 | `packages/ui`                | 웹 UI 및 의미별 Tailwind 토큰·기본 접근성 스타일 (`@frontend-kit/ui`) |
 | `packages/ui-native`         | React Native 입력·동작·상태 UI와 기기 테마 훅                         |
@@ -71,6 +71,7 @@ FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문�
 - CLI는 저장소 의존성이 없는 상태에서도 오프라인 패키징이 가능해야 한다. 설정 선택만으로 설치·로그인·빌드·배포를 실행하지 않는다. `--install`은 독립 앱의 npm 의존성만 설치한다.
 - 웹에서 Tailwind CSS, CSS Modules, SCSS를 지원한다. 스타일에 맞는 선택지만 표시하고 `--ui none`이면 앱의 `src/shared/ui/controls`를 사용한다. 외부 UI 구현을 고른 경우 폼의 초기화 동작과 대화상자의 초점 이동, 닫은 뒤 복귀를 브라우저에서 확인한다.
 - 모바일 스타일과 UI 조합은 `packages/cli/src/options.mjs`에서 검증한다. NativeWind와 Uniwind의 Tailwind 메이저가 다르므로 [독립 앱의 잠금 갱신 절차](.agents/rules/infra/library-decisions.md)를 따른다. 선택한 플랫폼과 배포 도구에 맞게 사용 안내와 스크립트를 함께 생성한다.
+- `--notices`는 Next.js와 모바일에서만 선택하고 Admin은 API 모드에서 공개 공지를 제공한다. [데이터 연동 규칙](.agents/rules/architecture/data-fetching.md#공지-api와-화면)을 따른다. 공개 계약을 바꾸면 API 명세와 타입을 함께 갱신한다.
 - 기존 앱은 `npm run kit -- doctor <경로>`로 확인한다. 생성 기록과 프리셋은 `packages/cli/src/preset.mjs`의 허용 목록을 사용한다. `add`가 파일을 바꿀 때는 변경 전 상태를 전수 검사하고 관련 없는 파일과 편집본을 보존한다.
 - 생성 경로 충돌과 취소, 패키지·로컬 실행 일치, 옵션별 독립 앱, `npm run test:recovery -w @frontend-kit/cli`를 확인한다.
 
@@ -80,6 +81,7 @@ FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문�
 
 ```sh
 npm audit       # 운영·개발 전체 의존성
+npm run check:notices  # 공개 공지 API와 생성 타입 일치
 npm run tsc     # 네 앱과 TypeScript 소스 패키지
 npm run lint    # boundaries 및 workspace 규칙 포함
 npm run prettier

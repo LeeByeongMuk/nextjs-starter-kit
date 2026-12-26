@@ -75,7 +75,7 @@ npm run dev:admin
 - **연동 위치**는 `src/app/api`의 서버, `src/features/session-access`의 인증 화면과 `src/entities/*/api`의 요청 함수입니다. [목록·상세·저장 API 계약](packages/cli/template-assets/admin/rules/architecture/data-fetching.md)을 참고하세요. 빌드 결과로 확인하려면 `npm run build:admin:api` 후 위 블록의 명령을 `npm run start:admin:api`로 바꾸세요.
 - **사용 범위**는 신뢰하는 로컬 환경의 개발과 미리보기입니다. 외부에 공개하거나 실제 계정·개인정보를 넣지 마세요. 실서비스에서는 별도 인증과 권한 검사, HTTPS, 영구 저장소를 구성하세요.
 
-### 조회 전용 계정
+### 조회 전용 계정과 공개 공지
 
 조회 전용으로도 로그인하려면 다음처럼 두 비밀번호를 다르게 지정하세요. 관리자와 조회 전용 사용자 모두 관리 화면에서 회원 정보와 저장한 초안을 볼 수 있습니다. 조회 전용 사용자의 등록·수정·삭제 요청은 서버가 `403`으로 거절합니다. 저장하지 않은 편집 내용은 관리자만 복원할 수 있습니다.
 
@@ -90,7 +90,18 @@ npm run dev:admin
 )
 ```
 
-API 모드에서 분류가 **공지**이고 상태가 **게시 중**인 글은 로그인 없이 조회할 수 있습니다. [공개 공지 API](docs/contracts/notices.openapi.json)에서 목록과 상세 경로를 확인하세요.
+1. 관리자로 로그인하고 **게시글 관리 → 게시글 작성**에서 분류를 **공지**, 상태를 **게시 중**으로 정한 뒤 저장하세요. 초안과 다른 분류의 글은 공개되지 않습니다.
+2. Admin 서버를 켜 둔 채 다른 터미널에서 아래 명령 중 원하는 앱을 실행하세요. 서버가 다른 포트에서 실행됐다면 `5173`을 해당 번호로 바꾸세요. 두 앱을 모두 실행할 때는 터미널을 나누세요.
+3. 첫 화면에서 **공지사항**을 열고 등록한 글을 확인하세요. 웹에서는 [공지 목록](http://localhost:3000/notices)으로 바로 이동할 수도 있습니다. 글을 고치거나 삭제한 뒤 목록을 새로고침하면 변경을 확인할 수 있습니다.
+
+```bash
+APP_API_URL=http://127.0.0.1:5173 npm run dev
+EXPO_PUBLIC_NOTICE_API_URL=http://127.0.0.1:5173 npm run dev:mobile
+```
+
+Admin API는 로컬 컴퓨터에서만 열립니다. iOS 시뮬레이터에서는 위 주소를 사용하고, Android 기기나 에뮬레이터에서는 개발 컴퓨터에서 `adb reverse tcp:5173 tcp:5173`을 먼저 실행하세요. 모바일 주소는 앱에 포함되므로 공개 가능한 원점만 지정하세요. 연결 설정이 없어도 첫 화면과 이름 미리보기는 동작합니다.
+
+로그인 없이 `GET /api/notices?page=1`로 목록을, `GET /api/notices/글ID`로 상세를 읽을 수 있습니다. 두 앱은 내용을 일반 텍스트로 표시하며 HTML과 마크다운 문법을 실행하지 않습니다. [공개 API 명세](docs/contracts/notices.openapi.json)와 [TypeScript 타입](docs/contracts/notices.d.ts)은 `@frontend-kit/core/notices`에서 생성합니다. 스키마를 바꾼 뒤 `npm run generate:notices`로 두 파일을 갱신하세요.
 
 ## Starter 실행
 
@@ -119,6 +130,7 @@ npm run create
 - `--ui kit`는 기본 공통 UI를 유지합니다. `--ui none`을 고르면 컴포넌트를 앱의 `src/shared/ui/controls`에서 관리합니다. 두 방식 모두 세 가지 스타일을 지원합니다.
 - `--style tailwind`에서 `--ui shadcn`은 Radix 기반 shadcn/ui 소스와 `components.json`을, `--ui mui`는 Material UI와 스타일 설정을 연결합니다. 두 구성 모두 예제 화면에서 버튼, 입력, 대화상자를 사용합니다.
 - 같은 Tailwind 구성에서 `--ui antd`는 Ant Design의 컴포넌트와 테마, 제어 입력을, `--ui base`는 Base UI의 스타일 없는 컴포넌트에 킷의 토큰과 초점 스타일을 연결합니다.
+- `--notices`를 추가하면 Next.js와 모바일에 [공개 공지 화면](#조회-전용-계정과-공개-공지)이 생깁니다. Admin은 API 모드에서 공지 API를 기본 제공합니다. 별도의 서버를 사용하려면 공개 계약을 맞추세요.
 - `--a2ui`를 추가하면 Next.js와 Admin에 게시글 검색 예제가 생깁니다. 기본 앱에서는 생략합니다. [예제 사용법과 범위](#a2ui-게시글-검색)를 확인하세요.
 - Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
 - 모바일에서는 `--style stylesheet`(기본), `nativewind`, `uniwind`와 `--ui kit`(기본), `paper`, `reusables`, `none`을 고릅니다. React Native Reusables는 NativeWind 또는 Uniwind와 사용하세요. 나머지 UI는 세 스타일과 모두 호환됩니다.
@@ -156,7 +168,7 @@ npm run create -- ../support --preset ../team.json
 ```
 
 - `doctor`는 필요한 도구와 선택한 스타일·UI·배포 파일, 앱의 패키지와 잠금 파일을 확인합니다. 실패하면 항목 앞에 `!`를 표시하고 종료 코드 1을 반환합니다. 설치 전 `node_modules`가 없는 상태는 안내만 합니다. 앱의 스크립트나 설치 명령을 실행하지 않습니다.
-- `add`는 웹에 `a2ui`를, 모바일에 대상 플랫폼용 빌드 도구를 추가합니다. 이미 있는 기능은 유지합니다. `--dry-run`으로 변경될 파일을 먼저 확인하세요. 패키지 잠금이 바뀌면 해당 앱에서 `npm ci`를 실행하세요.
+- `add`는 웹의 `a2ui`, Next.js와 모바일의 `notices`, 모바일의 빌드 도구를 지원합니다. 예를 들어 `npm run kit -- add ../events a2ui,notices`로 Next.js 앱에 두 기능을 함께 추가할 수 있습니다. 이미 있는 기능은 유지합니다. `--dry-run`으로 변경될 파일을 먼저 확인하세요. 패키지 잠금이 바뀌면 해당 앱에서 `npm ci`를 실행하세요.
 - `preset save`는 새 JSON 파일에 앱 종류와 재사용할 선택만 저장합니다. 경로·이름·URL 스킴·플랫폼 식별자·설치 여부와 환경 파일은 포함하지 않습니다. 대화형으로 만들려면 `npm run create`에서 **저장한 프리셋 불러오기**를 선택하세요.
 
 모바일 도구는 여러 개를 함께 추가할 수 있습니다. EAS 모드도 기존 선택과 합칩니다. 앱의 표시 이름과 식별자는 새 앱을 만들 때 지정하세요.
@@ -169,6 +181,8 @@ npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example
 ```
 
 생성 기록이 없는 이전 앱은 `npm run kit -- adopt ../my-service --template next --dry-run`에 원래 생성 옵션을 붙이세요. 현재 킷으로 만든 `package.json`, `package-lock.json`, `.nvmrc`와 모바일의 `app.json`까지 일치하면 `--dry-run`을 빼고 생성 기록만 추가할 수 있습니다.
+
+`doctor`와 `add`는 실행 중인 킷의 템플릿을 기준으로 검사합니다. 예를 들어 공개 공지 API가 추가되기 전에 만든 Admin은 `@frontend-kit/core`가 없어 검사에서 멈춥니다. 이때는 앱을 만든 버전의 CLI를 사용하세요. 새 템플릿으로 옮기려면 생성 기록이 있는 앱에서 `preset save`로 설정을 저장하고 위 예시처럼 **새 폴더**에 생성해 변경점을 비교하세요. 프리셋에는 기존 앱에서 직접 수정한 코드가 포함되지 않습니다.
 
 기능 추가 중에는 대상 앱에서 다른 작업을 잠시 멈추세요. CLI는 필요한 파일을 모두 검사한 다음 기존 파일을 임시로 보관하고 한 파일씩 교체합니다. 생성 명령과 겹치지 않는 npm 스크립트는 유지합니다. 수정할 파일에 다른 편집 내용이 있거나 링크·경로 충돌이 있으면 중단합니다. 이런 경우 같은 설정의 새 앱을 별도 폴더에 생성해 변경점을 비교하세요. 하드 링크를 지원하는 볼륨이 필요합니다. 오류가 나면 쓴 파일을 되돌리고, 다른 편집이 감지되면 원본 보관 위치를 알려 줍니다. 프로세스를 강제로 종료했다면 앱 안에 남은 `.frontend-kit-…` 폴더에서 `.original`로 끝나는 파일을 확인한 다음 재시도하세요. 원본 이름의 `/`는 `%2F`로 표시됩니다.
 
@@ -358,7 +372,7 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 npm 11.20.0으로 검사합니다. 버전마다 워크스페이스와 독립 프로젝트를 따로 검증합니다.
 
-- 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드를 Chromium에서 확인합니다.
+- 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드와 공개 공지 계약, 웹과 모바일의 조회 결과도 확인합니다.
 - 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
 - A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
 - 저장소와 압축 CLI의 `add` 적용 전후, 반복 실행, 저장한 프리셋으로 생성한 앱을 대조합니다.
@@ -375,6 +389,7 @@ Dependabot은 npm과 GitHub Actions를 월간 확인하고 minor·patch 업데�
 
 ```bash
 npm audit
+npm run check:notices
 npm run tsc
 npm run lint
 npm run prettier

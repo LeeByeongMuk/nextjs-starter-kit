@@ -21,6 +21,14 @@ paths:
 - 동작에는 이름과 역할을, 선택·처리 중인 항목에는 현재 상태를 제공한다. 터치 영역은 최소 48 단위로 확보한다. 확인창은 Android 뒤로 가기와 화면 읽기의 닫기 동작을 취소로 처리한다. 입력 오류는 필드에, 일시적인 완료 알림은 `Toast`에 표시한다.
 - Expo SDK와 React Native, React의 호환 범위를 함께 확인한다. 앱에서 해석되는 React와 렌더러를 일치시키고 `npm run doctor`로 버전 및 중복 모듈을 검사한다.
 
+<!-- kit-only:start -->
+
+## 공지 조회
+
+공개 공지 경로는 `/notices`와 `/notices/[id]`다. `entities/notice`에서 `@frontend-kit/core/notices` 계약으로 주소와 응답을 검증한다. `EXPO_PUBLIC_NOTICE_API_URL`은 공개된 HTTP(S) 원점만 받는다. 요청에 인증 정보를 붙이지 않는다. 화면이 바뀌거나 15초가 지나면 요청을 취소하며, 이전 응답으로 새 화면을 덮지 않는다.
+
+<!-- kit-only:end -->
+
 ## 검증
 
 - `tests/*.spec.tsx`에서 Jest와 React Native Testing Library로 검증한다. 경로 이동은 `expo-router/testing-library`의 `renderRouter`에 실제 `src/app` 경로를 넘긴다. 공통 UI 소스까지 포함한 커버리지 네 지표가 각각 60% 이상이어야 한다.

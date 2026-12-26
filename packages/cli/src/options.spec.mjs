@@ -118,7 +118,7 @@ function answers(texts, choices, multi = []) {
 test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async () => {
   const ui = answers(
     ['my-app', directory, '나의 앱', 'dev.my.app', 'myapp'],
-    ['mobile', 'custom', 'uniwind', 'paper', 'no', 'create'],
+    ['mobile', 'custom', 'uniwind', 'paper', 'yes', 'no', 'create'],
     [[], ['ios'], ['eas', 'xcode'], ['cloud', 'local']]
   );
   const project = await wizard(ui, parseCreateArgs, p => diagnostics(p, host));
@@ -143,6 +143,7 @@ test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async ()
     'myapp',
     '--display-name',
     '나의 앱',
+    '--notices',
   ]);
   expect(project).toEqual(equivalent);
   expect(existsSync(project.target)).toBe(false);
@@ -169,6 +170,7 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
       'none',
       'yes',
       'yes',
+      'yes',
       'back',
       'admin',
       'recommended',
@@ -182,9 +184,23 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
   expect(ui.lines.join(' ')).toContain('Webpack');
   expect(ui.lines.join(' ')).toContain('SCSS Modules');
   expect(ui.lines.join(' ')).toContain('A2UI');
+  expect(ui.lines.join(' ')).toContain('공개 공지 조회');
   expect(result.options.a2ui).toBe(false);
+  expect(result.options.notices).toBeUndefined();
   expect(existsSync(join(directory, 'demo'))).toBe(false);
 });
+test('Admin의 공개 API는 기본 제공하며 별도 공지 화면은 두 클라이언트만 선택한다', () => {
+  expect(() =>
+    parseCreateArgs([
+      'create',
+      join(directory, 'app'),
+      '--template',
+      'admin',
+      '--notices',
+    ])
+  ).toThrow('--notices');
+});
+
 test('추천 설치와 최종 취소를 구분한다', async () => {
   const ui = answers(
     ['app', directory],

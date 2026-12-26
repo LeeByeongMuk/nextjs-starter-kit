@@ -6,6 +6,22 @@ import {
   openSync,
   readSync,
 } from 'node:fs';
+import { join } from 'node:path';
+
+/** 킷에서 지정한 경로의 폴더와 일반 파일을 확인하며 링크는 따라가지 않는다. */
+export function projectFile(target, name) {
+  let path = target;
+  try {
+    for (const segment of name.split('/')) {
+      if (!lstatSync(path).isDirectory()) return;
+      path = join(path, segment);
+    }
+    const file = lstatSync(path);
+    if (file.isFile() && file.nlink === 1 && file.size) return path;
+  } catch {
+    return;
+  }
+}
 
 function invalid() {
   throw new Error('일반 JSON 파일과 파일 크기를 확인하세요.');
