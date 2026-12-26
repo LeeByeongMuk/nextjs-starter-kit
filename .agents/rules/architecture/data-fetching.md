@@ -20,6 +20,8 @@ Admin의 로컬 API는 `GET /api/notices`와 `GET /api/notices/:id`에서 게시
 
 `GET /api/board`는 게시한 구성과 공개 공지 첫 페이지를 한 응답으로 묶는다. 두 앱의 `/board`는 `@frontend-kit/core/board`로 전체 응답을 검사한 뒤 등록한 네 가지 구성 요소만 렌더링한다. 링크는 앱에서 정한 목적지로만 연결한다.
 
+Admin `/board`의 구성 편집은 `entities/board`가 버전과 변경 유형을 검증한다. `/api/board/editor`의 초안·이력 조회와 변경은 관리자 전용이다. 변경 요청은 저장 직전에도 권한과 직전 버전을 확인하고 버전이 다르면 `409`를 반환한다. 복원은 초안만 바꾸며 `publish` 요청만 공개 버전을 올린다. 최근 게시본을 최대 10개 유지한다. 기본 모드에서는 같은 계약으로 브라우저 안에만 저장한다.
+
 공개 계약의 원본은 `packages/core/src/notices.ts`와 `packages/core/src/board.ts`다. 필드를 바꾸면 `npm run generate:notices`로 `docs/contracts/`의 [OpenAPI](../../../docs/contracts/notices.openapi.json)와 [타입](../../../docs/contracts/notices.d.ts)을 갱신하고 `npm run check:notices`로 일치 여부를 검증한다. Starter는 서버에서 `fetchApi`에 스키마와 `cache: 'no-store'`를 지정한다. [모바일 조회](mobile.md#공지-조회)는 같은 계약을 쓰고 서버 세션과 분리한다.
 
 ## Admin의 두 가지 저장 방식

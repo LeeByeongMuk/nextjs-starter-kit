@@ -46,7 +46,26 @@ export default defineConfig(({ mode }) => {
       },
     ],
     resolve: { tsconfigPaths: true, dedupe: ['react', 'react-dom'] },
-    build: { outDir: api ? 'out/api' : 'build' },
+    build: {
+      outDir: api ? 'out/api' : 'build',
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            includeDependenciesRecursively: false,
+            groups: [
+              {
+                name: 'editor-text',
+                test: /node_modules[\\/](@tiptap[\\/]|prosemirror-|linkifyjs[\\/])/,
+              },
+              {
+                name: 'editor-drag',
+                test: /node_modules[\\/](@dnd-kit[\\/]|@preact[\\/]signals-core[\\/])/,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: api ? { host: '127.0.0.1', cors: false } : {},
     preview: api ? { host: '127.0.0.1', cors: false } : {},
   };

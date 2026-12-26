@@ -1,5 +1,5 @@
 import { isApiMode, useReadOnly } from '@shared/api/admin';
-import { FileText, PanelsTopLeft, Users } from 'lucide-react';
+import { FileText, LayoutPanelTop, PanelsTopLeft, Users } from 'lucide-react';
 import { lazy } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
@@ -12,6 +12,7 @@ const LogoutButton = lazy(async () => ({
 const links = [
   { to: '/members', label: '회원 관리', Icon: Users },
   { to: '/posts', label: '게시글 관리', Icon: FileText },
+  { to: '/board', label: '공지 홈', Icon: LayoutPanelTop },
 ];
 
 export default function AdminNavigation() {

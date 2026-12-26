@@ -216,6 +216,22 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
   test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {
     if (name === 'admin') {
       expect(template.files['vendor/core/src/board.ts']).toBeDefined();
+      expect(template.files['src/app/api/board.ts']).toBeUndefined();
+      expect(
+        template.assets['board/src/views/page-builder/index.ts']
+      ).toBeDefined();
+      expect(JSON.stringify(readJson('package-lock.json'))).not.toMatch(
+        /@puckeditor/
+      );
+      for (const path of [
+        'src/app/api/index.ts',
+        'src/app/routes.tsx',
+        'src/styles/globals.css',
+      ]) {
+        expect(
+          Buffer.from(template.files[path], 'base64').toString()
+        ).not.toMatch(/board\/editor|page-builder|@puckeditor/);
+      }
       return;
     }
     expect(template.assets['board/vendor/core/src/board.ts']).toBeDefined();

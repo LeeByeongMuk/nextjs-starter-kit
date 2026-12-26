@@ -25,6 +25,7 @@
     "@frontend-kit/core": "1.0.0",
     "@frontend-kit/ui": "1.0.0",
     "@hookform/resolvers": "^7.0.24",
+    "@puckeditor/core": "0.24.3",
     "@tanstack/react-table": "^9.3.7",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

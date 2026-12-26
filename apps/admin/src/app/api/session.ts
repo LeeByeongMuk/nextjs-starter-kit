@@ -150,6 +150,11 @@ export async function createSessions(
       if (!current.authenticated) throw new ApiError(401, 'unauthorized');
       if (req.method !== 'GET' && current.role !== 'admin')
         throw new ApiError(403, 'forbidden');
+      return current.role;
+    }
+
+    function requireAdmin() {
+      if (requireLogin() !== 'admin') throw new ApiError(403, 'forbidden');
     }
 
     async function handle() {
@@ -167,6 +172,6 @@ export async function createSessions(
       throw new ApiError(405, 'method');
     }
 
-    return { handle, requireLogin };
+    return { handle, requireAdmin, requireLogin };
   };
 }

@@ -158,6 +158,12 @@ export const routes: RouteObject[] = [
           Component: (await import('@views/posts')).PostsView,
         }),
       },
+      {
+        path: 'board',
+        lazy: async () => ({
+          Component: (await import('@views/page-builder')).PageBuilderView,
+        }),
+      },
       { path: 'posts/new', lazy: loadPostEditor },
       { path: 'posts/:postId/edit', lazy: loadPostEditor },
       { path: '*', Component: NotFound },

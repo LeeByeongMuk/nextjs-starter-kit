@@ -162,8 +162,65 @@ async function verifyPublished(web, url, id, name, origin) {
   await expect(link).toBeVisible();
 }
 
+async function publishedTitle(web, url, origin, title, revision) {
+  const board = await readMobile(origin, 'tests/read-board.mjs');
+  expect(board.revision).toBe(revision);
+  expect(board.spec.elements[board.spec.root].props.title).toBe(title);
+  await web.goto(url + '/board');
+  await expect(heading(web, title)).toBeVisible();
+  await checkWidth(web);
+}
+
+async function verifyBuilder(admin, viewer, web, url, origin) {
+  const initial = '공지 홈';
+  const title = '이달의 소식';
+  const field = page => page.getByRole('textbox', { name: '페이지 제목' });
+  await admin.goto(origin + '/board');
+  const other = await admin.context().newPage();
+  try {
+    await other.goto(origin + '/board');
+    await expect(field(other)).toHaveValue(initial);
+    await field(admin).fill(title);
+    await button(admin, '모바일').click();
+    await expect(button(admin, '모바일')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await button(admin, '임시 저장').click();
+    await expect(admin.getByText('초안을 저장했습니다.')).toBeVisible();
+    await publishedTitle(web, url, origin, initial, 0);
+    await viewer.goto(origin + '/board');
+    await expect(heading(viewer, '공지 홈 미리보기')).toBeVisible();
+    await expect(field(viewer)).toHaveCount(0);
+    await expect(viewer.getByText(title, { exact: true })).toHaveCount(0);
+    await expect(button(viewer, '게시')).toHaveCount(0);
+    await field(other).fill('다른 탭의 변경');
+    await button(other, '임시 저장').click();
+    await expect(other.getByRole('alert')).toContainText('다른 곳에서');
+    await expect(field(other)).toHaveValue('다른 탭의 변경');
+    await button(other, '최신 구성').click();
+    await button(other.getByRole('alertdialog'), '불러오기').click();
+    await expect(field(other)).toHaveValue(title);
+    await button(admin, '게시').click();
+    await button(admin.getByRole('alertdialog'), '게시하기').click();
+    await expect(admin.getByText('구성을 게시했습니다.')).toBeVisible();
+    await publishedTitle(web, url, origin, title, 1);
+    await button(admin, '버전 0 복원').click();
+    await button(admin.getByRole('alertdialog'), '초안으로 복원').click();
+    await expect(field(admin)).toHaveValue(initial);
+    await publishedTitle(web, url, origin, title, 1);
+    await button(admin, '게시').click();
+    await button(admin.getByRole('alertdialog'), '게시하기').click();
+    await expect(admin.getByText('구성을 게시했습니다.')).toBeVisible();
+    await publishedTitle(web, url, origin, initial, 2);
+  } finally {
+    await other.close();
+  }
+}
+
 async function exercise(browser, origin, url, passwords) {
-  const admin = await browser.newPage();
+  const manager = await browser.newContext();
+  const admin = await manager.newPage();
   const viewer = await browser.newPage();
   const web = await browser.newPage({
     viewport: { width: 320, height: 720 },
@@ -199,6 +256,7 @@ async function exercise(browser, origin, url, passwords) {
   await button(admin.getByRole('alertdialog'), '삭제').click();
   await expect(row).toHaveCount(0);
   await verifyHidden(web, url, id, origin);
+  await verifyBuilder(admin, viewer, web, url, origin);
   expect(errors).toEqual([]);
 }
 
@@ -229,5 +287,5 @@ await preview(
   { path: '', api: true, env: credentials }
 );
 process.stdout.write(
-  '공지 초안·게시·수정·삭제 및 권한, 웹과 모바일의 공지 홈·목록·상세 검증을 통과했습니다.\n'
+  '공지 권한과 게시·수정·삭제, 편집 충돌·버전 복원, 웹과 모바일의 공지 홈·목록·상세 검증을 통과했습니다.\n'
 );

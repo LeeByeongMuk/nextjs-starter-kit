@@ -12,6 +12,7 @@ export default function ResetSamples() {
     try {
       removeCollection('members');
       removeCollection('posts');
+      removeCollection('board');
     } catch {
       toast.error(
         '초기화하지 못했습니다. 브라우저의 저장 권한을 확인해 주세요.'
@@ -38,7 +39,7 @@ export default function ResetSamples() {
       <ConfirmDialog
         open={open}
         title="예제를 초기화할까요?"
-        description="이 브라우저에서 변경한 회원과 게시글이 모두 사라지고 처음 상태로 돌아갑니다. 이 작업은 되돌릴 수 없습니다."
+        description="이 브라우저에서 변경한 회원, 게시글, 공지 홈이 모두 사라지고 처음 상태로 돌아갑니다. 이 작업은 되돌릴 수 없습니다."
         confirmLabel="초기화"
         onConfirm={reset}
         onCancel={() => setOpen(false)}
