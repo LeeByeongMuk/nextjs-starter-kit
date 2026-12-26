@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { npmCommand } from './environment.mjs';
 
@@ -107,8 +108,8 @@ export function updateLock({ template, manifest, files }, registry) {
   const seed = JSON.parse(files.get('package-lock.json'));
   const original = seed.packages[''];
   if (
-    ['dependencies', 'devDependencies'].every(
-      key => JSON.stringify(original[key]) === JSON.stringify(manifest[key])
+    ['dependencies', 'devDependencies'].every(key =>
+      isDeepStrictEqual(original[key], manifest[key])
     )
   )
     return;
