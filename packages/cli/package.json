@@ -21,6 +21,7 @@
     "prettier": "prettier --check src scripts template-assets *.mjs package.json",
     "prettier:fix": "prettier --write src scripts template-assets *.mjs package.json",
     "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
+    "test:recovery": "node --test scripts/templateRecovery.test.mjs",
     "prepack": "node scripts/packTemplate.mjs",
     "postpack": "node scripts/cleanTemplate.mjs"
   },
