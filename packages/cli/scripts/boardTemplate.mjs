@@ -56,6 +56,9 @@ function replace(files, path, ...rules) {
 
 function detachBuilder(files, manifest) {
   delete manifest.dependencies['@puckeditor/core'];
+  replace(files, 'jest.config.mjs', [
+    /    \/\/ Node 24에서도 .*\n    '\^@dnd-kit\/.*\n/,
+  ]);
   replace(
     files,
     'src/app/api/index.ts',
