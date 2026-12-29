@@ -204,6 +204,8 @@ describe('게시글 상세 페이지 테스트', () => {
 
   describe('게시글 삭제', () => {
     const deleteRequest = jest.fn();
+    const expectVisibleToast = (message: string) =>
+      waitFor(() => expect(screen.getByText(message)).toBeVisible());
     const openConfirm = async () => {
       fireEvent.click(await screen.findByRole('button', { name: '삭제' }));
       return screen.getByRole('alertdialog', {
@@ -330,7 +332,7 @@ describe('게시글 상세 페이지 테스트', () => {
         act(() => onlineManager.setOnline(true));
       }
 
-      expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+      await expectVisibleToast('게시글을 삭제했습니다.');
       expect(deleteRequest).toHaveBeenCalledWith('1');
       expect(mockPush).not.toHaveBeenCalled();
     });
@@ -383,7 +385,7 @@ describe('게시글 상세 페이지 테스트', () => {
           expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
         }
         deletion.resolve(HttpResponse.json(postData.delete));
-        expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+        await expectVisibleToast('게시글을 삭제했습니다.');
         if (!resolved) detail.resolve(response);
         await waitFor(() => expect(queryClient.isFetching()).toBe(0));
         expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -518,7 +520,7 @@ describe('게시글 상세 페이지 테스트', () => {
       (useSession as jest.Mock).mockReturnValue({ status: 'loading' });
       view = render(<PostDetail />, { wrapper });
       deletion.resolve(HttpResponse.json(postData.delete));
-      expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+      await expectVisibleToast('게시글을 삭제했습니다.');
       await waitFor(() => expect(queryClient.isMutating()).toBe(0));
       expect(screen.queryByRole('alert')).toBeNull();
       expect(
@@ -573,7 +575,7 @@ describe('게시글 상세 페이지 테스트', () => {
       );
       response.resolve(HttpResponse.json(postData.delete));
 
-      expect(await screen.findByText('게시글을 삭제했습니다.')).toBeVisible();
+      await expectVisibleToast('게시글을 삭제했습니다.');
       expect(
         await screen.findByText('표시할 게시글이 없습니다.')
       ).toBeVisible();
@@ -634,9 +636,7 @@ describe('게시글 상세 페이지 테스트', () => {
         )
       );
       fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
-      expect(
-        await screen.findByText('게시글을 삭제하지 못했습니다.')
-      ).toBeVisible();
+      await expectVisibleToast('게시글을 삭제하지 못했습니다.');
       expect(deleteRequest).not.toHaveBeenCalled();
       expect(mockPush).not.toHaveBeenCalled();
     });
