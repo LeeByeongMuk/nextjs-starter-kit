@@ -36,6 +36,8 @@
     "test:admin:browser": "npm run test:browser -w @frontend-kit/admin --",
     "tsc": "turbo run tsc check:types",
     "create": "node packages/cli/src/bin.mjs create",
+    "pack:initializer": "node packages/cli/scripts/packInitializer.mjs",
+    "test:initializer": "node --test packages/cli/scripts/initializer.test.mjs",
     "kit": "node packages/cli/src/bin.mjs",
     "setup": "node scripts/setup.mjs",
     "postinstall": "node apps/playground/scripts/patch-toast-ui.mjs",

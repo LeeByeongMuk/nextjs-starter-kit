@@ -182,6 +182,32 @@ npm run create -- ../portal --template next --ui base --a2ui
 
 독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
 
+### 로컬 패키지로 npm create 확인하기
+
+저장소 밖에서 생성 명령을 미리 사용하려면 아래 순서로 비공개 패키지를 설치하세요. `frontend-kit-preview`는 이 임시 폴더에서만 사용하는 이름입니다. 공개된 패키지를 받지 않도록 설치와 실행에 `--offline`을 유지하세요.
+
+```sh
+preview=$(mktemp -d)
+npm run pack:initializer -- "$preview"
+cd "$preview"
+mkdir runner
+cd runner
+printf '%s\n' '{"private":true}' > package.json
+npm install --offline --ignore-scripts --no-save --no-package-lock ../create-frontend-kit-preview-1.0.0.tgz
+npm create --offline frontend-kit-preview -- ../demo --template next
+npm exec --offline -- frontend-kit doctor ../demo
+```
+
+마지막 명령으로 필수 파일과 잠금 파일을 확인합니다. 관리자와 모바일은 새 경로와 함께 `--template admin` 또는 `--template mobile`을 사용하세요. `npm create --offline frontend-kit-preview`만 실행하면 대화형으로 선택할 수 있습니다. 오프라인의 기본값은 **나중에 설치**입니다. 예제 앱은 임시 폴더에 만들어지므로 계속 개발할 때는 처음부터 보관할 경로를 지정하세요.
+
+앱 의존성은 초기화 패키지에 포함되지 않습니다. 네트워크를 사용할 수 있을 때 위 예제의 `runner`에서 다음 명령을 실행하세요.
+
+```sh
+cd ../demo
+npm ci
+npm run dev
+```
+
 ### 여러 기능을 함께 설치하기
 
 `npm run create`에서 **직접 설정 → 추가 기능**으로 이동한 뒤 필요한 항목을 Space로 선택하고 Enter로 확정하세요. 추천 설정으로 만들면 아래 화면과 전용 SDK는 설치하지 않습니다. Admin의 공개 공지와 게시된 공지 홈 읽기 API는 기본 제공됩니다.
@@ -451,6 +477,7 @@ GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 
 
 - 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드와 공개 공지 계약, 웹과 모바일의 조회 결과도 확인합니다.
 - 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
+- `npm run test:initializer`는 빈 캐시로 [로컬 초기화 패키지](#로컬-패키지로-npm-create-확인하기)를 설치하고 생성 파일의 내용과 실행 권한, 각 앱의 오프라인 설치 계획을 비교합니다.
 - A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
 - 저장소와 압축 CLI의 `add` 적용 전후, 반복 실행, 저장한 프리셋으로 생성한 앱을 대조합니다.
 - 기본 Node 환경에서 생성한 웹 앱 네 가지를 Chromium으로 검사하고 초기 번들 크기를 작업 요약에 기록합니다.

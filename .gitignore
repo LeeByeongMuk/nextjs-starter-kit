@@ -68,3 +68,4 @@ skills-lock.json
 .swc/
 packages/cli/template.json
 frontend-kit-cli-*.tgz
+create-frontend-kit-preview-*.tgz

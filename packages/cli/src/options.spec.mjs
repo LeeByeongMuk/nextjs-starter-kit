@@ -329,6 +329,20 @@ test('Admin의 공개 API는 기본 제공하며 별도 공지 화면은 두 클
   ).toThrow('--notices');
 });
 
+test.each([
+  [[], false],
+  [['next', 'recommended', 'yes'], true],
+])(
+  '오프라인에서는 설치를 미리 선택하지 않고 직접 선택은 존중한다 %j',
+  async (choices, install) => {
+    const ui = answers(['app', directory], choices);
+    const project = await wizard(ui, parseCreateArgs, () => [], true);
+    expect(project.options.install).toBe(install);
+    expect(ui.lines.join('\n')).toContain('캐시에 있는 의존성만');
+    expect(existsSync(join(directory, 'app'))).toBe(false);
+  }
+);
+
 test('추천 설치와 최종 취소를 구분한다', async () => {
   const ui = answers(
     ['app', directory],

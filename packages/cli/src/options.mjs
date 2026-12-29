@@ -95,9 +95,9 @@ const allowed = {
   ],
 };
 
-export function help() {
-  return `${usage}
-터미널에서 frontend-kit create만 실행하면 단계별로 설정할 수 있습니다.
+export function help(launcher = 'frontend-kit create') {
+  return `${usage.replace('frontend-kit create', launcher)}
+터미널에서 ${launcher} 명령으로 단계별 설정을 시작합니다.
   --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
