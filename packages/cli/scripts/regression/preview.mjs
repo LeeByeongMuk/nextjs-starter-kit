@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const host = '127.0.0.1';
@@ -38,20 +39,32 @@ async function ready(url, stopped) {
   throw new Error(`미리보기 서버를 시작하지 못했습니다. ${url}`);
 }
 
-export async function preview(directory, template, inspect) {
+export async function preview(
+  directory,
+  template,
+  inspect,
+  { path = '/a2ui', api = false, env = {} } = {}
+) {
   const port = String(await availablePort());
-  const url = `http://${host}:${port}/a2ui`;
+  const url = `http://${host}:${port}${path}`;
   const tool = template === 'next' ? 'next' : 'vite';
-  const root = join(directory, 'node_modules', tool);
-  const { bin } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const resolve = createRequire(join(directory, 'package.json')).resolve;
+  const manifest = resolve(tool + '/package.json');
+  const root = dirname(manifest);
+  const { bin } = JSON.parse(readFileSync(manifest, 'utf8'));
   const args =
     tool === 'next'
       ? ['start', '--hostname', host]
       : ['preview', '--host', host, '--strictPort'];
+  if (api) args.push('--mode', 'api');
   const child = spawn(
     process.execPath,
     [join(root, bin[tool]), ...args, '--port', port],
-    { cwd: directory, stdio: ['ignore', 'ignore', 'inherit'] }
+    {
+      cwd: directory,
+      stdio: ['ignore', 'ignore', 'inherit'],
+      env: { ...process.env, ...env },
+    }
   );
   const closed = new Promise(resolve => child.once('close', resolve));
   try {

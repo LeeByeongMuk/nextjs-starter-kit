@@ -1,10 +1,12 @@
 import { updateLock } from './lock.mjs';
 import { applyA2ui } from './variants/a2ui.mjs';
+import { applySurfaces } from './variants/applySurfaces.mjs';
 import { applyControls } from './variants/controls.mjs';
 import { applyDelivery } from './variants/delivery.mjs';
 import { applyExtended } from './variants/extended.mjs';
 import { applyFastlane } from './variants/fastlane.mjs';
 import { applyNative } from './variants/native.mjs';
+import { applyNotices } from './variants/notices.mjs';
 import { addModules, applyStyles } from './variants/styles.mjs';
 import { applyWebUi } from './variants/webui.mjs';
 
@@ -87,6 +89,8 @@ export function applyProfile(project, files, manifest, snapshot) {
     return Buffer.from(snapshot.assets[path], 'base64');
   }
   const context = { template, options, files, manifest, asset };
+  applyNotices(context);
+  applySurfaces(context, snapshot.registry);
   if (template === 'mobile') {
     configureMobile(context);
     applyDelivery(context);

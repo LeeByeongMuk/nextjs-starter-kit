@@ -8,14 +8,24 @@ import {
   type Server,
 } from 'node:http';
 
+import { BoardWorkspaceSchema } from '@entities/board';
 import { MemberSchema, sampleMembers } from '@entities/member';
 import { PostSchema, samplePosts } from '@entities/post';
+import { BoardFeedSchema, defaultBoard } from '@frontend-kit/core/board';
+import {
+  NOTICE_PAGE_SIZE,
+  noticeListPath,
+  NoticeListSchema,
+  noticePath,
+  NoticeSchema,
+} from '@frontend-kit/core/notices';
 import { jest } from '@jest/globals';
 import { z } from 'zod';
 
 import { createAdminApi } from './index';
 
 const password = randomUUID();
+const viewerPassword = randomUUID();
 const member = {
   name: '회원 테스트',
   email: 'test.member@example.com',
@@ -41,7 +51,7 @@ let server: Server;
 let origin: string;
 
 beforeEach(async () => {
-  const api = await createAdminApi(password);
+  const api = await createAdminApi(password, viewerPassword);
   server = createServer((req, res) =>
     api(req, res, () => {
       res.statusCode = 418;
@@ -106,13 +116,15 @@ async function send(
   };
 }
 
-async function login(cookie?: string) {
+async function login(cookie?: string, role: 'admin' | 'viewer' = 'admin') {
   const result = await send('/api/session', {
     method: 'POST',
     cookie,
-    body: { password },
+    body: { password: role === 'admin' ? password : viewerPassword },
   });
   expect(result.status).toBe(200);
+  expect(result.data).toMatchObject({ authenticated: true, role });
+  if (role === 'viewer') expect(result.data).not.toHaveProperty('draftScope');
   const [token, ...attributes] =
     result.headers['set-cookie']?.[0].split('; ') ?? [];
   expect(attributes).toEqual(
@@ -135,8 +147,80 @@ it('잘못된 운영자 설정을 시작 전에 거절하고 일반 경로를 �
     password.repeat(4),
   ]) {
     await expect(createAdminApi(value)).rejects.toThrow(/ADMIN_PASSWORD/);
+    await expect(createAdminApi(password, value)).rejects.toThrow(
+      /ADMIN_VIEWER_PASSWORD/
+    );
   }
+  for (const same of [password, ' ' + password])
+    await expect(createAdminApi(password, same)).rejects.toThrow(
+      /ADMIN_VIEWER_PASSWORD/
+    );
+  await expect(createAdminApi(password)).resolves.toBeInstanceOf(Function);
   expect((await send('/members')).status).toBe(418);
+});
+
+it('읽기 전용 세션은 목록과 상세를 조회하며 쓰기와 역할 지정은 거절한다', async () => {
+  expect(
+    (
+      await send('/api/session', {
+        method: 'POST',
+        body: { password: viewerPassword, role: 'admin' },
+      })
+    ).status
+  ).toBe(400);
+  const admin = await login();
+  const cookie = await login(admin, 'viewer');
+  expect((await send('/api/members', { cookie: admin })).status).toBe(401);
+  const status = await send('/api/session', { cookie });
+  expect(status.data).toEqual({
+    authenticated: true,
+    role: 'viewer',
+    expiresAt: expect.any(Number),
+  });
+  for (const [name, body] of [
+    ['members', member],
+    ['posts', post],
+  ] as const) {
+    const path = '/api/' + name;
+    const list = await send(path, { cookie });
+    expect(list.status).toBe(200);
+    const detail = path + '/1';
+    const item = await send(detail, { cookie });
+    expect(item.status).toBe(200);
+    const current = z.object(version).parse(item.data);
+    for (const [url, method, input] of [
+      [path, 'POST', body],
+      [detail, 'PUT', { ...body, ...current }],
+      [detail, 'DELETE', current],
+    ] as const) {
+      expect(
+        await send(url, {
+          cookie,
+          method,
+          body: input,
+          headers: { 'X-Admin-Role': 'admin' },
+        })
+      ).toMatchObject({ status: 403, data: { code: 'forbidden' } });
+    }
+    expect(
+      (await send(path, { cookie, method: 'POST', raw: '{' })).status
+    ).toBe(403);
+    expect((await send(path, { cookie })).data).toEqual(list.data);
+    expect((await send(detail, { cookie })).data).toEqual(item.data);
+  }
+  const next = await login(cookie);
+  expect((await send('/api/posts', { cookie })).status).toBe(401);
+  expect(
+    (await send('/api/posts', { cookie: next, method: 'POST', body: post }))
+      .status
+  ).toBe(200);
+  const viewer = await login(next, 'viewer');
+  const logout = await send('/api/session', {
+    cookie: viewer,
+    method: 'DELETE',
+  });
+  expect(logout.data).toMatchObject(signedOut);
+  expect((await send('/api/members', { cookie: viewer })).status).toBe(401);
 });
 
 it('세션이 없는 데이터 요청과 다른 출처의 요청을 차단한다', async () => {
@@ -250,6 +334,7 @@ it('회원 요청의 본문을 받는 중 로그아웃하면 저장하지 않는
 
 it('로그인 실패 횟수를 제한하고 대기 시간이 지나면 다시 허용한다', async () => {
   for (let i = 0; i < 5; i++) {
+    if (i === 4) await login(undefined, 'viewer');
     expect(
       (
         await send('/api/session', {
@@ -495,4 +580,200 @@ it('게시글 작성, 수정, 삭제 시 버전과 목록 변경을 분리하고
   expect(
     page.parse((await send('/api/members', { cookie })).data).revision
   ).toBe(before.revision);
+});
+
+it('편집·이력은 관리자만 접근하고 초안과 게시본은 별도로 변경한다', async () => {
+  const editor = '/api/board/editor';
+  const read = async () =>
+    BoardFeedSchema.parse((await send('/api/board')).data);
+  const guest = await send(editor);
+  expect(guest.status).toBe(401);
+  const viewer = await login(undefined, 'viewer');
+  expect((await send(editor, { cookie: viewer })).status).toBe(403);
+  expect(
+    (await send(editor, { cookie: viewer, method: 'PUT', body: {} })).status
+  ).toBe(403);
+  const cookie = await login();
+  const load = async () =>
+    BoardWorkspaceSchema.parse((await send(editor, { cookie })).data);
+  const put = (body: unknown) => send(editor, { cookie, method: 'PUT', body });
+  expect((await send(editor + '?draft=1', { cookie })).status).toBe(400);
+  expect((await send(editor, { cookie, method: 'DELETE' })).status).toBe(405);
+  const initial = await load();
+  const layout = { ...initial.draft, title: '점검 일정' };
+  const save = { action: 'save', version: initial.version, layout };
+  expect(
+    (await put({ ...save, layout: { ...layout, blocks: [] } })).status
+  ).toBe(400);
+  expect((await put({ ...save, actor: 'admin' })).status).toBe(400);
+  const saved = BoardWorkspaceSchema.parse((await put(save)).data);
+  expect(saved.draft).toEqual(layout);
+  expect(saved.version).not.toBe(initial.version);
+  expect(await read()).toMatchObject(defaultBoard);
+  expect((await put({ ...save, action: 'publish' })).status).toBe(409);
+  const publish = { ...save, action: 'publish', version: saved.version };
+  const results = await Promise.all([put(publish), put(publish)]);
+  expect(results.map(item => item.status).sort()).toEqual([200, 409]);
+  const published = await load();
+  expect(await read()).toMatchObject({ revision: 1, layout });
+  const restore = {
+    action: 'restore',
+    revision: 0,
+    version: published.version,
+  };
+  expect((await put({ ...restore, revision: 99 })).status).toBe(409);
+  const restored = BoardWorkspaceSchema.parse((await put(restore)).data);
+  expect(restored.draft).toEqual(defaultBoard.layout);
+  expect(await read()).toMatchObject({ revision: 1, layout });
+  expect(
+    (
+      await put({
+        ...publish,
+        version: restored.version,
+        layout: restored.draft,
+      })
+    ).status
+  ).toBe(200);
+  expect(await read()).toMatchObject({
+    revision: 2,
+    layout: defaultBoard.layout,
+  });
+});
+
+it('공지 홈에는 게시한 구성과 공개 요약만 담고 조회만 허용한다', async () => {
+  const result = await send('/api/board');
+  expect(result.status).toBe(200);
+  expect(result.headers['set-cookie']).toBeUndefined();
+  expect(BoardFeedSchema.parse(result.data)).toEqual({
+    ...defaultBoard,
+    notices: (await send('/api/notices')).data,
+  });
+  expect((await send('/api/board?draft=1')).status).toBe(400);
+  expect((await send('/api/board', { method: 'PUT' })).status).toBe(405);
+});
+
+it('공개 공지는 세션 없이 읽고 변경 요청·관리 필드·다른 출처를 거부한다', async () => {
+  const list = await send('/api/notices');
+  expect(list.status).toBe(200);
+  expect(list.headers['set-cookie']).toBeUndefined();
+  const visible = samplePosts.filter(
+    item => item.category === 'notice' && item.status === 'published'
+  );
+  const published = NoticeListSchema.parse(list.data);
+  expect(published.total).toBe(visible.length);
+  expect(published.items).toEqual(
+    visible
+      .slice(0, NOTICE_PAGE_SIZE)
+      .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
+  );
+  for (const item of samplePosts) {
+    const result = await send(noticePath(item.id));
+    if (visible.includes(item)) {
+      expect(result.status).toBe(200);
+      expect(NoticeSchema.parse(result.data)).toEqual({
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        updatedAt: item.updatedAt,
+      });
+    } else {
+      expect(result.status).toBe(404);
+      expect(result.data).toEqual({ code: 'missing' });
+    }
+  }
+  for (const path of ['/api/notices', '/api/notices/1']) {
+    expect(
+      (await send(path, { headers: { origin: 'https://example.com' } })).status
+    ).toBe(403);
+    for (const method of ['POST', 'PUT', 'DELETE'])
+      expect((await send(path, { method })).status).toBe(405);
+  }
+  for (const query of [
+    '?page=0',
+    '?page=1&page=2',
+    '?page=-1',
+    '?page=1.1',
+    '?page=01',
+    '?page=9007199254740992',
+    '?status=draft',
+    '?category=guide',
+    '/1?page=1',
+  ])
+    expect((await send('/api/notices' + query)).status).toBe(400);
+  for (const suffix of ['unknown', '1%2F2', 'a'.repeat(129), 'a/b'])
+    expect((await send('/api/notices/' + suffix)).status).toBe(404);
+});
+
+it('게시글의 등록, 공개, 분류 변경, 비공개와 삭제를 즉시 반영한다', async () => {
+  const cookie = await login();
+  const list = async () =>
+    NoticeListSchema.parse((await send('/api/notices')).data);
+  const original = await list();
+  const saved = postRecord.parse(
+    (await send('/api/posts', { cookie, method: 'POST', body: post })).data
+  );
+  const path = noticePath(saved.id);
+  const edit = async (
+    status: string,
+    category = 'notice',
+    title = post.title
+  ) => {
+    const body = { ...post, category, status, title, version: saved.version };
+    const result = await send('/api/posts/' + saved.id, {
+      cookie,
+      method: 'PUT',
+      body,
+    });
+    expect(result.status).toBe(200);
+    saved.version = postRecord.parse(result.data).version;
+  };
+  expect(await list()).toEqual(original);
+  expect((await send(path)).status).toBe(404);
+  await edit('published');
+  expect((await list()).total).toBe(original.total + 1);
+  expect(NoticeSchema.parse((await send(path)).data).body).toBe(post.body);
+  await edit('published', 'notice', '수정한 안내문');
+  expect(NoticeSchema.parse((await send(path)).data).title).toBe(
+    '수정한 안내문'
+  );
+  await edit('published', 'guide');
+  expect(await list()).toEqual(original);
+  expect((await send(path, { cookie })).status).toBe(404);
+  await edit('draft');
+  expect((await send(path)).status).toBe(404);
+  await edit('published');
+  expect(
+    (
+      await send('/api/posts/' + saved.id, {
+        cookie,
+        method: 'DELETE',
+        body: { version: saved.version },
+      })
+    ).status
+  ).toBe(200);
+  expect((await send(path)).status).toBe(404);
+  expect(await list()).toEqual(original);
+});
+
+it('공지 페이지를 공개 행에만 적용하고 끝을 넘으면 보정한다', async () => {
+  const cookie = await login();
+  const list = async (page: number) =>
+    NoticeListSchema.parse((await send(noticeListPath(page))).data);
+  const initial = await list(1);
+  for (let i = 0; i < NOTICE_PAGE_SIZE + 1; i++) {
+    const body = { ...post, title: '점검 ' + i, status: 'published' };
+    expect(
+      (await send('/api/posts', { cookie, method: 'POST', body })).status
+    ).toBe(200);
+  }
+  const first = await list(1);
+  const last = await list(999);
+  expect(first.total).toBe(initial.total + NOTICE_PAGE_SIZE + 1);
+  expect(first.items).toHaveLength(NOTICE_PAGE_SIZE);
+  expect(first.items[0].title).toBe('점검 ' + NOTICE_PAGE_SIZE);
+  expect(last.page).toBe(Math.ceil(first.total / NOTICE_PAGE_SIZE));
+  expect(last).toEqual(await list(last.page));
+  expect(
+    last.items.every(row => !first.items.some(item => item.id === row.id))
+  ).toBe(true);
 });
