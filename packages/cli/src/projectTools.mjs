@@ -48,7 +48,37 @@ function legacyProject(input, args) {
   return { target, name, ...profile };
 }
 
+function diagnosticReport(input, args) {
+  const report = (template, ok, checks) => ({
+    ok,
+    lines: [JSON.stringify({ version: 1, template, ok, checks })],
+  });
+  const failure = (id, label) =>
+    report(null, false, [{ id, label, status: 'fail' }]);
+  if (
+    !input?.trim() ||
+    input.startsWith('--') ||
+    args.length !== 1 ||
+    args[0] !== '--json'
+  )
+    return failure('doctor.usage', 'frontend-kit doctor <경로> --json');
+
+  let project;
+  try {
+    project = readProject(input);
+  } catch {
+    return failure(
+      'project.metadata',
+      '.frontend-kit.json의 경로와 버전, 설정 형식을 확인하세요. 이전 생성 앱은 adopt --help를 확인하세요.'
+    );
+  }
+  const { ok, checks } = doctor(project);
+  return report(project.template, ok, checks);
+}
+
 export async function runProjectTool([command, input, ...args], getSnapshot) {
+  if (command === 'doctor' && (input === '--json' || args.includes('--json')))
+    return diagnosticReport(input, args);
   if (input === '--help' && !args.length) return { ok: true, lines: [help()] };
   if (!input || input.startsWith('--')) throw new Error(help());
   if (command === 'doctor' && !args.length) return doctor(readProject(input));

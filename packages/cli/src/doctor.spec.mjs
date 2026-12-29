@@ -201,10 +201,57 @@ test('Next.js 설치 전에는 npm ci를 안내하고 디렉터리가 있으면 
   const before = doctor(project, tools);
   expect(before.ok).toBe(true);
   expect(before.lines.join('\n')).toContain('npm ci');
+  expect(before.checks.filter(item => item.status === 'info')).toEqual([
+    expect.objectContaining({ id: 'project.modules' }),
+  ]);
   mkdirSync(path('node_modules'));
   const after = doctor(project, tools);
   expect(after.ok).toBe(true);
   expect(after.lines.join('\n')).toContain('✓ node_modules');
+  expect(after.checks.every(item => item.status === 'pass')).toBe(true);
+});
+
+test('개발 도구와 앱 설정의 문제를 구분하고 복구할 항목을 각각 제공한다', () => {
+  const project = mobile(
+    '--platforms',
+    'ios',
+    '--delivery',
+    'eas',
+    '--eas',
+    'local'
+  );
+  rmSync(path('app.json'));
+  rmSync(path('src/app/_layout.tsx'));
+  change('package.json', pkg => {
+    delete pkg.scripts.lint;
+    delete pkg.dependencies['react-native'];
+    delete pkg.devDependencies['react-native'];
+  });
+  const { checks, ok } = doctor(project, {
+    ...tools,
+    xcode: () => false,
+    has: tool => tool !== 'fastlane',
+  });
+  expect(ok).toBe(false);
+  expect(new Set(checks.map(item => item.id)).size).toBe(checks.length);
+  const failures = checks.filter(item => item.status === 'fail');
+  expect(failures.map(item => item.id).sort()).toEqual([
+    'env.fastlane',
+    'env.xcode',
+    'expo.settings',
+    'project.dependencies',
+    'project.files',
+    'project.lock',
+    'project.scripts',
+  ]);
+  expect(failures.find(item => item.id === 'env.xcode').hint).toContain(
+    'macOS'
+  );
+  expect(failures.filter(item => item.items).map(item => item.items)).toEqual([
+    ['src/app/_layout.tsx'],
+    ['react-native'],
+    ['lint'],
+  ]);
 });
 
 test('모바일에서 공지를 선택하면 공개 계약과 앱의 조회 경로를 확인한다', () => {
@@ -347,8 +394,10 @@ test('프로젝트의 명령을 실행하지 않고 임의 입력과 JSON 오류
   const output = result.lines.join('\n');
   expect(output).toContain('build');
   expect(output).not.toContain('npm ci');
-  for (const value of [secret, target, name, 'unexpected'])
+  for (const value of [secret, target, name, 'unexpected']) {
     expect(output).not.toContain(value);
+    expect(JSON.stringify(result.checks)).not.toContain(value);
+  }
   expect(existsSync(path('unexpected'))).toBe(false);
 });
 

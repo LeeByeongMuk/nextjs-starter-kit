@@ -2,7 +2,7 @@ import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { diagnostics } from './environment.mjs';
+import { environmentChecks, formatCheck } from './environment.mjs';
 import { projectFile, readConfig } from './readConfig.mjs';
 import { mcpScripts } from './variants/mcp.mjs';
 import { noticeApiEntry, noticeFiles } from './variants/notices.mjs';
@@ -265,10 +265,12 @@ function mobileSettings({ target, options }, pkg, check) {
   const { platforms } = options;
   const build = pkg?.scripts?.build;
   check(
+    'expo.settings',
     'app.json · Expo 앱과 플랫폼',
     matchesExpo(inspect(target, 'app.json', true)?.expo, options)
   );
   check(
+    'expo.platforms',
     'package.json · Expo 번들 대상',
     pkg?.main === 'expo-router/entry' &&
       text(build) &&
@@ -282,6 +284,7 @@ function mobileSettings({ target, options }, pkg, check) {
   if (options.delivery.includes('eas')) {
     const eas = inspect(target, 'eas.json', true);
     check(
+      'expo.eas',
       'eas.json · EAS 빌드와 제출',
       platforms.every(
         platform =>
@@ -338,28 +341,42 @@ function checkVendors({ target, template, options }, vendors, declared, check) {
       (options.notices || options.live || template === 'admin')
     )
       check(
+        'core.notices',
         'vendor/core/package.json · @frontend-kit/core/notices 공개 경로',
         manifest?.exports?.['./notices'] === './src/notices.ts'
       );
     if (vendor === 'core' && (options.board || template === 'admin'))
       check(
+        'core.board',
         'vendor/core/package.json · @frontend-kit/core/board 공개 경로',
         manifest?.exports?.['./board'] === './src/board.ts'
       );
     if (declared[id] !== 'file:' + path || manifest?.name !== id)
-      check(path + '/package.json · 로컬 패키지 연결을 확인하세요.', false);
+      check(
+        'vendor.' + vendor,
+        path + '/package.json · 로컬 패키지 연결을 확인하세요.',
+        false
+      );
   }
 }
 
 /** 앱 코드와 설치 스크립트를 실행하지 않고 생성 설정과 파일을 대조한다. */
 export function doctor(project, tools) {
   const { target, template, name } = project;
-  const lines = diagnostics(project, tools);
-  const check = (label, valid) => lines.push((valid ? '✓ ' : '! ') + label);
+  const checks = environmentChecks(project, tools);
+  const check = (id, label, valid, items) =>
+    checks.push({
+      id,
+      label,
+      status: valid ? 'pass' : 'fail',
+      ...(items?.length && { items }),
+    });
+  const info = (id, label) => checks.push({ id, label, status: 'info' });
   const pkg = inspect(target, 'package.json', true);
   const lock = inspect(target, 'package-lock.json', true);
-  check('package.json · 프로젝트 이름', pkg?.name === name);
+  check('project.name', 'package.json · 프로젝트 이름', pkg?.name === name);
   check(
+    'project.lock',
     'package-lock.json · 프로젝트 이름과 루트 의존성',
     lockMatches(pkg, lock, name)
   );
@@ -387,6 +404,7 @@ export function doctor(project, tools) {
   surfaceRequirements(project, requirements);
   if (project.options.openui)
     check(
+      'project.openui',
       'package.json · OpenUI 설치 통계 스크립트 차단',
       pkg?.allowScripts?.['@openuidev/lang-core'] === false
     );
@@ -396,8 +414,9 @@ export function doctor(project, tools) {
     pkg &&
     !Object.hasOwn(declared, '@frontend-kit/core')
   )
-    lines.push(
-      '안내 · 현재 Admin은 공지 API에 @frontend-kit/core를 사용합니다. 이전 킷으로 만든 앱은 당시의 CLI로 확인하거나 preset save로 설정을 저장해 새 폴더에 생성하세요.'
+    info(
+      'project.legacy-admin',
+      '현재 Admin은 공지 API에 @frontend-kit/core를 사용합니다. 이전 킷으로 만든 앱은 당시의 CLI로 확인하거나 preset save로 설정을 저장해 새 폴더에 생성하세요.'
     );
   checkVendors(project, vendors, declared, check);
   const missing = [...new Set(files)].filter(file => !inspect(target, file));
@@ -409,25 +428,26 @@ export function doctor(project, tools) {
         : pkg?.scripts?.[script[0]] !== script[1]
     )
     .map(script => (typeof script === 'string' ? script : script[0]));
-  for (const [label, problems] of [
-    ['필수 파일', missing],
-    ['필수 의존성', absent],
-    ['package.json 실행 명령', invalid],
-  ]) {
-    if (problems.length) lines.push('! ' + label + ' · ' + problems.join(', '));
-    else check(label, true);
-  }
+  check('project.files', '필수 파일', missing.length === 0, missing);
+  check('project.dependencies', '필수 의존성', absent.length === 0, absent);
+  check(
+    'project.scripts',
+    'package.json 실행 명령',
+    invalid.length === 0,
+    invalid
+  );
   const modules = stat(target)?.isDirectory()
     ? stat(join(target, 'node_modules'))
     : null;
   if (modules !== undefined)
-    check('node_modules 디렉터리', modules?.isDirectory());
-  const ok = !lines.some(line => line.startsWith('!'));
+    check('project.modules', 'node_modules 디렉터리', modules?.isDirectory());
+  const ok = !checks.some(check => check.status === 'fail');
   if (modules === undefined)
-    lines.push(
+    info(
+      'project.modules',
       ok
-        ? '안내 · node_modules가 없습니다. 설치하려면 npm ci를 실행하세요.'
-        : '안내 · node_modules가 없습니다. 설치 전에 위 항목을 확인하세요.'
+        ? 'node_modules가 없습니다. 설치하려면 npm ci를 실행하세요.'
+        : 'node_modules가 없습니다. 설치 전에 위 항목을 확인하세요.'
     );
-  return { lines, ok };
+  return { lines: checks.map(formatCheck), ok, checks };
 }

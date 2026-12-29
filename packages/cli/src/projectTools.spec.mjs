@@ -401,6 +401,62 @@ test('연결된 앱 파일과 대상 폴더를 거부한다', async () => {
   await expect(run('add', target, 'fastlane')).rejects.toThrow(/package\.json/);
 });
 
+test('doctor --json은 성공과 실패 모두 한 줄을 출력하고 앱과 이름을 보존한다', () => {
+  create('next');
+  function inspect(...args) {
+    const before = files();
+    const result = spawnSync(
+      process.execPath,
+      ['src/bin.mjs', 'doctor', ...args],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, npm_config_user_agent: 'npm/11.20.0' },
+      }
+    );
+    expectUnchanged(before);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toMatch(/^[^\n]+\n$/);
+    for (const text of [target, 'demo-app', 'fixture-only', 'unexpected'])
+      expect(result.stdout).not.toContain(text);
+    const report = JSON.parse(result.stdout);
+    expect(result.status).toBe(report.ok ? 0 : 1);
+    expect(report.version).toBe(1);
+    return report;
+  }
+  const success = inspect(target, '--json');
+  expect(success.ok).toBe(true);
+  expect(success.template).toBe('next');
+  expect(success.checks.every(item => item.status !== 'fail')).toBe(true);
+  unlinkSync(file('package-lock.json'));
+  const manifest = json('package.json');
+  manifest.scripts.preinstall =
+    "node -e \"require('node:fs').writeFileSync('unexpected','fixture-only')\"";
+  write('package.json', manifest);
+  const failure = inspect(target, '--json');
+  expect(failure.ok).toBe(false);
+  expect(failure.checks.filter(item => item.status === 'fail')).toEqual([
+    expect.objectContaining({ id: 'project.lock' }),
+  ]);
+  write(record, { name: 'fixture-only' });
+  const invalid = inspect(target, '--json');
+  expect(invalid).toMatchObject({
+    template: null,
+    ok: false,
+    checks: [{ id: 'project.metadata', status: 'fail' }],
+  });
+  for (const args of [
+    ['--json'],
+    [target, '--json', '--json'],
+    [target, '--json', '--install'],
+  ]) {
+    expect(inspect(...args)).toMatchObject({
+      template: null,
+      ok: false,
+      checks: [{ id: 'doctor.usage', status: 'fail' }],
+    });
+  }
+}, 30000);
+
 test('실행 파일에서 도움말과 진단 결과에 맞는 종료 코드를 제공한다', () => {
   create('next');
   const call = (...args) =>

@@ -79,29 +79,54 @@ function host() {
   };
 }
 
+export function formatCheck({ status, label, hint, items }) {
+  const prefix = { pass: '✓ ', fail: '! ', info: '안내 · ' };
+  return (
+    prefix[status] +
+    [label, hint, items?.join(', ')].filter(Boolean).join(' · ')
+  );
+}
+
 /** 설치 전에 필요한 도구만 표시하고 로그인이나 시스템 설정은 건드리지 않는다. */
-export function diagnostics({ template, options }, tools = host()) {
-  const lines = [];
-  const check = (label, ok, hint) =>
-    lines.push(ok ? `✓ ${label}` : `! ${label} · ${hint}`);
-  const tool = (command, label, hint) => check(label, tools.has(command), hint);
+export function diagnostics(project, tools) {
+  return environmentChecks(project, tools).map(formatCheck);
+}
+
+export function environmentChecks({ template, options }, tools = host()) {
+  const checks = [];
+  const check = (id, label, ok, hint) =>
+    checks.push({
+      id: 'env.' + id,
+      label,
+      status: ok ? 'pass' : 'fail',
+      ...(!ok && { hint }),
+    });
+  const tool = (command, label, hint) =>
+    check(command, label, tools.has(command), hint);
   const version = value => (/^\d+\.\d+\.\d+$/.test(value) ? value : '');
   const node = version(tools.node);
   const npm = version(tools.npm);
   const [major, minor] = node.split('.').map(Number);
   check(
+    'node',
     `Node.js ${node}`.trim(),
     major === 26 || (major === 24 && minor >= 7),
     '24.7.0 이상인 24.x 또는 26.x로 전환'
   );
-  check(`npm ${npm}`.trim(), /^11\.20\.\d+$/.test(npm), 'npm 11.20.x 설치');
+  check(
+    'npm',
+    `npm ${npm}`.trim(),
+    /^11\.20\.\d+$/.test(npm),
+    'npm 11.20.x 설치'
+  );
   tool('git', 'Git', '소스 관리에 필요합니다. Git을 설치하세요.');
-  if (template !== 'mobile') return lines;
+  if (template !== 'mobile') return checks;
   const { platforms, delivery, eas } = options;
   const has = name => delivery.includes(name);
   const local = eas.includes('local') || has('fastlane');
   if (platforms.includes('ios') && (local || has('xcode'))) {
     check(
+      'xcode',
       'Xcode',
       tools.xcode(),
       tools.xcodeInstalled?.()
@@ -123,6 +148,7 @@ export function diagnostics({ template, options }, tools = host()) {
   if (platforms.includes('android') && (local || has('gradle'))) {
     tool('javac', 'JDK', 'Android 빌드용 JDK 설치 후 JAVA_HOME 확인');
     check(
+      'android-sdk',
       'Android SDK',
       tools.sdk(),
       'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'
@@ -138,7 +164,7 @@ export function diagnostics({ template, options }, tools = host()) {
       'EAS CLI',
       'EAS 실행 전에 npm install --global eas-cli 로 설치'
     );
-  return lines;
+  return checks;
 }
 
 export function installPackages(target) {
