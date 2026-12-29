@@ -1,7 +1,14 @@
 import { lstatSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-import { fail, file, prebuild, required, root, run } from './delivery.mjs';
+import {
+  fail,
+  file,
+  prebuild,
+  required,
+  root,
+  runWrapper,
+} from './delivery.mjs';
 
 function build() {
   const key = file(
@@ -22,8 +29,8 @@ function build() {
   const path = join(root, bundle);
   const previous = lstatSync(path, { throwIfNoEntry: false });
   if (previous && !previous.isFile()) fail('기존 AAB 경로를 확인하세요.');
-  run(
-    process.platform === 'win32' ? 'gradlew.bat' : './gradlew',
+  runWrapper(
+    'gradle',
     [
       ':app:bundleRelease',
       '--init-script',
