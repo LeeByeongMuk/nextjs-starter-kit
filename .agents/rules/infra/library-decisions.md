@@ -30,7 +30,7 @@ paths:
 
 웹 선택지의 의존성 버전은 CLI 개발 의존성과 루트 잠금 파일에서 읽는다. 설치 전에 선택한 항목만 독립 앱의 npm 잠금에 반영하고 선택하지 않은 라이브러리는 기본 앱에 추가하지 않는다. 의존성 버전을 바꾸면 포털의 배경 접근 차단, 초점 복귀, 폼 초기화와 독립 빌드를 다시 확인한다.
 
-A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/react` 0.17.2와 `@a2ui/web_core` 0.19.0을 함께 고정한다. 0.19.1이 요구하는 Zod 3은 [Zod 보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있다. 0.19.0과 Zod 4 조합의 [자동 바인딩 문제](https://github.com/a2ui-project/a2ui/issues/4941) 때문에 검색 카드와 표를 별도 화면으로 등록하고 결과 표에서 검증한 `/rows` 데이터를 구독한다. SDK 업데이트 전에는 의존성 감사, 이벤트 검증과 표 갱신을 확인한다.
+A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/react` 0.17.2와 `@a2ui/web_core` 0.19.0을 함께 고정한다. 0.19.1이 요구하는 Zod 3은 [Zod 보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있다. 0.19.0과 Zod 4 조합의 [자동 바인딩 문제](https://github.com/a2ui-project/a2ui/issues/4941) 때문에 검색 카드와 표를 별도 화면으로 등록하고 결과 표에서 검증한 `/rows` 데이터를 구독한다. 독립 Admin의 Vite와 Webpack을 선택한 Next 앱은 `scripts/a2ui-zod.cjs`로 `@a2ui/web_core`의 두 모듈에만 `ZodEffects` 생성자 확인을 적용한다. SDK 원본이 예상과 다르면 변환을 중단한다. 버전 변경 시 호환 처리의 필요성, 의존성 감사, 자동 바인딩·카탈로그 함수, 이벤트 검증과 표 갱신을 확인한다.
 
 기본 Expo 앱은 StyleSheet와 공통 네이티브 UI를 유지한다. 생성 앱에서는 NativeWind 또는 Uniwind로 Metro를 구성하고, Paper는 라이브러리로, React Native Reusables는 출처와 라이선스를 포함한 컨트롤 소스로 제공한다. NativeWind의 Tailwind 3과 Uniwind의 Tailwind 4는 peer 범위가 겹치지 않는다. 각 옵션을 별도 임시 앱에서 잠그고 기준 앱과 다른 npm 레지스트리 항목만 `packages/cli/template-assets/variants/native-registry.json`에 보관한다. 앱이나 옵션의 의존성을 갱신할 때 `npm run refresh:mobile-registry -w @frontend-kit/cli`로 세 묶음을 다시 감사하고 독립 앱의 `npm ci`와 Expo Doctor, 두 플랫폼 번들을 확인한다.
 
@@ -39,6 +39,10 @@ A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/rea
 Admin 편집기는 `@puckeditor/core` 0.24.3의 배치·이력 도구를 사용한다. SDK 전용 데이터는 편집 화면 안에서만 유지하며 저장과 게시는 `@frontend-kit/core/board`의 공개 구성으로 변환해 검증한다. 편집 화면을 열 때만 외부 글꼴 요청이 없는 CSS와 자바스크립트를 불러온다. SDK나 번들 구성이 바뀌면 초기 경로, 끌어서 이동, 키보드, 두 탭의 편집 충돌과 미리보기 화면을 확인한다.
 
 공지 초안은 `@ag-ui/client`·`@ag-ui/core`·`@ag-ui/encoder` 1.0.8로 흐름을 재현한다. 브라우저의 모의 전송 계층에서 중단과 승인 후 재개를 확인하며, A2UI는 검증된 미리보기만 표시한다. SDK를 갱신하면 실행·승인 식별자 일치, 중복 및 늦은 응답 거부, 승인 전 저장 금지를 다시 검사한다.
+
+공개 공지 도구는 `@modelcontextprotocol/client`·`core`·`server` 2.6.0과 `@modelcontextprotocol/ext-apps` 2.2.0을 개발 의존성으로만 사용한다. 로컬 표준 입출력 서버와 별도 출처로 격리된 화면이 공개 목록·상세 두 도구만 주고받는다. SDK를 갱신하면 공개 계약 검증, 도구 허용 목록, 화면 리소스와 외부 요청 차단을 다시 검사한다.
+
+OpenUI 비교 화면은 `@openuidev/react-lang` 1.4.2와 A2UI에 같은 로컬 자료를 전달한다. 설치 시 `@openuidev/lang-core`의 통계 스크립트를 npm `allowScripts`에서 차단한다. 개발 중 CDN에서 도구를 자동으로 설치하지 않도록 SDK보다 먼저 자동 마운트 플래그를 설정한다. 내부 플래그는 버전에 의존하므로 버전 변경 시 설치 로그와 개발·배포 모드의 외부 요청을 확인한다. 비교 지표는 고정된 입력의 크기와 화면 표시 시간에만 적용한다.
 
 키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->

@@ -12,6 +12,7 @@ import { verifyInteractions } from './interactions.mjs';
 import { preview } from './preview.mjs';
 import { regressionOptions, report, usage } from './profiles.mjs';
 import { measureInitial } from './size.mjs';
+import { verifyGeneratedSurfaces } from './surfaces.mjs';
 
 const engines = { chromium, firefox, webkit };
 const screens = [
@@ -20,7 +21,15 @@ const screens = [
   [390, 'dark'],
 ];
 
-function prepare(directory, { template, style, ui, notices }, snapshot) {
+function prepare(
+  directory,
+  { template, style, ui, notices, surfaces },
+  snapshot
+) {
+  const extras =
+    template === 'admin'
+      ? ['--builder', '--mcp']
+      : ['--board', '--assistant', '--openui', '--live'];
   createProject(
     parseCreateArgs([
       'create',
@@ -32,7 +41,7 @@ function prepare(directory, { template, style, ui, notices }, snapshot) {
       '--ui',
       ui,
       '--a2ui',
-      ...(notices ? ['--notices'] : []),
+      ...(surfaces ? extras : notices ? ['--notices'] : []),
     ]),
     snapshot
   );
@@ -93,6 +102,8 @@ async function inspect(url, project, browser) {
       );
       if (size) Object.assign(result, size);
     }
+    if (project.surfaces)
+      await verifyGeneratedSurfaces(engine, url, project.template);
     return result;
   } finally {
     await engine.close();
@@ -113,24 +124,35 @@ async function run({ projects, browsers, json }) {
     try {
       process.stderr.write(`\n${label} 앱 설치와 빌드\n`);
       prepare(directory, project, snapshots.get(template));
-      await preview(directory, template, async url => {
-        for (const browser of browsers) {
-          process.stderr.write(`${label} · ${browser}\n`);
-          try {
-            const row = await inspect(url, project, browser);
-            rows.push(row);
-            process.stderr.write(
-              `${label} · ${browser} 통과 (gzip ${row.js.gzip + row.css.gzip} B)\n`
-            );
-          } catch (error) {
-            failures.push(
-              new Error(`${label} · ${browser} · ${error.message}`, {
-                cause: error,
-              })
-            );
+      await preview(
+        directory,
+        template,
+        async url => {
+          for (const browser of browsers) {
+            process.stderr.write(`${label} · ${browser}\n`);
+            try {
+              const row = await inspect(url, project, browser);
+              rows.push(row);
+              process.stderr.write(
+                `${label} · ${browser} 통과 (gzip ${row.js.gzip + row.css.gzip} B)\n`
+              );
+            } catch (error) {
+              failures.push(
+                new Error(`${label} · ${browser} · ${error.message}`, {
+                  cause: error,
+                })
+              );
+            }
           }
+        },
+        {
+          env: {
+            APP_API_URL: undefined,
+            LIVE_NOTIFICATIONS: 'true',
+            LIVE_PREFERENCES: 'true',
+          },
         }
-      });
+      );
     } catch (error) {
       failures.push(new Error(`${label} · ${error.message}`, { cause: error }));
     } finally {

@@ -1,11 +1,19 @@
 import {
   type BoardChange,
   BoardConflict,
+  BoardDraftContext,
   type BoardWorkspace,
 } from '@entities/board';
 import { type BoardLayout, BoardLayoutSchema } from '@frontend-kit/core/board';
 import { AdminApiError, isApiMode } from '@shared/api/admin';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useBlocker } from 'react-router';
 
 import { changeBoard } from '../api/board';
@@ -60,12 +68,33 @@ function useLeaveGuard(active: boolean) {
 
 /** 같은 변경을 중복 요청하지 않고, 충돌이나 저장 실패 시 편집 중인 내용을 유지한다. */
 export function useWorkspace(initial: BoardWorkspace) {
+  const recovery = useContext(BoardDraftContext);
+  const [restored] = useState(() => {
+    const saved = recovery?.read();
+    return saved && !same(saved.layout, initial.draft) ? saved : undefined;
+  });
   const [workspace, setWorkspace] = useState(initial);
-  const [draft, setDraft] = useState(initial.draft);
-  const [feedback, setFeedback] = useState<Feedback>();
+  const [draft, setDraft] = useState(restored?.layout ?? initial.draft);
+  const [feedback, setFeedback] = useState<Feedback | undefined>(() => {
+    if (!restored) return;
+    if (restored.version !== initial.version)
+      return failure(new BoardConflict());
+    return {
+      status: 'success',
+      message: '다시 로그인하기 전에 편집하던 내용을 복구했습니다.',
+    };
+  });
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const dirty = !same(draft, workspace.draft);
+  const version =
+    workspace === initial && restored && dirty
+      ? restored.version
+      : workspace.version;
+  useLayoutEffect(
+    () => recovery?.connect(dirty ? { layout: draft, version } : undefined),
+    [draft, dirty, recovery, version]
+  );
   const blocker = useLeaveGuard(dirty || pending);
   const parsed = BoardLayoutSchema.safeParse(draft);
   const current = workspace.versions[0];
@@ -79,7 +108,7 @@ export function useWorkspace(initial: BoardWorkspace) {
   }, []);
 
   async function submit(input: BoardChange) {
-    if (busy.current) return;
+    if (busy.current || feedback?.status === 'conflict') return;
     busy.current = true;
     setPending(true);
     setFeedback(undefined);
@@ -96,8 +125,10 @@ export function useWorkspace(initial: BoardWorkspace) {
     }
   }
 
-  const { version } = workspace;
   return {
+    initial:
+      workspace === initial && restored ? restored.layout : workspace.draft,
+    draft,
     blocker,
     current,
     workspace,
@@ -107,7 +138,14 @@ export function useWorkspace(initial: BoardWorkspace) {
     feedback,
     invalid: !parsed.success,
     canPublish,
-    save: (action: 'publish' | 'save') => {
+    save: (action: 'publish' | 'save', confirmed?: BoardLayout) => {
+      if (action === 'publish' && (!confirmed || !same(confirmed, draft))) {
+        setFeedback({
+          status: 'error',
+          message: '게시할 내용이 바뀌었습니다. 다시 확인해 주세요.',
+        });
+        return;
+      }
       if (parsed.success) void submit({ action, version, layout: parsed.data });
     },
     restore: (revision: number) =>
