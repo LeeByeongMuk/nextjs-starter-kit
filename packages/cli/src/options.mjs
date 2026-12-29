@@ -101,6 +101,7 @@ export function help() {
   --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
+  --dry-run --json          create, add, adopt의 파일 변경 계획만 출력 (설치 불가)
   Next.js / Mobile
     --notices               ${featureLabels.notices}
     --board                 ${featureLabels.board} · --notices 자동 선택

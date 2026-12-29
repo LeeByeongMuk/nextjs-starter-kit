@@ -18,7 +18,10 @@ async function getSnapshot(template) {
 }
 
 const args = process.argv.slice(2);
-if (['doctor', 'preset', 'add', 'adopt'].includes(args[0])) {
+if (
+  ['doctor', 'preset', 'add', 'adopt'].includes(args[0]) ||
+  (args[0] === 'create' && args.includes('--json'))
+) {
   try {
     const { runProjectTool } = await import('./projectTools.mjs');
     const { lines, ok } = await runProjectTool(args, getSnapshot);

@@ -2,6 +2,7 @@ import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { addFeatures, additions, adoptProject, readManifest } from './add.mjs';
+import { parseCreateArgs, projectEntries } from './createProject.mjs';
 import { doctor } from './doctor.mjs';
 import { help, parseOptions } from './options.mjs';
 import {
@@ -76,9 +77,69 @@ function diagnosticReport(input, args) {
   return report(project.template, ok, checks);
 }
 
+async function planReport(command, input, args, getSnapshot) {
+  const failure = issue => ({
+    ok: false,
+    lines: [JSON.stringify({ version: 1, command, ok: false, issue })],
+  });
+  const flags = args.filter(arg => arg !== '--json');
+  if (
+    !input?.trim() ||
+    input.startsWith('--') ||
+    flags.length !== args.length - 1 ||
+    flags.filter(arg => arg === '--dry-run').length !== 1 ||
+    flags.includes('--install')
+  )
+    return failure('plan.usage');
+
+  let issue = 'plan.input';
+  try {
+    const project =
+      command === 'create'
+        ? parseCreateArgs([command, input, ...flags])
+        : command === 'adopt'
+          ? legacyProject(input, flags)
+          : readProject(input);
+    const addition = command === 'add' ? additions(project, flags) : null;
+    if (!(addition ?? project.options).dryRun) return failure('plan.usage');
+
+    issue = 'plan.template';
+    const snapshot = await getSnapshot(project.template);
+    let files;
+    if (command === 'create') {
+      files = projectEntries(snapshot, project).map(({ segments }) => ({
+        path: segments.join('/'),
+        action: 'create',
+      }));
+    } else {
+      issue = 'plan.conflict';
+      const result = addition
+        ? addFeatures(project, addition.updated, snapshot, true)
+        : adoptProject(project, snapshot, true);
+      files = result.files;
+    }
+    const report = {
+      version: 1,
+      command,
+      ok: true,
+      template: project.template,
+      files,
+      requiresInstall: files.some(file => file.path === 'package-lock.json'),
+    };
+    return { ok: true, lines: [JSON.stringify(report)] };
+  } catch {
+    return failure(issue);
+  }
+}
+
 export async function runProjectTool([command, input, ...args], getSnapshot) {
   if (command === 'doctor' && (input === '--json' || args.includes('--json')))
     return diagnosticReport(input, args);
+  if (
+    ['create', 'adopt', 'add'].includes(command) &&
+    (input === '--json' || args.includes('--json'))
+  )
+    return planReport(command, input, args, getSnapshot);
   if (input === '--help' && !args.length) return { ok: true, lines: [help()] };
   if (!input || input.startsWith('--')) throw new Error(help());
   if (command === 'doctor' && !args.length) return doctor(readProject(input));
@@ -95,14 +156,17 @@ export async function runProjectTool([command, input, ...args], getSnapshot) {
     const snapshot = await getSnapshot(project.template);
     return {
       ok: true,
-      lines: adoptProject(project, snapshot, project.options.dryRun),
+      lines: adoptProject(project, snapshot, project.options.dryRun).lines,
     };
   }
   if (command === 'add') {
     const project = readProject(input);
     const { updated, dryRun } = additions(project, args);
     const snapshot = await getSnapshot(project.template);
-    return { ok: true, lines: addFeatures(project, updated, snapshot, dryRun) };
+    return {
+      ok: true,
+      lines: addFeatures(project, updated, snapshot, dryRun).lines,
+    };
   }
   throw new Error(help());
 }

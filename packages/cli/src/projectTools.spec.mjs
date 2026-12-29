@@ -457,6 +457,139 @@ test('doctor --json은 성공과 실패 모두 한 줄을 출력하고 앱과 �
   }
 }, 30000);
 
+async function plan(command, ...args) {
+  const result = await run(command, target, ...args, '--dry-run', '--json');
+  expect(result.lines).toHaveLength(1);
+  const [output] = result.lines;
+  for (const value of [target, 'demo-app', 'private-only', 'org.example.demo'])
+    expect(output).not.toContain(value);
+  const parsed = JSON.parse(output);
+  expect(parsed).toMatchObject({ version: 1, command, ok: result.ok });
+  return parsed;
+}
+
+function comparePlan(report, previous) {
+  const actual = files();
+  const changes = [...actual]
+    .filter(([path, content]) => !previous.get(path)?.equals(content))
+    .map(([path]) => ({
+      path,
+      action: previous.has(path) ? 'update' : 'create',
+    }));
+  const sorted = items =>
+    [...items].sort((a, b) => a.path.localeCompare(b.path));
+  expect([...previous.keys()].every(path => actual.has(path))).toBe(true);
+  expect(sorted(report.files)).toEqual(sorted(changes));
+  expect(report.requiresInstall).toBe(
+    changes.some(item => item.path === 'package-lock.json')
+  );
+}
+
+test.each([
+  ['next', ['--style', 'scss'], ['a2ui,board']],
+  ['admin', ['--ui', 'antd'], ['builder,mcp']],
+  [
+    'mobile',
+    ['--bundle-id', 'org.example.demo', '--display-name', 'private-only'],
+    ['eas,fastlane', '--eas', 'local,cloud'],
+  ],
+])(
+  '%s 생성·등록·추가 계획과 적용한 파일이 일치한다',
+  async (template, flags, features) => {
+    const options = ['--template', template, ...flags];
+    const creation = await plan('create', ...options);
+    expect(creation).toMatchObject({
+      ok: true,
+      template,
+      requiresInstall: true,
+    });
+    expect(existsSync(target)).toBe(false);
+    create(template, ...flags);
+    comparePlan(creation, new Map());
+
+    unlinkSync(file(record));
+    const legacy = files();
+    const adoption = await plan('adopt', ...options);
+    expect(adoption.files).toEqual([{ path: record, action: 'create' }]);
+    expectUnchanged(legacy);
+    await run('adopt', target, ...options);
+    comparePlan(adoption, legacy);
+
+    const before = files();
+    const addition = await plan('add', ...features);
+    expect(addition).toMatchObject({ ok: true, template });
+    expectUnchanged(before);
+    await run('add', target, ...features);
+    comparePlan(addition, before);
+    expect(await plan('add', ...features)).toMatchObject({
+      ok: true,
+      files: [],
+      requiresInstall: false,
+    });
+  },
+  30000
+);
+
+test('프로젝트 충돌과 입력 오류에서 경로나 파일을 노출하지 않고 계획 전체를 거부한다', async () => {
+  create('next');
+  write('README.md', { fixture: 'private-only' });
+  const before = files();
+  const conflict = await plan('add', 'a2ui');
+  expect(conflict).toEqual({
+    version: 1,
+    command: 'add',
+    ok: false,
+    issue: 'plan.conflict',
+  });
+  expect(await plan('create', '--template', 'next')).toMatchObject({
+    ok: false,
+    issue: 'plan.input',
+  });
+  expect(await plan('adopt', '--template', 'next')).toMatchObject({
+    ok: false,
+    issue: 'plan.conflict',
+  });
+  const unavailable = await runProjectTool(
+    ['add', target, 'a2ui', '--dry-run', '--json'],
+    () => {
+      throw new Error(target);
+    }
+  );
+  expect(JSON.parse(unavailable.lines[0])).toEqual({
+    version: 1,
+    command: 'add',
+    ok: false,
+    issue: 'plan.template',
+  });
+  expectUnchanged(before);
+});
+
+test('실행 파일은 --json에서 미리보기 누락·중복과 설치 요청을 거부한다', () => {
+  const commands = [
+    ['create', target, '--template', 'next'],
+    ['create', target, '--template', 'next', '--install', '--dry-run'],
+    ['adopt', target, '--template', 'next', '--dry-run', '--json'],
+    ['add', target, 'board', '--dry-run', '--dry-run'],
+    ['add', target, 'board'],
+  ];
+  for (const argv of commands) {
+    const result = spawnSync(
+      process.execPath,
+      ['src/bin.mjs', ...argv, '--json'],
+      { encoding: 'utf8' }
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toEqual({
+      version: 1,
+      command: argv[0],
+      ok: false,
+      issue: 'plan.usage',
+    });
+    expect(existsSync(target)).toBe(false);
+  }
+}, 30000);
+
 test('실행 파일에서 도움말과 진단 결과에 맞는 종료 코드를 제공한다', () => {
   create('next');
   const call = (...args) =>

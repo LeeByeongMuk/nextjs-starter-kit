@@ -56,7 +56,11 @@ test('미리보기는 쓰지 않고 적용하면 원본 권한과 새 파일의 
   const original = fs.statSync(at('app'));
   const changes = [edit('app'), add('src/views/a.ts'), add('src/views/b.ts')];
   const stage = import.meta.jest.spyOn(fs, 'mkdtempSync');
-  writeChanges(root, changes, { dryRun: true });
+  expect(writeChanges(root, changes, { dryRun: true })).toEqual([
+    { path: 'app', action: 'update' },
+    { path: 'src/views/a.ts', action: 'create' },
+    { path: 'src/views/b.ts', action: 'create' },
+  ]);
   expect(stage).not.toHaveBeenCalled();
   expect(fs.readFileSync(at('app'))).toEqual(before);
   expect(entries()).toEqual(['app']);

@@ -236,6 +236,17 @@ npm run --silent kit -- doctor ../events --json
 - `project.files`, `project.dependencies`, `project.scripts`가 실패하면 `items`에 복구할 상대 경로, 패키지 또는 명령 이름이 나옵니다. `project.modules`가 `info`이면 아직 의존성을 설치하지 않은 상태입니다.
 - 인자 오류(`doctor.usage`)나 생성 기록 오류(`project.metadata`)는 `template`이 `null`입니다. 앱 경로·이름·모바일 식별자·스크립트 본문은 보고서에 포함하지 않습니다.
 
+파일 변경 계획은 `create`, `add`, `adopt`에 `--dry-run --json`을 붙여 확인하세요. 예를 들어 새 앱의 파일과 기존 앱에 기능을 추가할 때의 변경 범위를 따로 확인할 수 있습니다.
+
+```sh
+npm run --silent create -- ../preview --template next --board --dry-run --json
+npm run --silent kit -- add ../events live --dry-run --json
+```
+
+성공한 계획에는 `version`(`1`), `command`, `ok`, `template`, `files`, `requiresInstall`이 있습니다. `files`의 `path`는 앱 기준 상대 경로이고 `action`은 `create` 또는 `update`입니다. 이미 적용한 내용은 목록에 나오지 않습니다. `requiresInstall`은 잠금 파일을 생성하거나 변경해 적용 후 `npm ci`가 필요한지 나타냅니다.
+
+미리보기 중에는 앱 파일을 쓰거나 설치하지 않습니다. `--dry-run`을 빠뜨리거나 `--install`을 함께 지정하면 `plan.usage`로 종료합니다. 다른 오류도 종료 코드 1과 `ok: false`를 반환합니다. `issue`가 `plan.input`이면 경로와 옵션·생성 기록, `plan.template`이면 템플릿 준비, `plan.conflict`이면 기존 파일을 확인하세요. 자세한 설명은 `--dry-run`을 유지하고 `--json`만 빼서 확인합니다. 계획은 실행 시점의 파일을 기준으로 하므로 적용할 때도 원본을 다시 확인합니다.
+
 모바일 도구는 여러 개를 함께 추가할 수 있습니다. EAS 모드도 기존 선택과 합칩니다. 앱의 표시 이름과 식별자는 새 앱을 만들 때 지정하세요.
 
 ```sh
