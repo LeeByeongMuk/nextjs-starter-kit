@@ -54,7 +54,11 @@ bridge.oncalltool = (params, { mcpReq }) =>
 bridge.oninitialized = async () => {
   await bridge.sendToolInput({ arguments: firstPage.arguments });
   await bridge.sendToolResult(
-    await callTool(firstPage.name, firstPage.arguments)
+    await callTool(
+      firstPage.name,
+      firstPage.arguments,
+      AbortSignal.timeout(8000)
+    )
   );
 };
 const target = frame.contentWindow!;

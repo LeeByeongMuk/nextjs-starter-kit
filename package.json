@@ -73,6 +73,7 @@
     "npm": "11.20.x"
   },
   "allowScripts": {
+    "@openuidev/lang-core": false,
     "@parcel/watcher": false,
     "esbuild": true,
     "fsevents": false

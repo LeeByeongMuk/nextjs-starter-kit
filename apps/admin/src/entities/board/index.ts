@@ -1,3 +1,4 @@
+export { BoardDraftContext, createBoardDraft } from './model/draft';
 export {
   applyBoardChange,
   type BoardChange,

@@ -11,6 +11,7 @@ import { useRef, useState } from 'react';
 const examples = [
   { href: '/a2ui', label: 'A2UI' },
   { href: '/assistant', label: '공지 초안' },
+  { href: '/openui', label: 'OpenUI' },
 ];
 
 /** 세션에 맞는 주요 탐색과 인증 동작을 제공한다. */
