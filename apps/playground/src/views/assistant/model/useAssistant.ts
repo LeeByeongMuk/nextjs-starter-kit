@@ -19,13 +19,14 @@ import {
 
 type Session = ReturnType<typeof createSession>;
 type Phase =
-  | { name: 'idle' | 'running' | 'stopped' | 'failed' | 'saved' | 'rejected' }
+  | { name: 'idle' | 'running' | 'stopped' | 'saved' | 'rejected' }
+  | { name: 'failed'; reason?: ReturnType<Session['issue']> | 'simulated' }
   | { name: 'review' | 'deciding'; interruptId: string; draft: DraftFormInput }
   | { name: 'unsaved'; entry: SavedDraft }
   | { name: 'discarded' };
 
 /** 중단·화면 이탈 후 도착한 이벤트를 버리고 명시적인 승인만 저장한다. */
-export default function useAssistant() {
+export default function useAssistant(local = false) {
   const current = useRef<Session | null>(null);
   const pending = useRef<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ name: 'idle' });
@@ -51,7 +52,8 @@ export default function useAssistant() {
       },
       name => {
         if (session === current.current) setStep(name);
-      }
+      },
+      local
     );
     current.current = session;
     setEvents([]);
@@ -65,7 +67,10 @@ export default function useAssistant() {
     } catch {
       if (current.current !== session) return;
       current.current = null;
-      setPhase({ name: 'failed' });
+      setPhase({
+        name: 'failed',
+        reason: fail ? 'simulated' : session.issue(),
+      });
     }
   }
 

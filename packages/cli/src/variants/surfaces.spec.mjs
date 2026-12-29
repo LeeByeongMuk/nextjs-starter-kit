@@ -60,6 +60,15 @@ test.each([
     expect(files.has('src/app/a2ui/page.tsx')).toBe(false);
     expect(files.has('scripts/a2ui-zod.cjs')).toBe(false);
     expect(files.has('src/app/api/live/route.ts')).toBe(feature === 'live');
+    for (const path of [
+      'src/app/assistant/draft/route.ts',
+      'src/app/assistant/draft/route.spec.tsx',
+      'src/views/assistant/api/localDraft.ts',
+    ])
+      expect(files.has(path)).toBe(feature === 'assistant');
+    expect(files.get('README.md').includes('KIT_DRAFT_MODEL')).toBe(
+      feature === 'assistant'
+    );
     expect(files.has('src/app/notices/page.tsx')).toBe(
       template === 'next' && feature === 'board'
     );

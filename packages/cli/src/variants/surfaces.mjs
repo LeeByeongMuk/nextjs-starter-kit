@@ -68,9 +68,12 @@ const liveFiles = [
 ];
 
 const assistantFiles = [
+  'src/app/assistant/draft/route.spec.tsx',
+  'src/app/assistant/draft/route.ts',
   'src/app/assistant/page.tsx',
   'src/views/assistant/api/agent.spec.tsx',
   'src/views/assistant/api/agent.ts',
+  'src/views/assistant/api/localDraft.ts',
   'src/views/assistant/api/mockAgent.ts',
   'src/views/assistant/api/types.ts',
   'src/views/assistant/index.ts',
