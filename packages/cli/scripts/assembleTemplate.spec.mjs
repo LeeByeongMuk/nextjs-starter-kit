@@ -169,6 +169,13 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             file &&
             lstatSync(join('../..', file), { throwIfNoEntry: false }) &&
             !(to + file.slice(from.length) in template.files) &&
+            !(
+              name === 'admin' &&
+              !to &&
+              file.slice(from.length).startsWith('mcp/') &&
+              file.slice(from.length) in template.assets
+            ) &&
+            !('live/' + to + file.slice(from.length) in template.assets) &&
             !('board/' + to + file.slice(from.length) in template.assets)
         )
     );
@@ -213,6 +220,33 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
     );
   });
 
+  test('MCP 도구와 개발 의존성을 기본 앱과 분리한다', () => {
+    const manifest = readJson('package.json');
+    expect(JSON.stringify(manifest)).not.toMatch(
+      /@modelcontextprotocol|\bmcp\b/
+    );
+    expect(
+      Object.keys(template.files).some(path => path.startsWith('mcp/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['mcp/server.ts'])).toBe(name === 'admin');
+  });
+
+  test('실시간 공지의 API와 화면은 선택 자산에만 둔다', () => {
+    expect(
+      Object.keys(template.files).some(path => path.includes('/live/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['live/src/app/api/live/route.ts'])).toBe(
+      name === 'next'
+    );
+    if (name === 'next')
+      expect(
+        Buffer.from(
+          template.files['src/views/notices/ui/Notices.tsx'],
+          'base64'
+        ).toString()
+      ).not.toContain('/live');
+  });
+
   test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {
     if (name === 'admin') {
       expect(template.files['vendor/core/src/board.ts']).toBeDefined();
@@ -250,6 +284,10 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');
     expect(manifest.workspaces).toBeUndefined();
+    const kit = JSON.parse(readFileSync('../../package.json'));
+    expect(kit.allowScripts['@openuidev/lang-core']).toBe(false);
+    expect(manifest.allowScripts['@openuidev/lang-core']).toBeUndefined();
+    expect(lock.packages['node_modules/@openuidev/lang-core']).toBeUndefined();
     expect(lock.packages['node_modules/ws'].version).toBe(
       manifest.overrides.ws
     );

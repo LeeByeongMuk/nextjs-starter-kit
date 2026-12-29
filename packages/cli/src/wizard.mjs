@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { diagnostics } from './environment.mjs';
 import {
   availableDelivery,
+  availableFeatures,
   availableMobileUi,
   availableWebUi,
   bundlerLabels,
@@ -81,21 +82,12 @@ async function configure(ui, template, args, name) {
       '--ui',
       await ui.select('UI 구성', availableWebUi(style), 'kit')
     );
-    const sample = await ui.select(
-      'A2UI 게시글 검색 예제',
-      { no: '제외', yes: '추가' },
-      'no'
-    );
-    if (sample === 'yes') args.push('--a2ui');
   }
-  if (template !== 'admin') {
-    const notices = await ui.select(
-      '공개 공지 목록과 상세 화면 (조회 시 Admin API 필요)',
-      { no: '제외', yes: '추가' },
-      'no'
-    );
-    if (notices === 'yes') args.push('--notices');
-  }
+  const features = await ui.multi(
+    '추가 기능 (선택 사항)',
+    availableFeatures(template)
+  );
+  args.push(...features.map(key => `--${key}`));
 }
 
 /** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */

@@ -28,7 +28,7 @@ const heading = (page, name) =>
   page.getByRole('heading', { name, level: 1, exact: true });
 
 async function login(page, url, password) {
-  await page.goto(url);
+  if (url) await page.goto(url);
   const field = page.getByLabel('비밀번호', { exact: true });
   await field.focus();
   await page.keyboard.insertText(password);
@@ -171,7 +171,7 @@ async function publishedTitle(web, url, origin, title, revision) {
   await checkWidth(web);
 }
 
-async function verifyBuilder(admin, viewer, web, url, origin) {
+async function verifyBuilder(admin, viewer, web, url, origin, password) {
   const initial = '공지 홈';
   const title = '이달의 소식';
   const field = page => page.getByRole('textbox', { name: '페이지 제목' });
@@ -201,7 +201,19 @@ async function verifyBuilder(admin, viewer, web, url, origin) {
     await button(other, '최신 구성').click();
     await button(other.getByRole('alertdialog'), '불러오기').click();
     await expect(field(other)).toHaveValue(title);
+    await field(admin).fill('게시 전 변경');
+    await admin.context().clearCookies();
+    await button(admin, '임시 저장').click();
+    await login(admin, null, password);
+    await expect(field(admin)).toHaveValue('게시 전 변경');
+    await field(admin).fill(title);
     await button(admin, '게시').click();
+    await expect(admin.getByRole('alertdialog')).toBeVisible();
+    await admin.keyboard.press('Meta+z');
+    await admin.keyboard.press('Control+z');
+    await expect(admin.getByLabel('페이지 제목', { exact: true })).toHaveValue(
+      title
+    );
     await button(admin.getByRole('alertdialog'), '게시하기').click();
     await expect(admin.getByText('구성을 게시했습니다.')).toBeVisible();
     await publishedTitle(web, url, origin, title, 1);
@@ -226,8 +238,10 @@ async function exercise(browser, origin, url, passwords) {
     viewport: { width: 320, height: 720 },
     colorScheme: 'dark',
   });
+  const live = await browser.newPage();
+  const feed = live.getByRole('region', { name: '최근 공지' });
   const errors = [];
-  for (const page of [admin, viewer, web])
+  for (const page of [admin, viewer, web, live])
     page.on('pageerror', error => errors.push(error.message));
   const guest = await web.request.get(origin + '/api/posts');
   expect(guest.status()).toBe(401);
@@ -242,21 +256,38 @@ async function exercise(browser, origin, url, passwords) {
   const draft = await save(admin, title, 'draft');
   const id = (await draft.getAttribute('id')).slice('post-'.length);
   await verifyHidden(web, url, id, origin);
+  await live.goto(url + '/live');
+  await expect(feed.getByRole('status')).toContainText('수신 중');
+  await expect(feed).not.toContainText(title);
   await edit(admin, draft);
   const published = await save(admin, title, 'published');
   await verifyPublished(web, url, id, title, origin);
+  await expect(feed).toContainText(title, { timeout: 15000 });
+  await expect(feed).not.toContainText(body);
   await verifyViewer(viewer, origin, passwords.ADMIN_VIEWER_PASSWORD, id);
   await edit(admin, published);
   const row = await save(admin, updated, 'published');
   await web.setViewportSize({ width: 1280, height: 800 });
   await web.emulateMedia({ colorScheme: 'light' });
   await verifyPublished(web, url, id, updated, origin);
+  await expect(feed).toContainText(updated, { timeout: 15000 });
+  await expect(feed).not.toContainText(title);
   await row.click();
   await button(admin.getByRole('dialog'), '삭제').click();
   await button(admin.getByRole('alertdialog'), '삭제').click();
   await expect(row).toHaveCount(0);
   await verifyHidden(web, url, id, origin);
-  await verifyBuilder(admin, viewer, web, url, origin);
+  await expect(feed).not.toContainText(updated, { timeout: 15000 });
+  await expect(feed.getByRole('status')).toContainText('수신 중');
+  await live.close();
+  await verifyBuilder(
+    admin,
+    viewer,
+    web,
+    url,
+    origin,
+    passwords.ADMIN_PASSWORD
+  );
   expect(errors).toEqual([]);
 }
 
@@ -272,7 +303,7 @@ async function inspect(origin, passwords) {
         await browser.close();
       }
     },
-    { path: '', env: { APP_API_URL: origin } }
+    { path: '', env: { APP_API_URL: origin, LIVE_NOTIFICATIONS: 'true' } }
   );
 }
 
@@ -287,5 +318,5 @@ await preview(
   { path: '', api: true, env: credentials }
 );
 process.stdout.write(
-  '공지 권한과 게시·수정·삭제, 편집 충돌·버전 복원, 웹과 모바일의 공지 홈·목록·상세 검증을 통과했습니다.\n'
+  '공지 권한과 게시·수정·삭제, 편집 충돌·버전 복원, 웹과 모바일의 공지 홈·목록·상세와 웹 실시간 알림 검증을 통과했습니다.\n'
 );
