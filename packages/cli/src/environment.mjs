@@ -92,32 +92,40 @@ export function diagnostics(project, tools) {
   return environmentChecks(project, tools).map(formatCheck);
 }
 
+// 실행 파일 하나로 판단할 수 없는 플랫폼 요구 사항의 고정 보고서 ID.
+const platformIds = new Map([
+  ['Xcode', 'xcode'],
+  ['Android SDK', 'android-sdk'],
+]);
+
 export function environmentChecks({ template, options }, tools = host()) {
   const checks = [];
-  const check = (id, label, ok, hint) =>
+  const check = (label, ok, hint, id = platformIds.get(label)) => {
+    if (!id) throw new Error('환경 점검 항목의 식별자가 필요합니다.');
     checks.push({
       id: 'env.' + id,
       label,
       status: ok ? 'pass' : 'fail',
       ...(!ok && { hint }),
     });
+  };
   const tool = (command, label, hint) =>
-    check(command, label, tools.has(command), hint);
+    check(label, tools.has(command), hint, command);
   const version = value => (/^\d+\.\d+\.\d+$/.test(value) ? value : '');
   const node = version(tools.node);
   const npm = version(tools.npm);
   const [major, minor] = node.split('.').map(Number);
   check(
-    'node',
     `Node.js ${node}`.trim(),
     major === 26 || (major === 24 && minor >= 7),
-    '24.7.0 이상인 24.x 또는 26.x로 전환'
+    '24.7.0 이상인 24.x 또는 26.x로 전환',
+    'node'
   );
   check(
-    'npm',
     `npm ${npm}`.trim(),
     /^11\.20\.\d+$/.test(npm),
-    'npm 11.20.x 설치'
+    'npm 11.20.x 설치',
+    'npm'
   );
   tool('git', 'Git', '소스 관리에 필요합니다. Git을 설치하세요.');
   if (template !== 'mobile') return checks;
@@ -126,7 +134,6 @@ export function environmentChecks({ template, options }, tools = host()) {
   const local = eas.includes('local') || has('fastlane');
   if (platforms.includes('ios') && (local || has('xcode'))) {
     check(
-      'xcode',
       'Xcode',
       tools.xcode(),
       tools.xcodeInstalled?.()
@@ -148,7 +155,6 @@ export function environmentChecks({ template, options }, tools = host()) {
   if (platforms.includes('android') && (local || has('gradle'))) {
     tool('javac', 'JDK', 'Android 빌드용 JDK 설치 후 JAVA_HOME 확인');
     check(
-      'android-sdk',
       'Android SDK',
       tools.sdk(),
       'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'

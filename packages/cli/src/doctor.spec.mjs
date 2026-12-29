@@ -461,6 +461,27 @@ test('실제 생성기가 구성한 iOS와 Android 배포 파일, 앱 설정과 
   expect(problems).not.toContain('표시 이름');
 });
 
+test('개발 도구의 표시 이름과 실행 파일이 다른 경우에도 플랫폼별 ID가 고정된다', () => {
+  const project = mobile(
+    '--platforms',
+    'ios,android',
+    '--delivery',
+    'xcode,gradle'
+  );
+  const { checks } = doctor(project, {
+    ...tools,
+    xcode: () => false,
+    sdk: () => false,
+    has: command => !['javac', 'pod'].includes(command),
+  });
+  expect(
+    checks
+      .filter(check => check.status === 'fail')
+      .map(check => check.id)
+      .sort()
+  ).toEqual(['env.android-sdk', 'env.javac', 'env.pod', 'env.xcode']);
+});
+
 test('Android에서 EAS Cloud만 선택하면 로컬 네이티브 도구를 요구하지 않는다', () => {
   const project = mobile('--platforms', 'android', '--delivery', 'eas');
   const cloud = {

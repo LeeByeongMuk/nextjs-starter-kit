@@ -297,6 +297,46 @@ test.each(['edit', 'replace', 'symlink', 'hardlink', 'parent'])(
   }
 );
 
+test.each([true, false])(
+  '생성 진입점의 JSON 계획은 파일을 쓰지 않는다 · 미리보기 %s',
+  enabled => {
+    const command = [
+      ...args('preview'),
+      ...(enabled ? ['--dry-run'] : []),
+      '--json',
+    ];
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const { runCreate } = await import(process.argv[1]);
+       await runCreate(JSON.parse(process.argv[2]), () => JSON.parse(process.argv[3]));`,
+        new URL('./createProject.mjs', import.meta.url).href,
+        JSON.stringify(command),
+        JSON.stringify(snapshot()),
+      ],
+      { encoding: 'utf8' }
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(enabled ? 0 : 1);
+    expect(result.stdout).not.toContain(directory);
+    const report = JSON.parse(result.stdout);
+    expect(report).toMatchObject({
+      version: 1,
+      command: 'create',
+      ok: enabled,
+    });
+    if (enabled)
+      expect(report.files).toContainEqual({
+        path: 'package.json',
+        action: 'create',
+      });
+    else expect(report.issue).toBe('plan.usage');
+    expect(existsSync(join(directory, 'preview'))).toBe(false);
+  }
+);
+
 test('실행 진입점은 잘못된 명령에 실패 코드를 설정한다', async () => {
   const oldCode = process.exitCode;
   const stderr = import.meta.jest
