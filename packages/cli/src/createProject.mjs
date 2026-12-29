@@ -12,11 +12,15 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
-/** 로컬 생성과 패키징에 사용하는 템플릿 목록. */
-export const templates = ['next', 'admin', 'mobile'];
-const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
-const packageNamePattern = /^[a-z0-9][a-z0-9._-]*$/;
-const reservedNames = new Set(['node_modules', 'favicon.ico']);
+import { diagnostics, installPackages } from './environment.mjs';
+import { help, parseOptions, summary, usage } from './options.mjs';
+import { expandPreset, isProjectName, projectMetadata } from './preset.mjs';
+import { applyProfile } from './profile.mjs';
+import { Cancelled, terminal } from './terminal.mjs';
+import { wizard } from './wizard.mjs';
+
+export { templates } from './options.mjs';
+const checkedParents = new WeakMap();
 
 function ensureMissing(path) {
   try {
@@ -30,25 +34,13 @@ function ensureMissing(path) {
 
 /** 생성할 프로젝트 이름과 경로를 확인한다. 기존 경로와 깨진 symlink도 거부한다. */
 export function parseCreateArgs(args) {
-  const [command, input, flag, template] = args;
-  if (
-    args.length !== 4 ||
-    command !== 'create' ||
-    !input ||
-    flag !== '--template'
-  ) {
+  const [command, input, ...flags] = args;
+  if (command !== 'create' || !input || input.startsWith('--'))
     throw new Error(usage);
-  }
-  if (!templates.includes(template))
-    throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
-
   const requested = resolve(input);
   const name = basename(requested);
-  if (
-    !packageNamePattern.test(name) ||
-    name.length > 214 ||
-    reservedNames.has(name)
-  ) {
+  const { template, options } = parseOptions(expandPreset(flags), name);
+  if (!isProjectName(name)) {
     throw new Error(
       '프로젝트 이름은 214자 이하의 영문 소문자, 숫자, 점, 밑줄, 하이픈으로 지정해 주세요.'
     );
@@ -56,9 +48,11 @@ export function parseCreateArgs(args) {
 
   ensureMissing(requested);
   const parent = realpathSync(dirname(requested));
-  if (!lstatSync(parent).isDirectory())
-    throw new Error('상위 경로가 디렉터리가 아닙니다.');
-  return { name, target: join(parent, name), template };
+  const stat = lstatSync(parent, { bigint: true });
+  if (!stat.isDirectory()) throw new Error('상위 경로가 디렉터리가 아닙니다.');
+  const project = { name, target: join(parent, name), template, options };
+  checkedParents.set(project, { path: parent, stat });
+  return project;
 }
 
 const decode = value => Buffer.from(value, 'base64');
@@ -109,7 +103,8 @@ function expoConfig(bytes, name) {
   return Buffer.from(source);
 }
 
-function projectEntries(snapshot, name) {
+export function projectEntries(snapshot, project) {
+  const { name } = project;
   if (snapshot.format !== 1 || !snapshot.files)
     throw new Error('템플릿 형식이 올바르지 않습니다.');
   const entries = Object.fromEntries(
@@ -124,7 +119,12 @@ function projectEntries(snapshot, name) {
   entries['package-lock.json'] = encodeJson(lock);
   if (entries['app.json'])
     entries['app.json'] = expoConfig(entries['app.json'], name);
-  return Object.entries(entries).map(([path, content]) => ({
+  const files = new Map(Object.entries(entries));
+  if (project.options) {
+    applyProfile(project, files, manifest, snapshot);
+    files.set('.frontend-kit.json', projectMetadata(project));
+  }
+  return [...files].map(([path, content]) => ({
     segments: templateSegments(path),
     content,
   }));
@@ -166,12 +166,24 @@ function rollback(created) {
 }
 
 /** 요청 대상과 파일을 독점적으로 생성한다. 실패하면 이번 실행에서 만든 항목만 지운다. */
-export function createProject({ target, name }, snapshot) {
-  const entries = projectEntries(snapshot, name);
+export function createProject(project, snapshot) {
+  const { target } = project;
+  const entries = projectEntries(snapshot, project);
   const created = [];
   const directories = new Map();
+  const base = checkedParents.get(project);
+  if (base) directories.set(base.path, base);
+  function checkParent(path) {
+    const entry = directories.get(path);
+    if (
+      (base || entry) &&
+      (!entry || !unchanged(entry) || !entry.stat.isDirectory())
+    )
+      throw new Error(`생성 중 상위 폴더가 변경되었습니다: ${path}`);
+  }
   const createDirectory = path => {
     if (directories.has(path)) return;
+    checkParent(dirname(path));
     mkdirSync(path);
     const directory = {
       path,
@@ -191,6 +203,7 @@ export function createProject({ target, name }, snapshot) {
         createDirectory(parent);
       }
       const path = join(parent, segments.at(-1));
+      checkParent(parent);
       const fd = openSync(path, 'wx');
       try {
         const file = {
@@ -218,14 +231,48 @@ export function createProject({ target, name }, snapshot) {
   }
 }
 
+async function resolveInput(args) {
+  const interactive = args.length === 1 && args[0] === 'create';
+  if (
+    interactive &&
+    (!process.stdin.isTTY ||
+      !process.stdout.isTTY ||
+      /^(?:true|1)$/i.test(process.env.CI ?? ''))
+  )
+    throw new Error(usage);
+  const project = interactive
+    ? await wizard(terminal(), parseCreateArgs)
+    : parseCreateArgs(args);
+  return { project, interactive };
+}
+
 /** 로컬 원본과 패키징한 CLI에서 공유하는 명령 진입점. */
 export async function runCreate(args, getSnapshot) {
   try {
-    const project = parseCreateArgs(args);
+    if (
+      (args.length === 1 && args[0] === '--help') ||
+      (args.length === 2 && args[0] === 'create' && args[1] === '--help')
+    ) {
+      process.stdout.write(help() + '\n');
+      return;
+    }
+    const { project, interactive } = await resolveInput(args);
+    if (project.options.dryRun) {
+      process.stdout.write(
+        summary(project) + '\n' + diagnostics(project).join('\n') + '\n'
+      );
+      return;
+    }
+    if (!interactive && project.options.delivery?.length)
+      process.stdout.write(diagnostics(project).join('\n') + '\n');
     createProject(project, await getSnapshot(project.template));
     process.stdout.write(`프로젝트를 생성했습니다: ${project.target}\n`);
+    if (project.options.install) installPackages(project.target);
+    process.stdout.write(
+      `새 폴더에서 ${project.options.install ? '' : 'npm ci 후 '}npm run dev를 실행하세요. 자세한 설정은 README.md를 확인하세요.\n`
+    );
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
+    process.exitCode = error instanceof Cancelled ? 130 : 1;
   }
 }

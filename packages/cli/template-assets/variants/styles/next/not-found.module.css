@@ -1,0 +1,29 @@
+.message > :not(:last-child) {
+  margin-bottom: 1.25rem;
+}
+
+.heading {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.link {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  color: var(--inverse);
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.link:hover {
+  background: var(--accent-hover);
+}

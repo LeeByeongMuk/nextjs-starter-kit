@@ -1,0 +1,59 @@
+.content {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.025em;
+}
+
+.intro {
+  margin: 0.75rem 0 1.75rem;
+  color: var(--muted);
+  line-height: 1.75rem;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.details {
+  margin-top: 1.75rem;
+}
+
+.summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.summary:hover {
+  color: var(--accent-hover);
+}
+
+.heading {
+  margin: 1rem 0 0.5rem;
+  font-weight: 600;
+}
+
+.json {
+  border-radius: 0.25rem;
+  background: var(--surface);
+  padding: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 40rem) {
+  .title {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+}

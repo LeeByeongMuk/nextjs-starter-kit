@@ -1,0 +1,68 @@
+require 'bundler'
+require 'fileutils'
+require 'json'
+require 'pathname'
+require 'tmpdir'
+
+def app_path(*parts)
+  File.join(File.realpath('..', __dir__), *parts)
+end
+
+def required_env(name, format = nil)
+  value = ENV[name]
+  if value.to_s.strip.empty? || (format && !value.match?(format))
+    UI.user_error!("#{name} 환경 변수를 확인하세요.")
+  end
+  value
+end
+
+def credential_path(name)
+  value = required_env(name)
+  if !Pathname.new(value).absolute? || !File.file?(value) || !File.size?(value) ||
+      File.symlink?(value) || File.realpath(value).start_with?("#{app_path}/")
+    UI.user_error!("#{name}에 프로젝트 밖의 인증 파일 절대 경로를 지정하세요.")
+  end
+  File.realpath(value)
+end
+
+def expo_settings(platform)
+  expo = JSON.parse(File.read(app_path('app.json'))).fetch('expo')
+  UI.user_error!('app.json 플랫폼을 확인하세요.') unless expo.fetch('platforms').include?(platform)
+  expo.fetch(platform)
+end
+
+def prepare_native(platform)
+  UI.user_error!("#{platform} 경로를 확인하세요.") if File.symlink?(app_path(platform))
+  Bundler.with_unbundled_env do
+    if File.exist?(app_path(platform))
+      valid = Kernel.system('node', 'scripts/check-native.mjs', platform, chdir: app_path)
+      UI.user_error!("기존 #{platform} 프로젝트를 확인하세요.") unless valid
+    end
+    ok = Kernel.system('node', 'node_modules/expo/bin/cli', 'prebuild', '--platform', platform,
+                       '--no-clean', chdir: app_path)
+    UI.user_error!('Expo prebuild에 실패했습니다.') unless ok
+  end
+end
+
+def output_directory(platform)
+  build = app_path('build')
+  UI.user_error!('build 경로를 확인하세요.') if File.symlink?(build)
+  FileUtils.mkdir_p(build)
+  Dir.mktmpdir("fastlane-#{platform}-", build)
+end
+
+def artifact_path(path, platform, extension)
+  input = path.to_s.tr('\\', '/')
+  file = app_path(input)
+  unless input.match?(%r{\Abuild/fastlane-#{platform}-[\w-]+/app\.#{extension}\z}) &&
+         File.file?(file) && File.size?(file) && File.realpath(file) == file
+    UI.user_error!("빌드가 출력한 #{extension} 경로를 확인하세요.")
+  end
+  file
+end
+
+def report_artifact(directory, platform, extension)
+  path = "build/#{File.basename(directory)}/app.#{extension}"
+  artifact_path(path, platform, extension)
+  UI.success("#{extension}:#{path}")
+end

@@ -1,0 +1,88 @@
+.article {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.article > :not(:last-child) {
+  margin-bottom: 1rem;
+}
+
+.article blockquote {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 1rem;
+  color: var(--muted);
+}
+
+.article code {
+  border-radius: 0.25rem;
+  background: var(--paper);
+  padding-inline: 0.25rem;
+}
+
+.article h2 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.article h3 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+}
+
+.article h4 {
+  font-weight: 600;
+}
+
+.article hr {
+  border-top: 1px solid var(--line);
+}
+
+.article ol,
+.article ul {
+  padding-inline-start: 1.5rem;
+}
+
+.article ol {
+  list-style: decimal;
+}
+
+.article ul {
+  list-style: disc;
+}
+
+.article pre {
+  overflow: auto;
+  border-radius: 0.25rem;
+  background: var(--paper);
+  padding: 0.75rem;
+}
+
+.article td,
+.article th {
+  border: 1px solid var(--line);
+  padding: 0.5rem;
+}
+
+.article th {
+  background: var(--paper);
+}
+
+.link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+@media (min-width: 40rem) {
+  .article {
+    font-size: 17px;
+  }
+}

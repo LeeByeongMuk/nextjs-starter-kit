@@ -1,0 +1,30 @@
+{
+  "views/a2ui/ui/A2uiView": {
+    "content": "mx-auto w-full max-w-3xl",
+    "title": "text-2xl font-bold tracking-tight sm:text-3xl",
+    "intro": "mt-3 mb-7 leading-7 text-muted",
+    "error": "text-danger",
+    "details": "mt-7",
+    "summary": "cursor-pointer py-3 font-semibold text-accent hover:text-accent-hover",
+    "heading": "mt-4 mb-2 font-semibold",
+    "json": "rounded bg-surface p-4 text-sm break-all whitespace-pre-wrap"
+  },
+  "views/a2ui/ui/catalog": {
+    "form": "grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:p-6",
+    "label": "mb-2 block text-sm font-semibold",
+    "select": "block min-h-12 w-full rounded border border-line bg-surface px-3 py-2 text-ink",
+    "submit": "self-start leading-6 sm:mt-7",
+    "results": "mt-9",
+    "heading": "mb-3 text-lg font-bold",
+    "count": "text-accent tabular-nums",
+    "empty": "border-y border-line py-8 text-center text-muted",
+    "table": "w-full text-left text-sm",
+    "header": "border-y border-line bg-surface text-muted",
+    "category": "w-16 p-3 font-medium sm:w-24",
+    "subject": "py-3 font-medium",
+    "author": "w-20 p-3 font-medium sm:w-24",
+    "row": "border-b border-line",
+    "cell": "p-3 text-muted",
+    "title": "py-4 font-medium"
+  }
+}
