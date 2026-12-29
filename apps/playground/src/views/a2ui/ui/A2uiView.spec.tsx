@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { StrictMode } from 'react';
 
 import { filterPosts, messages, MessagesSchema } from '../model/messages';
@@ -10,14 +16,23 @@ it('카탈로그에서 폼과 표를 만들고 검색 이벤트로 결과를 갱
       <A2uiView />
     </StrictMode>
   );
-  const field = await screen.findByRole('searchbox', { name: '제목 검색' });
-  const select = screen.getByRole('combobox', { name: '분류' });
-  const button = screen.getByRole('button', { name: '검색' });
-  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(6);
+  async function search(keyword: string, category: string) {
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '검색' })).toBeEnabled()
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: '제목 검색' }), {
+      target: { value: keyword },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: '분류' }), {
+      target: { value: category },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '검색' }));
+  }
 
-  fireEvent.change(field, { target: { value: '배포' } });
-  fireEvent.change(select, { target: { value: '개발' } });
-  fireEvent.click(button);
+  const initial = await screen.findByRole('table', { name: '검색 결과 5건' });
+  expect(within(initial).getAllByRole('row')).toHaveLength(6);
+
+  await search('배포', '개발');
   const result = await screen.findByRole('table', { name: '검색 결과 1건' });
   expect(
     within(result).getByText('배포 전 확인할 세 가지')
@@ -31,16 +46,13 @@ it('카탈로그에서 폼과 표를 만들고 검색 이벤트로 결과를 갱
     '"name": "filterPosts"'
   );
 
-  fireEvent.change(field, { target: { value: '없는 제목' } });
-  fireEvent.click(button);
+  await search('없는 제목', '개발');
   expect(
     await screen.findByText(/일치하는 게시글이 없습니다/)
   ).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
-  fireEvent.change(field, { target: { value: '' } });
-  fireEvent.change(select, { target: { value: '전체' } });
-  fireEvent.click(button);
+  await search('', '전체');
   expect(
     await screen.findByRole('table', { name: '검색 결과 5건' })
   ).toBeInTheDocument();

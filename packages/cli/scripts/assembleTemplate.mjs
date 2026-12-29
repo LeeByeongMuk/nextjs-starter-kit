@@ -4,8 +4,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { templates, templateSegments } from '../src/createProject.mjs';
-import { resolveLock } from '../src/lock.mjs';
+import { resolveLock, validateRecords } from '../src/lock.mjs';
 import { viewFiles } from '../src/variants/a2ui.mjs';
+import { mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
+import { noticeFiles } from '../src/variants/notices.mjs';
+import { surfaces } from '../src/variants/surfaces.mjs';
+import { detachBoard } from './boardTemplate.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -18,6 +22,7 @@ const nextFiles = [
   'next.config.js',
   'postcss.config.js',
   'tsconfig.json',
+  ...noticeFiles.next,
   'src/app/Page.spec.tsx',
   'src/app/error.tsx',
   'src/app/layout.tsx',
@@ -132,6 +137,7 @@ const mobileFiles = [
   'jest.config.mjs',
   'jest.setup.ts',
   'tsconfig.json',
+  ...noticeFiles.mobile,
   'src/app/_layout.tsx',
   'src/app/+not-found.tsx',
   'src/app/index.tsx',
@@ -152,7 +158,7 @@ const mobileFiles = [
   'tests/controls.spec.tsx',
   'tests/routes.spec.tsx',
 ];
-const coreFiles = ['src/index.ts'];
+const coreFiles = ['src/index.ts', 'src/notices.ts'];
 const tokenFiles = ['src/index.ts'];
 const nativeUiFiles = [
   'src/Button.tsx',
@@ -211,7 +217,7 @@ const targets = {
   admin: {
     app: 'apps/admin',
     files: adminFiles,
-    vendors: webVendors,
+    vendors: { ...webVendors, core: [...coreFiles, 'src/board.ts'] },
   },
   mobile: {
     app: 'apps/mobile',
@@ -272,7 +278,20 @@ function standaloneManifest(root, template) {
   const { app, vendors } = targets[template];
   const manifest = readJson(root, `${app}/package.json`);
   const kit = readJson(root, 'package.json');
+  delete kit.allowScripts['@openuidev/lang-core'];
   if (template === 'admin') {
+    for (const name of mcpPackages) delete manifest.devDependencies[name];
+    for (const [name, script] of Object.entries(mcpScripts)) {
+      if (manifest.scripts[name] !== script)
+        throw new Error(`MCP 실행 명령을 확인하세요. ${name}`);
+      delete manifest.scripts[name];
+    }
+    for (const name of ['prettier', 'prettier:fix']) {
+      manifest.scripts[name] = manifest.scripts[name].replace(
+        ' e2e mcp ',
+        ' e2e '
+      );
+    }
     manifest.scripts.test = 'node --experimental-vm-modules scripts/jest.mjs';
   }
   const dependencies = group =>
@@ -466,9 +485,15 @@ function standardFiles(files, root, template) {
 }
 
 const web = {
-  a2ui: ['A2uiView.module.css', 'bindings.json', 'catalog.module.css'],
+  a2ui: [
+    'A2uiView.module.css',
+    'bindings.json',
+    'catalog.module.css',
+    'zod.cjs',
+  ],
   extended: [
     'antd/Button.tsx',
+    'antd/Dialog.spec.tsx',
     'antd/Dialog.tsx',
     'antd/Input.tsx',
     'antd/styling.md',
@@ -536,9 +561,28 @@ const web = {
 };
 
 const variantAssets = {
-  next: web,
+  next: {
+    ...web,
+    styles: [
+      ...web.styles,
+      'notices/Notices.module.css',
+      'notices/bindings.json',
+    ],
+  },
   admin: web,
   mobile: {
+    native: [
+      'nativewind/babel.config.js',
+      'nativewind/global.css',
+      'nativewind/metro.config.js',
+      'nativewind/tailwind.config.js',
+      'paper/Input.tsx',
+      'reusables/Button.tsx',
+      'reusables/Input.tsx',
+      'reusables/LICENSE',
+      'uniwind/global.css',
+      'uniwind/metro.config.js',
+    ],
     fastlane: [
       'Appfile',
       'Fastfile',
@@ -573,28 +617,43 @@ const variantAssets = {
 
 // 설치된 node_modules 없이도 npm이 선택한 패키지만 다시 잠글 수 있게 한다.
 function selectionRegistry(root, template, base) {
-  if (template === 'mobile') return {};
-  const { packages } = readJson(root, 'package-lock.json');
   const result = {};
-  const dependencies = [
-    'sass',
-    '@radix-ui/react-slot',
-    '@radix-ui/react-dialog',
-    '@mui/material',
-    '@emotion/react',
-    '@emotion/styled',
-    'antd',
-    '@ant-design/cssinjs',
-    '@base-ui/react',
-    '@a2ui/react',
-    '@a2ui/web_core',
-  ];
+  if (template === 'mobile') {
+    const registry = readJson(
+      root,
+      'packages/cli/template-assets/variants/native-registry.json'
+    );
+    for (const name of ['nativewind', 'uniwind', 'react-native-paper']) {
+      validateRecords(registry[name]);
+    }
+    Object.assign(result, registry);
+  }
+  const { packages } = readJson(root, 'package-lock.json');
+  const dependencies =
+    template === 'mobile'
+      ? []
+      : [
+          'sass',
+          '@radix-ui/react-slot',
+          '@radix-ui/react-dialog',
+          '@mui/material',
+          '@emotion/react',
+          '@emotion/styled',
+          'antd',
+          '@ant-design/cssinjs',
+          '@base-ui/react',
+          '@a2ui/react',
+          '@a2ui/web_core',
+        ];
   if (template === 'next')
     dependencies.push(
       '@mui/material-nextjs',
       '@emotion/cache',
       '@ant-design/nextjs-registry'
     );
+  for (const item of Object.values(surfaces(template))) {
+    dependencies.push(...(item.packages ?? []), ...(item.dev ?? []));
+  }
   for (const name of dependencies) {
     const records = {};
     function visit(path) {
@@ -636,6 +695,32 @@ function selectionRegistry(root, template, base) {
 
 function selectionAssets(template, root) {
   const assets = {};
+  for (const [key, item] of Object.entries(surfaces(template))) {
+    for (const path of item.files) {
+      let source = `${targets[template].app}/${path}`;
+      if (path === 'vendor/core/src/board.ts')
+        source = 'packages/core/src/board.ts';
+      if (key === 'assistant' || key === 'openui')
+        source =
+          'apps/playground/' + path.replace('src/app/', 'src/app/(domain)/');
+      assets[item.prefix + path] = readTemplateFile(root, source).toString(
+        'base64'
+      );
+    }
+    if (item.modules?.length) {
+      const names = [
+        'bindings.json',
+        ...item.modules.map(entry => entry.split('/').at(-1) + '.module.css'),
+      ];
+      for (const name of names) {
+        const path = `styles/${key}/${name}`;
+        assets[path] = readTemplateFile(
+          root,
+          'packages/cli/template-assets/variants/' + path
+        ).toString('base64');
+      }
+    }
+  }
   if (template !== 'mobile') {
     for (const path of viewFiles) {
       assets[`a2ui/views/${path}`] = readTemplateFile(
@@ -657,7 +742,7 @@ function selectionAssets(template, root) {
 }
 
 /** 현재 저장소의 허용된 파일과 잠금 버전에서 독립 앱 템플릿을 준비한다. */
-export function assembleTemplate(template = 'next', root = repositoryRoot) {
+export function assembleBase(template, root = repositoryRoot) {
   if (!Object.hasOwn(targets, template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
   const target = targets[template];
@@ -677,6 +762,7 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
     files.set(`vendor/${name}/package.json`, Buffer.from(json(vendors[name])));
   }
   const manifest = standaloneManifest(root, template);
+  detachBoard(template, files, manifest);
   files.set('package.json', Buffer.from(json(manifest)));
   const seed = seedLock(root, manifest, vendors, target.app);
   // Next와 Vite의 선택 peer를 기본 프로젝트에 끌어오지 않는다.
@@ -685,9 +771,14 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
   files.set('package-lock.json', lock);
   standardFiles(files, root, template);
 
+  return { files, packages: JSON.parse(lock).packages };
+}
+
+export function assembleTemplate(template = 'next', root = repositoryRoot) {
+  const { files, packages } = assembleBase(template, root);
   return {
     format: 1,
-    registry: selectionRegistry(root, template, JSON.parse(lock).packages),
+    registry: selectionRegistry(root, template, packages),
     assets: selectionAssets(template, root),
     files: Object.fromEntries(
       [...files].map(([path, content]) => [path, content.toString('base64')])

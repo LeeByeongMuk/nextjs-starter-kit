@@ -16,6 +16,11 @@ const pagination = {
   sort: z.string().optional(),
 };
 
+/** 공개 공지에는 페이지 번호 외의 검색 조건을 받지 않는다. */
+export const NoticesReqSchema = z.strictObject({
+  page: pagination.page,
+});
+
 /** 같은 필드 규칙으로 회원 목록과 편집 요청을 검사한다. */
 export const MembersReqSchema = z.strictObject({
   ...pagination,

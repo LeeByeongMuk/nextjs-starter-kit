@@ -20,11 +20,11 @@ export default function SignInForm({ login }: SignInFormProps) {
   const handleSignIn = useSingleSubmit(handleSubmit(handleLogin));
 
   async function handleLogin({ password }: SignInFormInput) {
+    resetField('password');
     try {
       await login(password);
     } catch (error) {
       const status = error instanceof AdminApiError ? error.status : 0;
-      resetField('password');
       if (status === 401) {
         setError(
           'password',

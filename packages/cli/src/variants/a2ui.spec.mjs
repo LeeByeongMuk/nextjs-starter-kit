@@ -85,7 +85,12 @@ test.each(['next', 'admin'])(
     expect(app.read('AGENTS.md')).toContain('src/views/a2ui');
     if (template === 'next') {
       expect(app.read('src/app/a2ui/page.tsx')).toContain("from '@views/a2ui'");
-      expect(app.read('src/app/layout.tsx')).toContain('href="/a2ui"');
+      const layout = app.read('src/app/layout.tsx');
+      expect(layout).toContain('href="/a2ui"');
+      expect(layout).toContain('href="#main-content"');
+      expect(layout).toMatch(
+        /<\/nav>\s+<main id="main-content" tabIndex=\{-1\}>\s+\{children\}\s+<\/main>/
+      );
       expect(app.read('jest.config.ts')).toContain("'@a2ui'");
     } else {
       expect(app.read('src/app/routes.tsx')).toContain("import('@views/a2ui')");
@@ -119,6 +124,12 @@ test.each([
         const css = load(
           'styles/a2ui/' + component.split('/').at(-1) + '.module.css'
         ).toString();
+        if (selectors.select) {
+          const select = css.match(/\.select \{([^}]+)\}/)?.[1];
+          expect(select).toContain('background-color: var(--surface)');
+          expect(select).not.toContain('background:');
+          expect(select).toContain('0.5rem 2rem 0.5rem 0.75rem');
+        }
         for (const [key, tokens] of Object.entries(selectors)) {
           expect(source).toContain(`className="${tokens}"`);
           expect(css).toContain('.' + key);
@@ -159,7 +170,9 @@ test('MUI 공급자가 추가된 깊이로 Next 메뉴와 본문 들여쓰기를
   expect(app.read(path)).toContain(
     `${indent}<nav\n${indent}  aria-label="주요 메뉴"`
   );
-  expect(app.read(path)).toContain(`${indent}</nav>\n${indent}{children}`);
+  expect(app.read(path)).toContain(
+    `${indent}</nav>\n${indent}<main id="main-content" tabIndex={-1}>\n${indent}  {children}`
+  );
 });
 
 test.each(['next', 'admin'])(
