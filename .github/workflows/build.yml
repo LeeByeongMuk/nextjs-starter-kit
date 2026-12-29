@@ -14,27 +14,6 @@ on:
         ready_for_review,
         converted_to_draft,
       ]
-    branches:
-      - develop
-      - main
-      - feat/expo-mobile-starter
-      - feat/interactive-cli
-      - feat/fastlane-integration
-      - feat/style-options
-      - feat/web-ui-options
-      - feat/web-ui-extended
-      - feat/a2ui
-      - feat/mobile-ui-options
-      - feat/kit-regression
-      - feat/project-tools
-      - fix/antd-dialog-ime
-      - feat/notice-sample
-      - feat/json-render-board
-      - feat/page-builder
-      - feat/ag-ui-assistant
-      - feat/mcp-notices
-      - feat/openui-lab
-      - feat/live-forms
   workflow_dispatch:
 
 concurrency:
