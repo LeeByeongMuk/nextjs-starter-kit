@@ -221,8 +221,6 @@ test('iOS 워크스페이스와 아카이브를 준비하고 지정한 IPA만 �
       '--upload-app',
       '-f',
       expect.stringContaining('Mobile App.ipa'),
-      '--platform',
-      'ios',
       '--api-key',
       'A123456789',
       '--api-issuer',
