@@ -1,0 +1,6 @@
+require 'json'
+
+expo = JSON.parse(File.read('../app.json')).fetch('expo')
+platforms = expo.fetch('platforms')
+app_identifier(expo.fetch('ios').fetch('bundleIdentifier')) if platforms.include?('ios')
+package_name(expo.fetch('android').fetch('package')) if platforms.include?('android')

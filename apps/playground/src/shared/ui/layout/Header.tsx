@@ -8,6 +8,12 @@ import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { useRef, useState } from 'react';
 
+const examples = [
+  { href: '/a2ui', label: 'A2UI' },
+  { href: '/assistant', label: '공지 초안' },
+  { href: '/openui', label: 'OpenUI' },
+];
+
 /** 세션에 맞는 주요 탐색과 인증 동작을 제공한다. */
 export default function Header() {
   const [brand, ...suffix] = SITE_NAME.split(' / ');
@@ -54,10 +60,21 @@ export default function Header() {
           <Link
             href="/post"
             aria-current={pathname?.startsWith('/post') ? 'page' : undefined}
-            className="inline-flex min-h-11 items-center px-2 font-semibold text-accent hover:text-accent-hover"
+            className="inline-flex min-h-11 items-center px-2 text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-accent"
           >
             게시판
           </Link>
+          {examples.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              prefetch={false}
+              aria-current={pathname === href ? 'page' : undefined}
+              className="inline-flex min-h-11 items-center px-2 text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+            >
+              {label}
+            </Link>
+          ))}
           {status === 'authenticated' && (
             <Link
               href="/account"

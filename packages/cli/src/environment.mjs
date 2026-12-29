@@ -67,6 +67,11 @@ function host() {
     npm: npmVersion(env),
     has: name => available(name, env),
     xcode: () => xcodeReady(env),
+    xcodeInstalled: () =>
+      process.platform === 'darwin' &&
+      existsSync(
+        '/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild'
+      ),
     sdk: () =>
       [env.ANDROID_HOME, env.ANDROID_SDK_ROOT].some(
         directory => directory && existsSync(join(directory, 'platforms'))
@@ -80,27 +85,28 @@ export function diagnostics({ template, options }, tools = host()) {
   const check = (label, ok, hint) =>
     lines.push(ok ? `✓ ${label}` : `! ${label} · ${hint}`);
   const tool = (command, label, hint) => check(label, tools.has(command), hint);
-  const [major, minor] = tools.node.split('.').map(Number);
+  const version = value => (/^\d+\.\d+\.\d+$/.test(value) ? value : '');
+  const node = version(tools.node);
+  const npm = version(tools.npm);
+  const [major, minor] = node.split('.').map(Number);
   check(
-    `Node.js ${tools.node}`,
+    `Node.js ${node}`.trim(),
     major === 26 || (major === 24 && minor >= 7),
     '24.7.0 이상인 24.x 또는 26.x로 전환'
   );
-  check(
-    `npm ${tools.npm ?? ''}`.trim(),
-    /^11\.20\.\d+$/.test(tools.npm),
-    'npm 11.20.x 설치'
-  );
+  check(`npm ${npm}`.trim(), /^11\.20\.\d+$/.test(npm), 'npm 11.20.x 설치');
   tool('git', 'Git', '소스 관리에 필요합니다. Git을 설치하세요.');
   if (template !== 'mobile') return lines;
   const { platforms, delivery, eas } = options;
   const has = name => delivery.includes(name);
-  const local = eas.includes('local');
+  const local = eas.includes('local') || has('fastlane');
   if (platforms.includes('ios') && (local || has('xcode'))) {
     check(
       'Xcode',
       tools.xcode(),
-      'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
+      tools.xcodeInstalled?.()
+        ? '설치됨 · Xcode 설정의 Command Line Tools 선택 또는 DEVELOPER_DIR 확인'
+        : 'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
     );
     tool(
       'pod',
@@ -122,6 +128,10 @@ export function diagnostics({ template, options }, tools = host()) {
       'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'
     );
   }
+  if (has('fastlane')) {
+    tool('ruby', 'Ruby', 'Ruby 설치 후 ruby --version 확인');
+    tool('bundle', 'Bundler', 'Bundler 설치 후 앱에서 bundle install 실행');
+  }
   if (has('eas'))
     tool(
       'eas',
@@ -132,7 +142,10 @@ export function diagnostics({ template, options }, tools = host()) {
 }
 
 export function installPackages(target) {
-  const [program, args, options] = npmCommand(['ci'], target);
+  const [program, args, options] = npmCommand(
+    ['ci', '--prefix', '.', '--workspaces=false'],
+    target
+  );
   const result = spawnSync(program, args, { ...options, stdio: 'inherit' });
   if (result.status !== 0)
     throw new Error(
