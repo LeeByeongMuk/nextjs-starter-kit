@@ -26,7 +26,7 @@ import { cleanTemplate, writeTemplate } from './templateFile.mjs';
 
 const projects = [
   ['next', 'starter', ['core', 'tokens', 'ui']],
-  ['admin', 'admin', ['tokens', 'ui']],
+  ['admin', 'admin', ['core', 'tokens', 'ui']],
   ['mobile', 'mobile', ['core', 'tokens', 'ui-native']],
 ];
 let bundle;
@@ -168,7 +168,15 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
           file =>
             file &&
             lstatSync(join('../..', file), { throwIfNoEntry: false }) &&
-            !(to + file.slice(from.length) in template.files)
+            !(to + file.slice(from.length) in template.files) &&
+            !(
+              name === 'admin' &&
+              !to &&
+              file.slice(from.length).startsWith('mcp/') &&
+              file.slice(from.length) in template.assets
+            ) &&
+            !('live/' + to + file.slice(from.length) in template.assets) &&
+            !('board/' + to + file.slice(from.length) in template.assets)
         )
     );
 
@@ -185,6 +193,9 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
             `packages/${pkg}/jest.config.mjs`,
             `packages/${pkg}/test/index.spec.ts`,
           ]),
+        'packages/core/scripts/notice-contract.mjs',
+        'packages/core/test/board.spec.ts',
+        'packages/core/test/notices.spec.ts',
         'packages/eslint-config/boundaries.spec.mjs',
         'packages/eslint-config/eslint.config.mjs',
         'packages/eslint-config/jest.config.mjs',
@@ -209,10 +220,74 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
     );
   });
 
+  test('MCP 도구와 개발 의존성을 기본 앱과 분리한다', () => {
+    const manifest = readJson('package.json');
+    expect(JSON.stringify(manifest)).not.toMatch(
+      /@modelcontextprotocol|\bmcp\b/
+    );
+    expect(
+      Object.keys(template.files).some(path => path.startsWith('mcp/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['mcp/server.ts'])).toBe(name === 'admin');
+  });
+
+  test('실시간 공지의 API와 화면은 선택 자산에만 둔다', () => {
+    expect(
+      Object.keys(template.files).some(path => path.includes('/live/'))
+    ).toBe(false);
+    expect(Boolean(template.assets['live/src/app/api/live/route.ts'])).toBe(
+      name === 'next'
+    );
+    if (name === 'next')
+      expect(
+        Buffer.from(
+          template.files['src/views/notices/ui/Notices.tsx'],
+          'base64'
+        ).toString()
+      ).not.toContain('/live');
+  });
+
+  test('공지 홈 렌더러를 요청하지 않으면 기본 템플릿에 섞이지 않는다', () => {
+    if (name === 'admin') {
+      expect(template.files['vendor/core/src/board.ts']).toBeDefined();
+      expect(template.files['src/app/api/board.ts']).toBeUndefined();
+      expect(
+        template.assets['board/src/views/page-builder/index.ts']
+      ).toBeDefined();
+      expect(JSON.stringify(readJson('package-lock.json'))).not.toMatch(
+        /@puckeditor/
+      );
+      for (const path of [
+        'src/app/api/index.ts',
+        'src/app/routes.tsx',
+        'src/styles/globals.css',
+      ]) {
+        expect(
+          Buffer.from(template.files[path], 'base64').toString()
+        ).not.toMatch(/board\/editor|page-builder|@puckeditor/);
+      }
+      return;
+    }
+    expect(template.assets['board/vendor/core/src/board.ts']).toBeDefined();
+    expect(template.assets['board/src/views/board/index.ts']).toBeDefined();
+    const sources = Object.entries(template.files)
+      .filter(([path]) => path.startsWith('src/') || path.startsWith('tests/'))
+      .map(([, bytes]) => Buffer.from(bytes, 'base64').toString())
+      .join('\n');
+    expect(sources).not.toMatch(/onBoard|\/board|useBoard|@json-render/);
+    expect(JSON.stringify(readJson('package-lock.json'))).not.toMatch(
+      /@json-render/
+    );
+  });
+
   test('잠금 파일은 허용된 로컬 패키지만 연결하고 외부 의존성을 고정한다', () => {
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');
     expect(manifest.workspaces).toBeUndefined();
+    const kit = JSON.parse(readFileSync('../../package.json'));
+    expect(kit.allowScripts['@openuidev/lang-core']).toBe(false);
+    expect(manifest.allowScripts['@openuidev/lang-core']).toBeUndefined();
+    expect(lock.packages['node_modules/@openuidev/lang-core']).toBeUndefined();
     expect(lock.packages['node_modules/ws'].version).toBe(
       manifest.overrides.ws
     );
@@ -474,7 +549,8 @@ test.each(projects)(
       );
       const paths = path => readdirSync(path, { recursive: true }).sort();
       expect(paths(packed)).toEqual(paths(local));
-      for (const file of Object.keys(bundle.templates[name].files)) {
+      for (const file of paths(local)) {
+        if (!lstatSync(join(local, file)).isFile()) continue;
         expect(
           readFileSync(join(local, file)).equals(
             readFileSync(join(packed, file))
@@ -712,6 +788,48 @@ test('Next 번들러 선택은 개발과 빌드 양쪽에 적용한다', () => {
   }
 });
 
+test.each(['ios', 'android'])(
+  '%s만 지원하는 앱은 번들과 기기 안내도 해당 플랫폼에 맞춘다',
+  platform => {
+    const dir = mkdtempSync(join(tmpdir(), 'kit-platform-'));
+    try {
+      const target = join(dir, 'project');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        'mobile',
+        '--platforms',
+        platform,
+      ]);
+      createProject(project, bundle.templates.mobile);
+      const read = path => readFileSync(join(target, path), 'utf8');
+      const omitted =
+        platform === 'ios'
+          ? /Android|build\/android|TalkBack/
+          : /iOS|build\/ios|VoiceOver/;
+      for (const path of [
+        'README.md',
+        'AGENTS.md',
+        'PRODUCT.md',
+        '.agents/rules/architecture/mobile.md',
+        '.agents/rules/testing/unit-testing.md',
+      ]) {
+        expect(read(path)).not.toMatch(omitted);
+      }
+      const rule = read('.agents/rules/architecture/mobile.md');
+      expect(rule).toContain('`build/' + platform + '/`에');
+      expect(rule).toContain(platform === 'ios' ? 'VoiceOver' : 'TalkBack');
+      expect(JSON.parse(read('app.json')).expo.platforms).toEqual([platform]);
+      expect(JSON.parse(read('package.json')).scripts.build).toContain(
+        '--platform ' + platform + ' --output-dir build/' + platform
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);
+
 test('iOS 빌드 도구 여덟 조합은 요청된 경로 및 준비 안내만 만든다', () => {
   const root = mkdtempSync(join(tmpdir(), 'kit-delivery-'));
   try {
@@ -750,3 +868,234 @@ test('iOS 빌드 도구 여덟 조합은 요청된 경로 및 준비 안내만 �
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+describe.each(['next', 'admin'])('%s 스타일 설치', template => {
+  test.each(['css-modules', 'scss'])(
+    '%s 잠금을 선택한 의존성에 맞춰 생성한다',
+    style => {
+      const root = mkdtempSync(join(tmpdir(), 'frontend-kit-style-'));
+      try {
+        const snapshot = bundle.templates[template];
+        const target = join(root, 'project');
+        const project = parseCreateArgs([
+          'create',
+          target,
+          '--template',
+          template,
+          '--style',
+          style,
+        ]);
+        createProject(project, snapshot);
+        const read = name =>
+          JSON.parse(readFileSync(join(target, name), 'utf8'));
+        const manifest = read('package.json');
+        const { packages } = read('package-lock.json');
+        expect(packages[''].devDependencies).toEqual(manifest.devDependencies);
+        expect(packages['node_modules/tailwindcss']).toBeUndefined();
+        expect(packages['node_modules/sass']?.version).toBe(
+          style === 'scss' ? '1.109.0' : undefined
+        );
+        expect(
+          Object.keys(packages).some(key =>
+            key.startsWith('node_modules/@tailwindcss/')
+          )
+        ).toBe(false);
+        const standard = JSON.parse(
+          Buffer.from(snapshot.files['package-lock.json'], 'base64')
+        );
+        expect(standard.packages['node_modules/sass']).toBeUndefined();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    15000
+  );
+});
+
+test.each([
+  ['next', 'shadcn', '@radix-ui/react-dialog'],
+  ['admin', 'mui', '@mui/material'],
+  ['admin', 'antd', 'antd'],
+  ['next', 'base', '@base-ui/react'],
+  ['next', 'none', 'sonner'],
+])(
+  '%s의 %s UI 의존성과 로컬 링크를 다시 계산한다',
+  (template, ui, dependency) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-ui-'));
+    try {
+      const target = join(root, 'app');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        template,
+        '--ui',
+        ui,
+      ]);
+      createProject(project, bundle.templates[template]);
+      const read = name => JSON.parse(readFileSync(join(target, name), 'utf8'));
+      const { packages } = read('package-lock.json');
+      const manifest = read('package.json');
+      expect(packages[''].dependencies).toEqual(manifest.dependencies);
+      expect(packages[`node_modules/${dependency}`]).toBeDefined();
+      expect(packages['node_modules/sass']).toBeUndefined();
+      if (ui === 'none') {
+        expect(packages['vendor/ui']).toBeUndefined();
+        expect(packages['node_modules/@frontend-kit/ui']).toBeUndefined();
+        expect(existsSync(join(target, 'vendor/ui'))).toBe(false);
+      } else {
+        expect(packages['vendor/ui'].dependencies).toEqual(
+          read('vendor/ui/package.json').dependencies
+        );
+        expect(
+          packages[
+            'node_modules/' +
+              (ui === 'mui' ? '@radix-ui/react-dialog' : '@mui/material')
+          ]
+        ).toBeUndefined();
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);
+
+test.each([
+  ['next', 'scss', 'none'],
+  ['admin', 'tailwind', 'antd'],
+])(
+  '%s A2UI 프로젝트에 지정한 UI만 남긴다',
+  (template, style, ui) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-a2ui-'));
+    try {
+      const target = join(root, 'search');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        template,
+        '--style',
+        style,
+        '--ui',
+        ui,
+        '--a2ui',
+      ]);
+      const snapshot = bundle.templates[template];
+      createProject(project, snapshot);
+      const read = path => readFileSync(join(target, path), 'utf8');
+      const { packages } = JSON.parse(read('package-lock.json'));
+      expect(packages['node_modules/@a2ui/react'].version).toBe('0.17.2');
+      expect(packages['node_modules/@a2ui/web_core'].version).toBe('0.19.0');
+      expect(packages['node_modules/dompurify'].version).toBe('3.5.0');
+      expect(Object.keys(packages).filter(key => key.endsWith('/zod'))).toEqual(
+        ['node_modules/zod']
+      );
+      expect(read('src/views/a2ui/model/messages.ts')).toBe(
+        readFileSync(
+          '../../apps/playground/src/views/a2ui/model/messages.ts',
+          'utf8'
+        )
+      );
+      expect(read('src/views/a2ui/ui/catalog.tsx')).toContain(
+        ui === 'none' ? '@shared/ui/controls' : 'useController'
+      );
+      if (template === 'next') {
+        expect(read('src/app/a2ui/page.tsx')).toContain('@views/a2ui');
+        expect(read('src/views/a2ui/ui/catalog.module.scss')).toContain(
+          'var(--'
+        );
+      } else {
+        expect(read('src/app/routes.tsx')).toContain('@views/a2ui');
+      }
+      expect(snapshot.files).not.toHaveProperty(['src/views/a2ui/index.ts']);
+      const standard = JSON.parse(
+        Buffer.from(snapshot.files['package-lock.json'], 'base64')
+      );
+      expect(standard.packages['node_modules/@a2ui/react']).toBeUndefined();
+      expect(standard.packages['node_modules/dompurify']).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);
+
+test.each([
+  ['stylesheet', 'none'],
+  ['stylesheet', 'paper'],
+  ['nativewind', 'paper'],
+  ['uniwind', 'reusables'],
+])(
+  '모바일 %s / %s에서 선택한 패키지와 버전만 잠근다',
+  (style, ui) => {
+    const root = mkdtempSync(join(tmpdir(), 'frontend-kit-native-'));
+    try {
+      const target = join(root, 'mobile');
+      const project = parseCreateArgs([
+        'create',
+        target,
+        '--template',
+        'mobile',
+        '--style',
+        style,
+        '--ui',
+        ui,
+        '--delivery',
+        'xcode,gradle,fastlane,eas',
+        '--eas',
+        'local,cloud',
+      ]);
+      createProject(project, bundle.templates.mobile);
+      const read = path => JSON.parse(readFileSync(join(target, path), 'utf8'));
+      const { packages } = read('package-lock.json');
+      const manifest = read('package.json');
+      expect(packages[''].dependencies).toEqual(manifest.dependencies);
+      expect(packages[''].devDependencies).toEqual(manifest.devDependencies);
+      expect(packages['vendor/ui-native']).toBeUndefined();
+      expect(manifest.scripts).toHaveProperty('fastlane:ios:build');
+      expect(manifest.scripts).toHaveProperty('eas:android:cloud');
+      expect(packages['node_modules/react-native-paper']?.version).toBe(
+        ui === 'paper' ? '5.15.5' : undefined
+      );
+      expect(packages['node_modules/tailwindcss']?.version).toBe(
+        { nativewind: '3.4.19', uniwind: '4.3.3' }[style]
+      );
+      if (ui === 'paper') {
+        expect(packages['node_modules/react-is'].version).toBe('16.13.1');
+        expect(
+          packages['node_modules/prop-types/node_modules/react-is']
+        ).toBeUndefined();
+      }
+      if (style === 'nativewind') {
+        expect(packages['node_modules/arg'].version).toBe('5.0.2');
+        expect(
+          packages['node_modules/@expo/cli/node_modules/arg']
+        ).toBeUndefined();
+        expect(packages['node_modules/react-native-reanimated'].version).toBe(
+          '4.7.1'
+        );
+        expect(packages['node_modules/react-native-worklets'].version).toBe(
+          '0.13.3'
+        );
+      }
+      expect(packages['node_modules/@tailwindcss/node']?.version).toBe(
+        style === 'uniwind' ? '4.3.3' : undefined
+      );
+      for (const dependency of [
+        '@a2ui/react',
+        '@frontend-kit/ui',
+        'react-router',
+        '@tailwindcss/postcss',
+        'next',
+        'vite',
+        'sass',
+      ]) {
+        expect(packages['node_modules/' + dependency]).toBeUndefined();
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+  15000
+);

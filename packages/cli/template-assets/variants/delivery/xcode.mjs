@@ -67,8 +67,6 @@ function upload(input) {
       '--upload-app',
       '-f',
       ipa,
-      '--platform',
-      'ios',
       '--api-key',
       id,
       '--api-issuer',

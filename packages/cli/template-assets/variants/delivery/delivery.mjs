@@ -37,16 +37,20 @@ export function required(name, pattern) {
   return value;
 }
 
+function outsideRoot(path) {
+  const rel = relative(root, path);
+  return isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`);
+}
+
 export function file(path, label, external = false) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat?.isFile() || !stat.size) fail(`${label} 파일을 확인하세요.`);
   const real = realpathSync(path);
-  const rel = relative(root, real);
-  const outside = isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`);
   if (
-    outside !== external ||
-    (external && !isAbsolute(path)) ||
-    real !== resolve(path)
+    outsideRoot(real) !== external ||
+    (external
+      ? !isAbsolute(path) || !outsideRoot(path)
+      : real !== resolve(path))
   )
     fail(`${label} 파일 경로를 확인하세요.`);
   return real;

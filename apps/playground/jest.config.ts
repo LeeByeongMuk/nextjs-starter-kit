@@ -55,6 +55,7 @@ const config: Config = {
 };
 
 const extraTransformPkgs = [
+  '@a2ui',
   'rettime',
   'until-async',
   'next-auth',

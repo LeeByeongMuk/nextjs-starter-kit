@@ -1,0 +1,42 @@
+{
+  "Button": {
+    "primary": "min-h-12 bg-accent px-5 py-3 text-inverse enabled:hover:bg-accent-hover",
+    "secondary": "min-h-11 border border-line px-5 py-2 text-sm enabled:hover:border-accent enabled:hover:text-accent",
+    "danger": "min-h-11 bg-danger px-5 py-2 text-sm text-inverse enabled:hover:bg-danger/90",
+    "button": "rounded font-semibold disabled:cursor-wait disabled:opacity-60"
+  },
+  "ConfirmDialog": {
+    "actions": "mt-6 flex flex-wrap justify-end gap-3"
+  },
+  "Dialog": {
+    "dialog": "m-auto w-[calc(100%-2.5rem)] max-w-md overscroll-contain rounded border border-line bg-surface p-6 text-ink backdrop:bg-paper/85",
+    "title": "text-lg font-semibold text-balance",
+    "description": "mt-2 text-sm text-muted"
+  },
+  "Input": {
+    "input": "block min-h-12 w-full rounded border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted"
+  },
+  "LayerSpinner": {
+    "overlay": "fixed inset-0 z-50 flex items-center justify-center bg-paper/85 p-5",
+    "panel": "rounded border border-line bg-surface px-8"
+  },
+  "Spinner": {
+    "status": "flex items-center justify-center gap-3 py-16 text-sm text-muted",
+    "wheel": "size-5 animate-spin rounded-full border-2 border-line border-t-accent"
+  },
+  "Toaster": {
+    "symbol": "size-5",
+    "successIcon": "text-accent",
+    "errorIcon": "text-danger",
+    "toast": "flex w-(--width) items-start gap-3 rounded border bg-surface p-1 pl-4 text-sm text-ink focus-visible:shadow-none! focus-visible:outline-3! focus-visible:outline-offset-4! focus-visible:outline-accent!",
+    "success": "border-line",
+    "error": "border-danger",
+    "icon": "mt-3 shrink-0",
+    "content": "min-w-0 flex-1 py-3",
+    "title": "text-balance",
+    "close": "order-last flex size-11 shrink-0 items-center justify-center rounded text-muted hover:text-ink"
+  },
+  "ValidationError": {
+    "error": "mt-2 text-sm text-danger"
+  }
+}
