@@ -271,6 +271,8 @@ Playground의 **OpenUI** 메뉴를 열면 같은 글 세 건을 150ms마다 64�
 
 ### Expo 모바일 앱
 
+로컬 iOS 빌드를 선택하면 생성 전과 `doctor`에서 활성 Xcode의 iOS SDK와 초기 설정 상태를 확인합니다. 경고가 표시되면 Xcode 앱에서 구성 요소를 확인하고 **Settings → Locations → Command Line Tools**에 사용할 Xcode를 지정하세요. 진단 과정에서는 구성 요소를 설치하거나 라이선스에 동의하지 않습니다.
+
 ```sh
 npm run create -- ../field --template mobile --style nativewind --ui reusables
 npm run create -- ../staff --template mobile --style uniwind --ui paper \
