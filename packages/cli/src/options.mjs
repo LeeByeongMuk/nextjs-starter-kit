@@ -50,16 +50,39 @@ export function availableWebUi(style) {
   return { kit: webUi.kit, none: webUi.none };
 }
 
+/** 생성과 기능 추가, 프리셋에서 공통으로 사용하는 선택 기능이다. */
+export const featureLabels = {
+  a2ui: '로컬 게시글 검색과 이벤트 보기 (A2UI)',
+  notices: '공개 공지 조회 (목록·상세, Admin API 필요)',
+  board: '공지 홈 (json-render, 공지 목록·상세 포함)',
+  assistant: 'AG-UI 작업 승인과 A2UI 미리보기',
+  openui: 'OpenUI와 A2UI 화면 비교',
+  live: '실시간 공지, 동적 폼, 기능 플래그',
+  builder: '공지 홈 편집기 (Puck)',
+  mcp: '공개 공지 조회 (MCP Apps)',
+};
+const features = {
+  next: ['notices', 'board', 'a2ui', 'assistant', 'openui', 'live'],
+  admin: ['a2ui', 'builder', 'mcp'],
+  mobile: ['notices', 'board'],
+};
+
+/** 해당 앱에서 함께 선택할 수 있는 기능만 표시한다. */
+export function availableFeatures(template) {
+  return Object.fromEntries(
+    features[template].map(key => [key, featureLabels[key]])
+  );
+}
+
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
 const commonSwitches = ['install', 'no-install', 'dry-run'];
-const switches = new Set([...commonSwitches, 'a2ui', 'notices']);
+const switches = new Set([...commonSwitches, ...Object.keys(featureLabels)]);
 const shared = ['template', ...commonSwitches];
 const allowed = {
-  next: ['bundler', 'style', 'ui', 'a2ui', 'notices'],
-  admin: ['style', 'ui', 'a2ui'],
+  next: ['bundler', 'style', 'ui'],
+  admin: ['style', 'ui'],
   mobile: [
-    'notices',
     'style',
     'ui',
     'platforms',
@@ -79,13 +102,20 @@ export function help() {
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
   Next.js / Mobile
-    --notices               Admin API의 공개 공지 목록과 상세 화면
+    --notices               ${featureLabels.notices}
+    --board                 ${featureLabels.board} · --notices 자동 선택
   Next.js / Admin
     --style ${Object.keys(webStyles).join('|')}
     --ui ${Object.keys(webUi).join('|')} (모듈 스타일에서는 kit 또는 none)
-    --a2ui                  로컬 게시글 검색 화면과 A2UI 이벤트 보기
+    --a2ui                  ${featureLabels.a2ui}
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
+    --assistant             ${featureLabels.assistant}
+    --openui                ${featureLabels.openui}
+    --live                  ${featureLabels.live}
+  Admin
+    --builder               ${featureLabels.builder}
+    --mcp                   ${featureLabels.mcp}
   Mobile
     --style ${Object.keys(mobileStyles).join('|')}
     --ui ${Object.keys(mobileUi).join('|')} (reusables는 nativewind 또는 uniwind)
@@ -99,6 +129,8 @@ export function help() {
   frontend-kit preset save <경로> <파일.json>
   frontend-kit add <경로> a2ui [--dry-run]
   frontend-kit add <경로> notices [--dry-run]
+  frontend-kit add <경로> board,live,assistant,openui [--dry-run]
+  frontend-kit add <경로> builder,mcp [--dry-run]
   frontend-kit add <경로> xcode,gradle,fastlane,eas [--eas local,cloud] [--dry-run]
   frontend-kit adopt <경로> --template next|admin|mobile [기존 생성 옵션] [--dry-run]
 add는 선택한 기능만 추가합니다. 생성 기록이 없는 이전 앱은 원래 설정으로 adopt를 먼저 실행하세요.`;
@@ -126,7 +158,11 @@ function flags(args) {
 function checkKeys(template, input) {
   if (!templates.includes(template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
-  const accepted = new Set([...shared, ...allowed[template]]);
+  const accepted = new Set([
+    ...shared,
+    ...allowed[template],
+    ...features[template],
+  ]);
   for (const key of Object.keys(input)) {
     if (!accepted.has(key))
       throw new Error(`${template}에서 지원하지 않는 옵션입니다: --${key}`);
@@ -272,9 +308,11 @@ export function parseOptions(args, name) {
         `${webUi[input.ui]} 구성은 --style tailwind와 함께 사용하세요. ${webStyles[options.style]}에서는 --ui kit 또는 none을 선택할 수 있습니다.`
       );
     options.ui = choice('ui', input.ui ?? 'kit', available);
-    options.a2ui = !!input.a2ui;
   }
-  if (input.notices) options.notices = true;
+  if (input.board) input.notices = true;
+  for (const key of features[template]) {
+    if (input[key] || key === 'a2ui') options[key] = !!input[key];
+  }
   return { template, options };
 }
 
@@ -289,8 +327,9 @@ export function summary({ template, name, target, options }) {
     `스타일     ${styles[options.style]}`,
     `UI         ${controls[options.ui]}`
   );
-  if (options.notices) lines.push('공지사항   Admin API의 공개 공지 조회');
-  if (options.a2ui) lines.push('A2UI       게시글 검색 예제');
+  for (const key of features[template]) {
+    if (options[key]) lines.push(`--${key.padEnd(10)}${featureLabels[key]}`);
+  }
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
   if (template === 'mobile') {

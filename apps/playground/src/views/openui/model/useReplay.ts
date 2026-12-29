@@ -42,7 +42,12 @@ export default function useReplay(catalog: Catalog<ReactCatalogComponent>) {
   const timer = useRef<number>(undefined);
   const started = useRef(0);
   const total = Math.max(inputs.OpenUI.length, inputs.A2UI.length);
-  const playing = !stopped && received < total;
+  const rejected = results.OpenUI.failed && results.A2UI.failed;
+  const playing = !stopped && !rejected && received < total;
+
+  useEffect(() => {
+    if (rejected) window.clearInterval(timer.current);
+  }, [rejected]);
 
   const fail = useCallback((engine: Engine) => {
     setResults(previous => ({

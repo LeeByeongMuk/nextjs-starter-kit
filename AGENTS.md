@@ -72,6 +72,7 @@ FSD는 파일 위치만 정한다. 앱 내부 스타일은 주제별 규칙 문�
 - 웹에서 Tailwind CSS, CSS Modules, SCSS를 지원한다. 스타일에 맞는 선택지만 표시하고 `--ui none`이면 앱의 `src/shared/ui/controls`를 사용한다. 외부 UI 구현을 고른 경우 폼의 초기화 동작과 대화상자의 초점 이동, 닫은 뒤 복귀를 브라우저에서 확인한다.
 - 모바일 스타일과 UI 조합은 `packages/cli/src/options.mjs`에서 검증한다. NativeWind와 Uniwind의 Tailwind 메이저가 다르므로 [독립 앱의 잠금 갱신 절차](.agents/rules/infra/library-decisions.md)를 따른다. 선택한 플랫폼과 배포 도구에 맞게 사용 안내와 스크립트를 함께 생성한다.
 - `--notices`는 Next.js와 모바일에서만 선택하고 Admin은 API 모드에서 공개 공지를 제공한다. [데이터 연동 규칙](.agents/rules/architecture/data-fetching.md#공지-api와-화면)을 따른다. 공개 계약을 바꾸면 API 명세와 타입을 함께 갱신한다.
+- `--board`는 두 클라이언트에서 `--notices`를 포함한다. Admin의 `--builder`와 `--mcp`는 각각 편집과 공개 조회에만 사용한다. Next.js의 `--assistant`와 `--openui`는 A2UI SDK를 공유하고 `--a2ui`만 검색 경로를 추가한다. `--live`만 선택해도 공지 계약은 유지한다.
 - 기존 앱은 `npm run kit -- doctor <경로>`로 확인한다. 생성 기록과 프리셋은 `packages/cli/src/preset.mjs`의 허용 목록을 사용한다. `add`가 파일을 바꿀 때는 변경 전 상태를 전수 검사하고 관련 없는 파일과 편집본을 보존한다.
 - 생성 경로 충돌과 취소, 패키지·로컬 실행 일치, 옵션별 독립 앱, `npm run test:recovery -w @frontend-kit/cli`를 확인한다.
 
@@ -90,7 +91,7 @@ npm run doctor:mobile  # Expo 의존성·설정·중복 모듈
 npm run build   # 웹 앱 세 개와 iOS·Android 번들
 ```
 
-공지 흐름이 바뀌면 기본 빌드와 `npm run build:admin:api`, Chromium 설치 후 `npm run test:notices`로 권한과 웹·모바일 조회 결과를 확인한다.
+`npm run test:surfaces`는 기본 빌드 후 워크스페이스의 예제 화면을, `npm run test:generated -- --surfaces`는 독립 앱의 선택 기능을 확인한다. `npm run test:mcp -w @frontend-kit/admin`은 로컬 MCP 호스트와 도구를 검사한다. 공지 흐름이 바뀌면 기본 빌드와 `npm run build:admin:api`, Chromium 설치 후 `npm run test:notices`로 권한과 웹·모바일 조회 결과를 확인한다.
 
 `boundaries/*`와 `workspace/*` 위반은 CI-blocking이다. 룰을 끄지 말고 배치를 고친다. 루트 명령은 Turbo로 해당 검사를 실행한다. CLI 생성 결과는 별도의 npm 프로젝트에서 같은 품질 기준을 충족해야 한다.
 

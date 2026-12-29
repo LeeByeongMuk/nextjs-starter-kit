@@ -51,14 +51,15 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           codeSplitting: {
-            includeDependenciesRecursively: false,
             groups: [
               {
                 name: 'editor-text',
+                entriesAware: true,
                 test: /node_modules[\\/](@tiptap[\\/]|prosemirror-|linkifyjs[\\/])/,
               },
               {
                 name: 'editor-drag',
+                entriesAware: true,
                 test: /node_modules[\\/](@dnd-kit[\\/]|@preact[\\/]signals-core[\\/])/,
               },
             ],

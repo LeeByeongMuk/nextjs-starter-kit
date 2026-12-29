@@ -21,7 +21,8 @@ class Stream {
   static CLOSED = 2;
   readyState = 1;
   close = jest.fn();
-  onmessage: ((event: { data: string }) => void) | null = null;
+  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null =
+    null;
   onerror: (() => void) | null = null;
 
   constructor(readonly url: string) {
@@ -30,7 +31,7 @@ class Stream {
 
   send(...items: (typeof item)[]) {
     const data = JSON.stringify({ page: 1, total: items.length, items });
-    act(() => this.onmessage?.({ data }));
+    act(() => this.onmessage?.({ data, lastEventId: '2' }));
   }
 }
 
@@ -106,6 +107,7 @@ test('중복 이벤트는 한 번만 표시하고 수정, 게시 취소와 재�
   expect(screen.queryByText(notice.title)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '다시 연결' }));
   const next = streams[1];
+  expect(next.url).toBe('/api/live?after=2');
   next.readyState = Stream.CLOSED;
   act(() => next.onerror?.());
   expect(screen.getByRole('alert')).toHaveTextContent('연결이 끊겼습니다');

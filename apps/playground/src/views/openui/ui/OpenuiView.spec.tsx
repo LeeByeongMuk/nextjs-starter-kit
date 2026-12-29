@@ -137,7 +137,13 @@ it('삭제 요청을 담은 예시는 두 쪽에서 거부하고 정상 입력�
   advance(ticks);
   click('오류 재현');
   expect(screen.getByRole('button', { name: '중단' })).toHaveFocus();
-  advance(ticks);
+  for (
+    let i = 0;
+    i < ticks && screen.queryAllByRole('cell', { name: '오류' }).length < 2;
+    i += 1
+  )
+    advance(1);
+  expect(screen.getByRole('button', { name: '다시 실행' })).toHaveFocus();
   expect(screen.getByRole('alert')).toHaveTextContent(
     '삭제 요청을 차단했습니다'
   );
