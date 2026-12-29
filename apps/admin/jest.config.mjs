@@ -29,6 +29,8 @@ export default {
     ],
   },
   moduleNameMapper: {
+    // Node 24에서도 드래그 라이브러리의 이름 있는 내보내기를 ESM으로 읽는다.
+    '^@dnd-kit/(geometry|state)$': '@dnd-kit/$1/dist/index.mjs',
     ...pathsToModuleNameMapper(compilerOptions.paths, {
       prefix: appRoot + '/',
     }),

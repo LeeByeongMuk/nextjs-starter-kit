@@ -5,6 +5,7 @@ import { format, resolveConfig } from 'prettier';
 import ts from 'typescript';
 import { z } from 'zod';
 
+import { BoardFeedSchema } from '../src/board.ts';
 import {
   NOTICE_PAGE_SIZE,
   NoticeIdSchema,
@@ -38,8 +39,17 @@ const errors = {
 
 const document = {
   openapi: '3.1.1',
-  info: { title: '공개 공지 API', version: '1.0.0' },
+  info: { title: '공개 공지 API', version: '1.1.0' },
   paths: {
+    '/api/board': {
+      get: {
+        operationId: 'getBoard',
+        summary: '게시된 공지 홈과 공개 목록 첫 페이지 조회',
+        description:
+          '구성 요소 id는 화면 안에서 고유합니다. 구성에는 외부 링크와 실행 명령을 넣지 않습니다.',
+        responses: { 200: response('공지 홈', BoardFeedSchema), ...errors },
+      },
+    },
     '/api/notices': {
       get: {
         operationId: 'listNotices',
@@ -77,8 +87,8 @@ const document = {
   },
 };
 
-function declarations() {
-  const file = join(root, 'src/notices.ts');
+function declarations(module, typeName) {
+  const file = join(root, 'src', module);
   const program = ts.createProgram([file], {
     strict: true,
     skipLibCheck: true,
@@ -91,10 +101,11 @@ function declarations() {
   if (!source || ts.getPreEmitDiagnostics(program, source).length)
     throw new Error('공지 스키마의 타입 오류를 먼저 확인하세요.');
   const checker = program.getTypeChecker();
-  return source.statements
+  const types = source.statements
     .filter(
       statement =>
         ts.isTypeAliasDeclaration(statement) &&
+        (!typeName || typeName === statement.name.text) &&
         statement.modifiers?.some(
           mod => mod.kind === ts.SyntaxKind.ExportKeyword
         )
@@ -113,12 +124,17 @@ function declarations() {
       return `export type ${statement.name.text} = ${text};`;
     })
     .join('\n\n');
+  if (!types) throw new Error(`${module}에서 공개 타입을 찾지 못했습니다.`);
+  return types;
 }
 
 if (!check) mkdirSync(output, { recursive: true });
 const files = {
   'notices.openapi.json': JSON.stringify(document),
-  'notices.d.ts': declarations(),
+  'notices.d.ts': [
+    declarations('notices.ts'),
+    declarations('board.ts', 'BoardFeed'),
+  ].join('\n\n'),
 };
 for (const [name, source] of Object.entries(files)) {
   const filepath = join(output, name);

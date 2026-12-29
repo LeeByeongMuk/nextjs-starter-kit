@@ -7,6 +7,7 @@ export default function HomeRoute() {
     <HomeView
       onPreview={() => router.navigate('/preview')}
       onNotices={() => router.navigate('/notices')}
+      onBoard={() => router.navigate('/board')}
     />
   );
 }

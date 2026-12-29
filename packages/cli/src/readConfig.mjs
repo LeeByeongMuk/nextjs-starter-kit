@@ -27,8 +27,8 @@ function invalid() {
   throw new Error('일반 JSON 파일과 파일 크기를 확인하세요.');
 }
 
-/** 앱의 설정을 읽는 동안 다른 파일로 교체되거나 내용이 달라지면 중단한다. */
-export function readConfig(path, limit) {
+/** 파일을 읽는 동안 다른 파일로 교체되거나 내용이 달라지면 중단한다. */
+export function readBytes(path, limit) {
   const stat = lstatSync(path, { bigint: true });
   if (!stat.isFile() || stat.nlink !== 1n || !stat.size || stat.size > limit)
     invalid();
@@ -54,9 +54,14 @@ export function readConfig(path, limit) {
       offset += count;
     }
     if (fstatSync(fd, { bigint: true }).ctimeNs !== opened.ctimeNs) invalid();
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    return { bytes, data: JSON.parse(text) };
+    return bytes;
   } finally {
     closeSync(fd);
   }
+}
+
+export function readConfig(path, limit) {
+  const bytes = readBytes(path, limit);
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  return { bytes, data: JSON.parse(text) };
 }

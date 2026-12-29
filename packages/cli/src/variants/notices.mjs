@@ -17,6 +17,7 @@ export const noticeFiles = {
     'src/entities/notice/lib/formatNoticeDate.ts',
     'src/entities/notice/model/useNotice.ts',
     'src/entities/notice/ui/NoticeFeedback.tsx',
+    'src/entities/notice/ui/NoticeRow.tsx',
     'src/views/notice-detail/index.ts',
     'src/views/notice-detail/ui/NoticeDetailView.tsx',
     'src/views/notice-list/index.ts',
@@ -25,6 +26,12 @@ export const noticeFiles = {
     'tests/read-notice.mjs',
   ],
 };
+
+export function noticeApiEntry({ template, options }) {
+  if (template === 'admin') return 'src/app/api/index.ts';
+  if (template === 'next' && (options.notices || options.live))
+    return 'src/shared/lib/api.ts';
+}
 
 function edit(files, path, ...changes) {
   let source = files.get(path).toString();
@@ -61,13 +68,15 @@ function removeMobileLinks(files) {
   );
 }
 
-function removeScreens(template, files) {
+function removeScreens(template, files, keepContract) {
   for (const name of noticeFiles[template]) files.delete(name);
-  files.delete('vendor/core/src/notices.ts');
-  const path = 'vendor/core/package.json';
-  const core = JSON.parse(files.get(path));
-  delete core.exports['./notices'];
-  files.set(path, Buffer.from(JSON.stringify(core, null, 2) + '\n'));
+  if (!keepContract) {
+    files.delete('vendor/core/src/notices.ts');
+    const path = 'vendor/core/package.json';
+    const core = JSON.parse(files.get(path));
+    delete core.exports['./notices'];
+    files.set(path, Buffer.from(JSON.stringify(core, null, 2) + '\n'));
+  }
   if (template === 'mobile') removeMobileLinks(files);
   else
     files.set(
@@ -94,7 +103,9 @@ export function applyNotices({ template, options, files }) {
   if (template === 'admin') return;
   const contract = 'vendor/core/src/notices.ts';
   if (!options.notices) {
-    if (files.has(contract)) removeScreens(template, files);
+    if (options.live && !files.get(contract)?.length)
+      throw new Error(`공지 알림 계약을 확인하세요. ${contract}`);
+    if (files.has(contract)) removeScreens(template, files, options.live);
     return;
   }
   for (const path of [contract, ...noticeFiles[template]]) {

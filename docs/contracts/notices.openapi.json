@@ -1,7 +1,204 @@
 {
   "openapi": "3.1.1",
-  "info": { "title": "공개 공지 API", "version": "1.0.0" },
+  "info": { "title": "공개 공지 API", "version": "1.1.0" },
   "paths": {
+    "/api/board": {
+      "get": {
+        "operationId": "getBoard",
+        "summary": "게시된 공지 홈과 공개 목록 첫 페이지 조회",
+        "description": "구성 요소 id는 화면 안에서 고유합니다. 구성에는 외부 링크와 실행 명령을 넣지 않습니다.",
+        "responses": {
+          "200": {
+            "description": "공지 홈",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "layout": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "blocks": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "banner"
+                                  },
+                                  "heading": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "body": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 600
+                                  },
+                                  "tone": {
+                                    "type": "string",
+                                    "enum": ["accent", "plain"]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "heading",
+                                  "body",
+                                  "tone"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "notices"
+                                  },
+                                  "heading": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 8
+                                  }
+                                },
+                                "required": ["id", "kind", "heading", "count"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+                                  },
+                                  "kind": { "type": "string", "const": "text" },
+                                  "heading": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "body": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 600
+                                  }
+                                },
+                                "required": ["id", "kind", "heading", "body"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+                                  },
+                                  "kind": { "type": "string", "const": "link" },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 48
+                                  },
+                                  "destination": {
+                                    "type": "string",
+                                    "enum": ["notices", "home"]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "label",
+                                  "destination"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "required": ["title", "blocks"],
+                      "additionalProperties": false
+                    },
+                    "notices": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 100,
+                                "pattern": "\\S"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": ["id", "title", "updatedAt"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "page": { "type": "number", "const": 1 },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["items", "page", "total"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["revision", "layout", "notices"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": { "description": "지원하지 않는 요청 형식" },
+          "403": { "description": "허용하지 않는 요청 출처" }
+        }
+      }
+    },
     "/api/notices": {
       "get": {
         "operationId": "listNotices",

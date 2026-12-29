@@ -14,20 +14,6 @@ on:
         ready_for_review,
         converted_to_draft,
       ]
-    branches:
-      - develop
-      - main
-      - feat/expo-mobile-starter
-      - feat/interactive-cli
-      - feat/fastlane-integration
-      - feat/style-options
-      - feat/web-ui-options
-      - feat/web-ui-extended
-      - feat/a2ui
-      - feat/mobile-ui-options
-      - feat/kit-regression
-      - feat/project-tools
-      - fix/antd-dialog-ime
   workflow_dispatch:
 
 concurrency:
@@ -135,6 +121,8 @@ jobs:
           npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
           npm run test:admin:browser -- --project=chromium
           npm run test:notices
+          npm run test:surfaces
+          npm run test:mcp -w @frontend-kit/admin
       - name: Check packed CLI and standalone apps
         id: standalone
         if: matrix.suite == 'standalone'
@@ -169,9 +157,9 @@ jobs:
               npm audit --package-lock-only
             )
           }
-          check_profile next-portal --template next --style scss --ui none --a2ui --notices --bundler webpack
-          check_profile admin-dashboard --template admin --ui antd --a2ui
-          check_profile mobile-field --template mobile --style nativewind --ui reusables --notices --delivery xcode,gradle,fastlane,eas --eas local,cloud
+          check_profile next-portal --template next --style scss --ui none --a2ui --board --assistant --openui --live --bundler webpack
+          check_profile admin-dashboard --template admin --ui antd --a2ui --builder --mcp
+          check_profile mobile-field --template mobile --style nativewind --ui reusables --board --delivery xcode,gradle,fastlane,eas --eas local,cloud
           check_profile mobile-support --template mobile --style uniwind --ui paper --platforms ios --delivery fastlane
           check_add() {
             local name="$1" template="$2" features="$3"
@@ -196,8 +184,9 @@ jobs:
             npm run create -- "$pack_dir/replay-$name/$name" --preset "$pack_dir/$name.json"
             diff -qr "$pack_dir/replay-$name/$name" "$pack_dir/$name"
           }
-          check_add web-tools next a2ui,notices
-          check_add mobile-tools mobile notices,xcode,gradle,fastlane,eas --eas local,cloud
+          check_add web-tools next a2ui,board,assistant,openui,live
+          check_add admin-tools admin a2ui,builder,mcp
+          check_add mobile-tools mobile board,xcode,gradle,fastlane,eas --eas local,cloud
           for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"
@@ -262,6 +251,8 @@ jobs:
           npm ci
           npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
           npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          npm run --silent test:generated -- --surfaces --profile tailwind/mui --profile tailwind/antd >> "$GITHUB_STEP_SUMMARY"
 
   check:
     needs: [changes, quality, generated]

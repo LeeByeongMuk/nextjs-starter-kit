@@ -23,7 +23,8 @@ function apiOrigin() {
   }
 }
 
-async function request<Data>(
+/** 공개 API에 인증 정보를 보내지 않고 응답을 검증한다. */
+export async function request<Data>(
   path: string,
   signal: AbortSignal,
   parse: (body: unknown) => Data | undefined

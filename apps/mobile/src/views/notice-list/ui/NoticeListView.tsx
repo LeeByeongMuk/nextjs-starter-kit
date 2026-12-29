@@ -1,57 +1,14 @@
-import {
-  formatNoticeDate,
-  NoticeFeedback,
-  useNoticeList,
-} from '@entities/notice';
-import {
-  noticePageCount,
-  type NoticeSummary,
-} from '@frontend-kit/core/notices';
+import { NoticeFeedback, NoticeRow, useNoticeList } from '@entities/notice';
+import { noticePageCount } from '@frontend-kit/core/notices';
 import { Button, usePalette } from '@frontend-kit/ui-native';
 import Screen from '@shared/ui/Screen';
-import { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 interface NoticeListViewProps {
   page?: string | string[];
   onPage: (page: number) => void;
   onOpen: (id: string) => void;
   onHome: () => void;
-}
-
-interface NoticeRowProps {
-  item: NoticeSummary;
-  onOpen: (id: string) => void;
-}
-
-function NoticeRow({ item, onOpen }: NoticeRowProps) {
-  const colors = usePalette();
-  const [focused, setFocused] = useState(false);
-  const date = formatNoticeDate(item.updatedAt);
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={item.title}
-      accessibilityHint={date + '한 공지 열기'}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onPress={() => onOpen(item.id)}
-      style={({ pressed }) => [
-        styles.row,
-        { borderTopColor: colors.line },
-        (pressed || focused) && { backgroundColor: colors.accentSoft },
-      ]}
-    >
-      <Text style={[styles.title, { color: colors.accent }]}>{item.title}</Text>
-      <Text style={[styles.date, { color: colors.muted }]}>{date}</Text>
-    </Pressable>
-  );
 }
 
 /** 페이지와 목록의 항목을 함께 표시하고 상세로 이동한다. */
@@ -150,9 +107,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   count: { fontSize: 17, fontWeight: '600' },
-  row: { borderTopWidth: 1, minHeight: 72, paddingVertical: 16, gap: 6 },
-  title: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
-  date: { fontSize: 15, lineHeight: 22 },
   empty: {
     fontSize: 17,
     lineHeight: 26,

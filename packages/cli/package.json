@@ -23,6 +23,7 @@
     "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
     "refresh:mobile-registry": "node scripts/refreshNativeRegistry.mjs && prettier --write template-assets/variants/native-registry.json",
     "test:generated": "node scripts/regression/run.mjs",
+    "test:surfaces": "node scripts/regression/surfaces.mjs",
     "test:notices": "node scripts/regression/notices.mjs",
     "test:recovery": "node --test scripts/templateRecovery.test.mjs",
     "prepack": "node scripts/packTemplate.mjs",

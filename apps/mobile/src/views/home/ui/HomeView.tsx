@@ -13,10 +13,15 @@ import {
 interface HomeViewProps {
   onPreview: () => void;
   onNotices: () => void;
+  onBoard: () => void;
 }
 
 /** 연결된 서버 없이 이름과 소개를 편집한다. */
-export default function HomeView({ onPreview, onNotices }: HomeViewProps) {
+export default function HomeView({
+  onPreview,
+  onNotices,
+  onBoard,
+}: HomeViewProps) {
   const colors = usePalette();
   const { width, height, fontScale } = useWindowDimensions();
   const wide = width / fontScale >= 760;
@@ -55,6 +60,9 @@ export default function HomeView({ onPreview, onNotices }: HomeViewProps) {
             )}
             <Button variant="quiet" onPress={onNotices}>
               공지사항
+            </Button>
+            <Button variant="quiet" onPress={onBoard}>
+              공지 홈
             </Button>
           </View>
           <Text

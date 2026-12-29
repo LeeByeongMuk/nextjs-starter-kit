@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { URLSearchParams } from 'node:url';
 
+import { BoardFeedSchema } from '@frontend-kit/core/board';
 import { NoticeIdSchema } from '@frontend-kit/core/notices';
 
+import { createBoardApi } from './board';
 import { createCollections } from './collections';
 import { ApiError, readJson } from './http';
 import { createSessions } from './session';
@@ -22,6 +24,7 @@ export async function createAdminApi(
 ) {
   const sessions = await createSessions(password, viewerPassword);
   const collections = createCollections();
+  const board = createBoardApi();
 
   function readNotice(method?: string, id?: string, query?: string) {
     if (method !== 'GET') throw new ApiError(405, 'method');
@@ -32,6 +35,15 @@ export async function createAdminApi(
     return collections.notices.get(id);
   }
 
+  function readBoard(method?: string, query?: string) {
+    if (method !== 'GET') throw new ApiError(405, 'method');
+    if (query) throw new ApiError(400, 'invalid');
+    return BoardFeedSchema.parse({
+      ...board.published,
+      notices: collections.notices.list({}),
+    });
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse) {
     const session = sessions(req, res);
     const { method, url = '' } = req;
@@ -40,6 +52,10 @@ export async function createAdminApi(
       if (query) throw new ApiError(400, 'invalid');
       return session.handle();
     }
+
+    if (path === '/api/board') return readBoard(method, query);
+    if (path === '/api/board/editor')
+      return board.edit(req, session.requireAdmin, query);
 
     const notices = /^\/api\/notices(?:\/(.*))?$/.exec(path);
     if (notices) return readNotice(method, notices[1], query);
