@@ -18,6 +18,31 @@ test('기본 비교에는 앱마다 기준이 하나 있고 전체 검사에는 
   }
 });
 
+test('공지 선택은 Next에만 적용하고 비교할 모든 스타일에 같은 조건을 사용한다', () => {
+  const { projects } = regressionOptions(['--all', '--notices']);
+  const next = projects.filter(project => project.template === 'next');
+  const admin = projects.filter(project => project.template === 'admin');
+  expect(next).toHaveLength(10);
+  expect(next.every(project => project.notices === true)).toBe(true);
+  expect(admin).toEqual(
+    regressionOptions(['--all', '--template', 'admin']).projects
+  );
+  const row = entry('next', 'chromium', 'kit', 90, 10);
+  expect(report([{ ...row, notices: true }])).toContain('공지 화면');
+  expect(report([row])).not.toContain('공지 화면');
+});
+
+test('전체 기능을 고르면 모든 비교 프로필에서 화면 검증을 켜고 보고서에 알린다', () => {
+  const { projects } = regressionOptions(['--surfaces', '--all']);
+  expect(projects).toHaveLength(20);
+  expect(projects.every(project => project.surfaces)).toBe(true);
+  expect(
+    regressionOptions(['--all']).projects.some(project => project.surfaces)
+  ).toBe(false);
+  const row = entry('admin', 'chromium', 'kit', 100, 10);
+  expect(report([{ ...row, surfaces: true }])).toContain('선택 기능');
+});
+
 test('프로필과 브라우저를 고르면 해당 앱의 기본 구성을 한 번만 비교한다', () => {
   const result = regressionOptions([
     '--template',
@@ -47,6 +72,7 @@ test('프로필과 브라우저를 고르면 해당 앱의 기본 구성을 한 
 test.each([
   ['--browser', 'safari'],
   ['--template', 'mobile'],
+  ['--template', 'admin', '--notices'],
   ['--profile', 'scss/mui'],
   ['--profile', '../../app'],
   ['--all', '--profile', 'tailwind/kit'],

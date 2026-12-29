@@ -13,6 +13,7 @@ apps/mobile/ios
 **/.env.*
 !/.env.example
 .git
+.worktrees
 .agents
 .claude
 .codex

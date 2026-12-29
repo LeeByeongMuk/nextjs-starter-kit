@@ -7,7 +7,7 @@ import {
 } from '@entities/post';
 import { DeletePostButton } from '@features/post-delete';
 import { Button, Dialog, Spinner } from '@frontend-kit/ui';
-import { isApiMode } from '@shared/api/admin';
+import { isApiMode, useReadOnly } from '@shared/api/admin';
 import { useCollection } from '@shared/lib/useCollection';
 import { DataList } from '@shared/ui/data-list';
 import { RecordLoader } from '@shared/ui/record-loader';
@@ -33,6 +33,7 @@ export default function PostsView() {
     update,
   } = useCollection(readPosts, postApi.subscribe);
   const [params, setParams] = useSearchParams();
+  const readOnly = useReadOnly();
   const createLink = useRef<HTMLAnchorElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const location = useLocation();
@@ -61,7 +62,8 @@ export default function PostsView() {
     if (previous.current !== null && selectedId === null) {
       const target =
         document.getElementById(`post-${previous.current}`) ??
-        createLink.current;
+        createLink.current ??
+        document.querySelector('h1');
       target?.focus({ preventScroll: true });
     }
     previous.current = selectedId;
@@ -94,14 +96,16 @@ export default function PostsView() {
         refreshKey={refreshKey}
         onRowsReady={focusSavedRow}
         action={
-          <Link
-            ref={createLink}
-            to={'/posts/new' + search}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded bg-accent px-4 py-2 font-semibold text-inverse hover:bg-accent-hover"
-          >
-            <Plus size={18} aria-hidden />
-            게시글 작성
-          </Link>
+          !readOnly && (
+            <Link
+              ref={createLink}
+              to={'/posts/new' + search}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded bg-accent px-4 py-2 font-semibold text-inverse hover:bg-accent-hover"
+            >
+              <Plus size={18} aria-hidden />
+              게시글 작성
+            </Link>
+          )
         }
         searchPlaceholder="제목, 본문, 작성자 검색"
         searchText={post => [post.title, post.body, post.author].join(' ')}
@@ -229,7 +233,7 @@ export default function PostsView() {
               </>
             )}
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-              {selected && (
+              {selected && !readOnly && (
                 <div className="mr-auto">
                   <DeletePostButton
                     post={selected}
@@ -248,7 +252,7 @@ export default function PostsView() {
               >
                 닫기
               </Button>
-              {selected && (
+              {selected && !readOnly && (
                 <Link
                   to={`/posts/${selected.id}/edit${search}`}
                   replace

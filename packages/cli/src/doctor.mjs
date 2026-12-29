@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { diagnostics } from './environment.mjs';
-import { readConfig } from './readConfig.mjs';
+import { projectFile, readConfig } from './readConfig.mjs';
+import { mcpScripts } from './variants/mcp.mjs';
+import { noticeApiEntry, noticeFiles } from './variants/notices.mjs';
+import {
+  needsEffects,
+  surfacePath,
+  surfaces,
+  usesA2ui,
+} from './variants/surfaces.mjs';
 
 const record = value =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -19,15 +27,10 @@ function stat(path) {
 
 // 경로는 진단 항목에서만 지정하고 앱의 JSON에 담긴 경로는 따라가지 않는다.
 function inspect(target, name, json = false) {
-  let path = target;
+  const path = projectFile(target, name);
+  if (!path) return;
+  if (!json) return true;
   try {
-    for (const segment of name.split('/')) {
-      if (!stat(path)?.isDirectory()) return;
-      path = join(path, segment);
-    }
-    const file = stat(path);
-    if (!file?.isFile() || file.nlink !== 1 || !file.size) return;
-    if (!json) return true;
     const { data } = readConfig(path, 16 * 1024 * 1024);
     if (record(data)) return data;
   } catch {
@@ -77,13 +80,13 @@ function lockMatches(pkg, lock, name) {
 function web({ template, options }, { files, dependencies, scripts, vendors }) {
   const next = template === 'next';
   const { ui, style, a2ui, bundler } = options;
+  vendors.push('core');
   files.push('src/styles/globals.css');
   dependencies.push('react-dom');
   scripts.push('tsc', 'prettier');
   if (next) {
     files.push('next.config.js', 'src/app/layout.tsx', 'src/app/page.tsx');
     dependencies.push('next');
-    vendors.push('core');
     for (const action of ['dev', 'build']) {
       scripts.push([
         action,
@@ -144,8 +147,9 @@ function web({ template, options }, { files, dependencies, scripts, vendors }) {
       'src/views/a2ui/model/messages.ts'
     );
     if (next) files.push('src/app/a2ui/page.tsx');
-    dependencies.push('@a2ui/react', '@a2ui/web_core');
   }
+  if (usesA2ui(options)) dependencies.push('@a2ui/react', '@a2ui/web_core');
+  if (needsEffects(template, options)) files.push('scripts/a2ui-zod.cjs');
 }
 
 function mobile({ options }, { files, dependencies, scripts, vendors }) {
@@ -288,6 +292,65 @@ function mobileSettings({ target, options }, pkg, check) {
   }
 }
 
+function noticeRequirements(project, files) {
+  const { template, options } = project;
+  const entry = noticeApiEntry(project);
+  if (entry) files.push(entry);
+  if (options.notices || options.live || template === 'admin')
+    files.push('vendor/core/src/notices.ts');
+  if (options.notices) {
+    files.push(...noticeFiles[template]);
+    if (template === 'next' && options.style !== 'tailwind')
+      files.push(
+        'src/views/notices/ui/Notices.module.' +
+          (options.style === 'scss' ? 'scss' : 'css')
+      );
+  }
+}
+
+function surfaceRequirements(
+  { template, options },
+  { files, dependencies, scripts }
+) {
+  for (const [key, spec] of Object.entries(surfaces(template))) {
+    if (!options[key]) continue;
+    files.push(...spec.files.map(path => surfacePath(path, options)));
+    dependencies.push(...(spec.packages ?? []), ...(spec.dev ?? []));
+    if (template !== 'mobile' && options.style !== 'tailwind') {
+      for (const path of spec.modules ?? [])
+        files.push(surfacePath(path + '.module.css', options));
+    }
+  }
+  if (template === 'admin') files.push('vendor/core/src/board.ts');
+  if (options.mcp) {
+    dependencies.push('playwright');
+    scripts.push(...Object.entries(mcpScripts));
+  }
+}
+
+function checkVendors({ target, template, options }, vendors, declared, check) {
+  for (const vendor of vendors) {
+    const id = '@frontend-kit/' + vendor;
+    const path = 'vendor/' + vendor;
+    const manifest = inspect(target, path + '/package.json', true);
+    if (
+      vendor === 'core' &&
+      (options.notices || options.live || template === 'admin')
+    )
+      check(
+        'vendor/core/package.json · @frontend-kit/core/notices 공개 경로',
+        manifest?.exports?.['./notices'] === './src/notices.ts'
+      );
+    if (vendor === 'core' && (options.board || template === 'admin'))
+      check(
+        'vendor/core/package.json · @frontend-kit/core/board 공개 경로',
+        manifest?.exports?.['./board'] === './src/board.ts'
+      );
+    if (declared[id] !== 'file:' + path || manifest?.name !== id)
+      check(path + '/package.json · 로컬 패키지 연결을 확인하세요.', false);
+  }
+}
+
 /** 앱 코드와 설치 스크립트를 실행하지 않고 생성 설정과 파일을 대조한다. */
 export function doctor(project, tools) {
   const { target, template, name } = project;
@@ -320,19 +383,24 @@ export function doctor(project, tools) {
   } else web(project, requirements);
 
   const { files, dependencies, vendors, scripts } = requirements;
+  noticeRequirements(project, files);
+  surfaceRequirements(project, requirements);
+  if (project.options.openui)
+    check(
+      'package.json · OpenUI 설치 통계 스크립트 차단',
+      pkg?.allowScripts?.['@openuidev/lang-core'] === false
+    );
   const declared = { ...pkg?.dependencies, ...pkg?.devDependencies };
-  for (const vendor of vendors) {
-    const id = '@frontend-kit/' + vendor;
-    const path = 'vendor/' + vendor;
-    if (
-      declared[id] !== 'file:' + path ||
-      inspect(target, path + '/package.json', true)?.name !== id
-    )
-      lines.push(
-        '! ' + path + '/package.json · 로컬 패키지 연결을 확인하세요.'
-      );
-  }
-  const missing = files.filter(file => !inspect(target, file));
+  if (
+    template === 'admin' &&
+    pkg &&
+    !Object.hasOwn(declared, '@frontend-kit/core')
+  )
+    lines.push(
+      '안내 · 현재 Admin은 공지 API에 @frontend-kit/core를 사용합니다. 이전 킷으로 만든 앱은 당시의 CLI로 확인하거나 preset save로 설정을 저장해 새 폴더에 생성하세요.'
+    );
+  checkVendors(project, vendors, declared, check);
+  const missing = [...new Set(files)].filter(file => !inspect(target, file));
   const absent = dependencies.filter(key => !text(declared[key]));
   const invalid = scripts
     .filter(script =>
