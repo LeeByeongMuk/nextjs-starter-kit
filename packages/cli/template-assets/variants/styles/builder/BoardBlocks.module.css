@@ -1,0 +1,155 @@
+.field {
+  margin-top: 1rem;
+}
+
+.label,
+.choice {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.label {
+  margin-bottom: 0.25rem;
+}
+
+.textarea,
+.select {
+  display: block;
+  width: 100%;
+}
+
+.textarea {
+  resize: vertical;
+  border-radius: 0.25rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+  color: var(--ink);
+}
+
+.select {
+  margin-top: 0.25rem;
+  min-height: 3rem;
+  font-weight: 400;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.notices {
+  list-style: none;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 1rem;
+  padding-block: 0.75rem;
+}
+
+.notice:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+
+.name {
+  min-width: 0;
+  font-weight: 500;
+}
+
+.date {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  container-type: inline-size;
+  padding: 1.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.board h2,
+.board h3 {
+  text-wrap: balance;
+  font-weight: 700;
+}
+
+.title {
+  margin-bottom: 1rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.block {
+  padding-block: 0.75rem;
+}
+
+.banner {
+  border-radius: 0.25rem;
+  padding: 1.25rem;
+}
+
+.accent {
+  background: var(--accent-soft);
+}
+
+.plain {
+  background: var(--paper);
+}
+
+.bannerTitle {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+.body {
+  margin-top: 0.5rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.noticesTitle,
+.heading {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+
+.noticesTitle {
+  margin-bottom: 0.5rem;
+}
+
+.link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.arrow {
+  flex-shrink: 0;
+}
+
+.destination {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@container (min-width: 28rem) {
+  .banner {
+    padding: 1.75rem;
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "views/live/ui/LivePanel": {
+    "feed": "mt-6",
+    "header": "flex flex-wrap items-center justify-between gap-3 border-b border-ink pb-3",
+    "status": "text-sm font-semibold",
+    "updates": "min-h-36",
+    "empty": "py-6 text-muted",
+    "row": "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line py-5",
+    "label": "font-semibold",
+    "date": "text-sm text-muted tabular-nums",
+    "home": "inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline focus-visible:text-accent-hover focus-visible:underline",
+    "title": "mt-6 text-3xl leading-[1.35] font-semibold tracking-tight sm:text-4xl",
+    "description": "mt-3 text-muted",
+    "options": "mt-9",
+    "heading": "text-xl font-semibold",
+    "unavailable": "mt-2 text-sm text-muted"
+  },
+  "views/live/ui/PreferencesForm": {
+    "field": "min-w-0 flex-1",
+    "label": "mb-2 block text-sm font-semibold",
+    "select": "min-h-12 w-full rounded border border-line bg-surface px-3 py-2 pr-9 text-ink",
+    "hint": "mt-2 text-sm text-muted",
+    "warning": "mt-2 text-sm text-danger",
+    "form": "mt-5 space-y-5",
+    "fields": "flex min-w-0 flex-col gap-4 sm:flex-row"
+  }
+}

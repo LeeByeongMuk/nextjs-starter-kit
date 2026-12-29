@@ -8,6 +8,7 @@ import {
   type Server,
 } from 'node:http';
 
+import { BoardWorkspaceSchema } from '@entities/board';
 import { MemberSchema, sampleMembers } from '@entities/member';
 import { PostSchema, samplePosts } from '@entities/post';
 import { BoardFeedSchema, defaultBoard } from '@frontend-kit/core/board';
@@ -579,6 +580,64 @@ it('게시글 작성, 수정, 삭제 시 버전과 목록 변경을 분리하고
   expect(
     page.parse((await send('/api/members', { cookie })).data).revision
   ).toBe(before.revision);
+});
+
+it('편집·이력은 관리자만 접근하고 초안과 게시본은 별도로 변경한다', async () => {
+  const editor = '/api/board/editor';
+  const read = async () =>
+    BoardFeedSchema.parse((await send('/api/board')).data);
+  const guest = await send(editor);
+  expect(guest.status).toBe(401);
+  const viewer = await login(undefined, 'viewer');
+  expect((await send(editor, { cookie: viewer })).status).toBe(403);
+  expect(
+    (await send(editor, { cookie: viewer, method: 'PUT', body: {} })).status
+  ).toBe(403);
+  const cookie = await login();
+  const load = async () =>
+    BoardWorkspaceSchema.parse((await send(editor, { cookie })).data);
+  const put = (body: unknown) => send(editor, { cookie, method: 'PUT', body });
+  expect((await send(editor + '?draft=1', { cookie })).status).toBe(400);
+  expect((await send(editor, { cookie, method: 'DELETE' })).status).toBe(405);
+  const initial = await load();
+  const layout = { ...initial.draft, title: '점검 일정' };
+  const save = { action: 'save', version: initial.version, layout };
+  expect(
+    (await put({ ...save, layout: { ...layout, blocks: [] } })).status
+  ).toBe(400);
+  expect((await put({ ...save, actor: 'admin' })).status).toBe(400);
+  const saved = BoardWorkspaceSchema.parse((await put(save)).data);
+  expect(saved.draft).toEqual(layout);
+  expect(saved.version).not.toBe(initial.version);
+  expect(await read()).toMatchObject(defaultBoard);
+  expect((await put({ ...save, action: 'publish' })).status).toBe(409);
+  const publish = { ...save, action: 'publish', version: saved.version };
+  const results = await Promise.all([put(publish), put(publish)]);
+  expect(results.map(item => item.status).sort()).toEqual([200, 409]);
+  const published = await load();
+  expect(await read()).toMatchObject({ revision: 1, layout });
+  const restore = {
+    action: 'restore',
+    revision: 0,
+    version: published.version,
+  };
+  expect((await put({ ...restore, revision: 99 })).status).toBe(409);
+  const restored = BoardWorkspaceSchema.parse((await put(restore)).data);
+  expect(restored.draft).toEqual(defaultBoard.layout);
+  expect(await read()).toMatchObject({ revision: 1, layout });
+  expect(
+    (
+      await put({
+        ...publish,
+        version: restored.version,
+        layout: restored.draft,
+      })
+    ).status
+  ).toBe(200);
+  expect(await read()).toMatchObject({
+    revision: 2,
+    layout: defaultBoard.layout,
+  });
 });
 
 it('공지 홈에는 게시한 구성과 공개 요약만 담고 조회만 허용한다', async () => {

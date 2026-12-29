@@ -14,6 +14,21 @@ interface DialogProps {
   children: ReactNode;
 }
 
+function labelFocusGuards(popup: HTMLDivElement | null) {
+  if (!popup) return;
+  // Base UI는 WebKit에서만 레이아웃을 마친 뒤 VoiceOver용 버튼 역할을 부여한다.
+  queueMicrotask(() => {
+    const guard =
+      '[data-base-ui-focus-guard][role="button"]:not([aria-label]):not([aria-labelledby])';
+    const before = popup.previousElementSibling;
+    const after = popup.nextElementSibling;
+    if (before?.matches(guard))
+      before.setAttribute('aria-label', '대화상자 마지막 항목으로 이동');
+    if (after?.matches(guard))
+      after.setAttribute('aria-label', '대화상자 첫 항목으로 이동');
+  });
+}
+
 /** 일반 대화상자와 확인 대화상자의 키보드 초점을 관리한다. */
 export default function Dialog({
   open,
@@ -53,6 +68,7 @@ export default function Dialog({
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-paper/85" />
         <BaseDialog.Popup
+          ref={labelFocusGuards}
           aria-modal="true"
           initialFocus={initialFocusRef}
           finalFocus={confirm}
