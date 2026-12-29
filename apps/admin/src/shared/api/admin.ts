@@ -1,4 +1,15 @@
+import { createContext, useContext } from 'react';
+
 declare const __ADMIN_API__: boolean;
+
+/** 서버 세션의 권한은 목록 속 가상 회원의 역할과 무관하다. */
+export const AdminRoleContext = createContext<'admin' | 'viewer' | null>(null);
+
+/** 로컬 예제는 편집할 수 있고 서버 모드에서는 관리자 권한이 필요하다. */
+export function useReadOnly() {
+  const role = useContext(AdminRoleContext);
+  return isApiMode() && role !== 'admin';
+}
 
 export function isApiMode(): boolean {
   return typeof __ADMIN_API__ !== 'undefined' && __ADMIN_API__;
@@ -13,9 +24,10 @@ export class AdminApiError extends Error {
   }
 }
 
-let onUnauthorized: (() => void) | undefined;
+type AccessListener = (status: 401 | 403) => void;
+let onUnauthorized: AccessListener | undefined;
 
-export function watchUnauthorized(listener: () => void) {
+export function watchUnauthorized(listener: AccessListener) {
   onUnauthorized = listener;
   return () => {
     if (onUnauthorized === listener) onUnauthorized = undefined;
@@ -57,11 +69,11 @@ export async function requestAdmin(
   signal?.throwIfAborted();
   // 이전 세션의 늦은 응답이 새 로그인을 취소하지 않게 한다.
   if (
-    response.status === 401 &&
+    (response.status === 401 || response.status === 403) &&
     path !== '/session' &&
     listener === onUnauthorized
   ) {
-    listener?.();
+    listener?.(response.status);
   }
   return readResponse(response, signal);
 }

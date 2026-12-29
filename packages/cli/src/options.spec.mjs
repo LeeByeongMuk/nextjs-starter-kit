@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
+import { additions } from './add.mjs';
 import { parseCreateArgs } from './createProject.mjs';
 import { diagnostics, installPackages } from './environment.mjs';
 import { help, parseOptions, summary } from './options.mjs';
+import { presetBytes } from './preset.mjs';
 import { Cancelled, terminal } from './terminal.mjs';
 import { wizard } from './wizard.mjs';
 
@@ -45,6 +47,7 @@ test.each([
   ['--template', 'next'],
   ['--install', '--no-install'],
   ['--bundler', 'webpack'],
+  ['--a2ui'],
   ['--ui', 'shadcn'],
   ['--style', 'tailwind'],
   ['--scheme'],
@@ -72,6 +75,19 @@ test('호스트가 필요한 경우만 설치를 안내한다', () => {
   expect(result).toContain('Fastlane');
   expect(result).toContain('! Xcode');
   expect(result).toContain('! Android SDK');
+  const unselected = diagnostics(local, {
+    ...host,
+    xcodeInstalled: () => true,
+  }).join('\n');
+  expect(unselected).toContain('! Xcode · 설치됨');
+  expect(unselected).toContain('DEVELOPER_DIR');
+  const active = diagnostics(local, {
+    ...host,
+    xcode: () => true,
+    xcodeInstalled: () => true,
+  }).join('\n');
+  expect(active).toContain('✓ Xcode');
+  expect(active).not.toContain('DEVELOPER_DIR');
   expect(result).toContain('✓ Node.js 24.7.0');
   const cloud = diagnostics(mobile('--delivery', 'eas'), host).join('\n');
   expect(cloud).toContain('EAS CLI');
@@ -87,8 +103,10 @@ test('호스트가 필요한 경우만 설치를 안내한다', () => {
 
 function answers(texts, choices, multi = []) {
   const lines = [];
+  const groups = [];
   return {
     lines,
+    groups,
     write: line => lines.push(line),
     text: (_, initial) => texts.shift() || initial,
     select: (prompt, labels, initial) => {
@@ -96,15 +114,18 @@ function answers(texts, choices, multi = []) {
       expect(labels).toHaveProperty(answer);
       return answer;
     },
-    multi: () => multi.shift(),
+    multi: (_, labels, initial = []) => {
+      groups.push(Object.keys(labels));
+      return multi.shift() ?? initial;
+    },
   };
 }
 
 test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async () => {
   const ui = answers(
     ['my-app', directory, '나의 앱', 'dev.my.app', 'myapp'],
-    ['mobile', 'custom', 'no', 'create'],
-    [[], ['ios'], ['eas', 'xcode'], ['cloud', 'local']]
+    ['mobile', 'custom', 'uniwind', 'paper', 'no', 'create'],
+    [[], ['ios'], ['eas', 'xcode'], ['cloud', 'local'], ['board']]
   );
   const project = await wizard(ui, parseCreateArgs, p => diagnostics(p, host));
   const equivalent = parseCreateArgs([
@@ -112,6 +133,10 @@ test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async ()
     join(directory, 'my-app'),
     '--template',
     'mobile',
+    '--style',
+    'uniwind',
+    '--ui',
+    'paper',
     '--platforms',
     'ios',
     '--delivery',
@@ -124,8 +149,12 @@ test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async ()
     'myapp',
     '--display-name',
     '나의 앱',
+    '--notices',
+    '--board',
   ]);
   expect(project).toEqual(equivalent);
+  expect(ui.groups.at(-1)).toEqual(['notices', 'board']);
+  expect(project.options).toMatchObject({ notices: true, board: true });
   expect(existsSync(project.target)).toBe(false);
   expect(ui.lines.join(' ')).toContain('한 개 이상');
 });
@@ -154,15 +183,152 @@ test('오류와 설정 수정을 허용하고 확인 전에는 쓰지 않는다'
       'recommended',
       'no',
       'create',
-    ]
+    ],
+    [['a2ui', 'notices', 'board', 'assistant']]
   );
   const result = await wizard(ui, parseCreateArgs, () => []);
   expect(result.template).toBe('admin');
   expect(result.options.install).toBe(false);
   expect(ui.lines.join(' ')).toContain('Webpack');
   expect(ui.lines.join(' ')).toContain('SCSS Modules');
+  expect(ui.lines.join(' ')).toContain('A2UI');
+  expect(ui.lines.join(' ')).toContain('공개 공지 조회');
+  expect(result.options.a2ui).toBe(false);
+  expect(result.options.notices).toBeUndefined();
+  expect(result.options.board).toBeUndefined();
+  expect(result.options.assistant).toBeUndefined();
   expect(existsSync(join(directory, 'demo'))).toBe(false);
 });
+
+test.each([
+  [
+    'next',
+    ['webpack', 'scss', 'none'],
+    ['notices', 'board', 'a2ui', 'assistant', 'openui', 'live'],
+    ['board', 'assistant', 'openui', 'live'],
+  ],
+  [
+    'admin',
+    ['tailwind', 'mui'],
+    ['a2ui', 'builder', 'mcp'],
+    ['builder', 'mcp'],
+  ],
+])(
+  '%s 직접 설정에서 지원하는 기능만 골라 명령행과 같은 결과를 얻는다',
+  async (template, choices, available, selected) => {
+    const ui = answers(
+      ['demo', directory],
+      [template, 'custom', ...choices, 'no', 'create'],
+      [selected]
+    );
+    const project = await wizard(ui, parseCreateArgs, () => []);
+    expect(ui.groups).toEqual([available]);
+    const flags = [
+      '--template',
+      template,
+      ...(template === 'next' ? ['--bundler', 'webpack'] : []),
+      '--style',
+      choices.at(-2),
+      '--ui',
+      choices.at(-1),
+      ...selected.map(key => `--${key}`),
+    ];
+    expect(project).toEqual(
+      parseCreateArgs(['create', join(directory, 'demo'), ...flags])
+    );
+    expect(project.options.a2ui).toBe(false);
+    for (const key of selected) {
+      expect(project.options[key]).toBe(true);
+      expect(help()).toContain(`--${key}`);
+      expect(ui.lines.join('\n')).toContain(key);
+    }
+    expect(existsSync(project.target)).toBe(false);
+  }
+);
+
+test.each([
+  ['next', 'builder'],
+  ['next', 'mcp'],
+  ['admin', 'board'],
+  ['admin', 'assistant'],
+  ['admin', 'openui'],
+  ['admin', 'live'],
+  ['mobile', 'builder'],
+  ['mobile', 'mcp'],
+  ['mobile', 'assistant'],
+  ['mobile', 'openui'],
+  ['mobile', 'live'],
+])(
+  '%s에서 지원하지 않는 %s 기능은 생성과 추가 모두 거부한다',
+  (template, key) => {
+    const flags = ['--template', template];
+    const project = { name: 'app', ...parseOptions(flags, 'app') };
+    expect(() => parseOptions([...flags, `--${key}`], 'app')).toThrow(
+      `--${key}`
+    );
+    expect(() => additions(project, [key])).toThrow('--add');
+  }
+);
+
+test.each([
+  [
+    'next',
+    ['--openui'],
+    'board,live,assistant',
+    { board: true, notices: true, live: true, assistant: true },
+  ],
+  ['admin', ['--a2ui'], 'mcp,builder', { builder: true, mcp: true }],
+  [
+    'mobile',
+    ['--delivery', 'xcode'],
+    'board,eas,notices',
+    { board: true, notices: true, delivery: ['xcode', 'eas'], eas: ['cloud'] },
+  ],
+])(
+  '%s 기능 추가는 기존 설정을 보존하고 중복 입력을 거부한다',
+  (template, original, selection, extra) => {
+    const app = (...flags) => ({
+      name: 'app',
+      ...parseOptions(['--template', template, ...flags], 'app'),
+    });
+    const project = app(...original);
+    const { updated, dryRun } = additions(project, [selection, '--dry-run']);
+    expect(dryRun).toBe(true);
+    expect(project).toEqual(app(...original));
+    expect(updated.options).toEqual({ ...project.options, ...extra });
+    expect(additions(updated, [selection])).toEqual({ updated, dryRun: false });
+    const [key] = selection.split(',');
+    expect(() => additions(project, [`${selection},${key}`])).toThrow('중복');
+    expect(() => app(`--${key}`, `--${key}`)).toThrow('중복');
+  }
+);
+
+test.each(['live', 'assistant', 'openui'])(
+  '%s만 선택하면 공지 조회와 게시글 검색은 추가하지 않는다',
+  key => {
+    const flags = ['--template', 'next'];
+    const defaults = parseOptions(flags).options;
+    expect(defaults).not.toHaveProperty(key);
+    expect(parseOptions([...flags, `--${key}`]).options).toEqual({
+      ...defaults,
+      [key]: true,
+    });
+    expect(defaults.a2ui).toBe(false);
+    expect(defaults).not.toHaveProperty('notices');
+  }
+);
+test('Admin의 공개 API는 기본 제공하며 별도 공지 화면은 두 클라이언트만 선택한다', () => {
+  expect(() =>
+    parseCreateArgs([
+      'create',
+      join(directory, 'app'),
+      '--template',
+      'admin',
+      '--notices',
+    ])
+  ).toThrow('--notices');
+});
+
 test('추천 설치와 최종 취소를 구분한다', async () => {
   const ui = answers(
     ['app', directory],
@@ -255,7 +421,7 @@ test.each(['next', 'admin'])(
       parseOptions(['--template', template, ...flags], 'test');
     expect(web().options.ui).toBe('kit');
     expect(web('--ui', 'none', '--style', 'scss').options.ui).toBe('none');
-    for (const ui of ['shadcn', 'mui']) {
+    for (const ui of ['shadcn', 'mui', 'antd', 'base']) {
       expect(web('--ui', ui).options.ui).toBe(ui);
       for (const style of ['scss', 'css-modules']) {
         expect(() => web('--ui', ui, '--style', style)).toThrow(
@@ -266,3 +432,60 @@ test.each(['next', 'admin'])(
     expect(() => web('--ui', 'paper')).toThrow('--ui');
   }
 );
+
+test('모바일 전용 UI와 스타일의 호환성을 검증한다', () => {
+  const defaults = mobile();
+  expect(defaults.options).toMatchObject({ style: 'stylesheet', ui: 'kit' });
+  expect(summary(defaults)).toContain('StyleSheet');
+  expect(() => mobile('--ui', 'reusables')).toThrow('nativewind 또는 uniwind');
+  for (const style of ['nativewind', 'uniwind']) {
+    const project = mobile('--style', style, '--ui', 'reusables');
+    expect(summary(project)).toContain('React Native Reusables');
+    expect(project.options.style).toBe(style);
+  }
+});
+
+test('프리셋을 열어 새 앱의 이름·식별자만 다시 받고 생성 전 선택을 확인한다', async () => {
+  const preset = join(directory, 'profile.json');
+  writeFileSync(
+    preset,
+    presetBytes({
+      name: 'first',
+      ...mobile(
+        '--platforms',
+        'ios',
+        '--delivery',
+        'fastlane,xcode',
+        '--display-name',
+        '테스트'
+      ),
+    })
+  );
+  const ui = answers(
+    ['second', directory, preset, '새 서비스', 'dev.my.app', 'second'],
+    ['preset', 'no', 'create']
+  );
+  const project = await wizard(ui, parseCreateArgs, () => []);
+  expect(project.options).toMatchObject({
+    platforms: ['ios'],
+    delivery: ['xcode', 'fastlane'],
+    displayName: '새 서비스',
+    bundleId: 'dev.my.app',
+    scheme: 'second',
+    install: false,
+  });
+  expect(ui.lines.join(' ')).toContain('새 서비스');
+  expect(existsSync(project.target)).toBe(false);
+});
+
+test('프리셋 입력을 취소하면 재시도 질문으로 돌아가지 않는다', async () => {
+  const ui = answers(['demo', directory], ['preset']);
+  const prompt = ui.text;
+  ui.text = async (label, initial) => {
+    if (label.includes('프리셋')) throw new Cancelled();
+    return prompt(label, initial);
+  };
+  await expect(wizard(ui, parseCreateArgs, () => [])).rejects.toThrow(
+    Cancelled
+  );
+});

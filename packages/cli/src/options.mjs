@@ -13,6 +13,24 @@ export const deliveryLabels = {
 };
 export const easLabels = { local: 'Local', cloud: 'Cloud' };
 export const bundlerLabels = { turbopack: 'Turbopack', webpack: 'Webpack' };
+export const mobileStyles = {
+  stylesheet: 'StyleSheet',
+  nativewind: 'NativeWind',
+  uniwind: 'Uniwind',
+};
+
+export const mobileUi = {
+  kit: '기본 모바일 UI',
+  paper: 'React Native Paper',
+  reusables: 'React Native Reusables',
+  none: '앱 내부 네이티브 컨트롤',
+};
+
+export function availableMobileUi(style) {
+  if (style !== 'stylesheet') return mobileUi;
+  return { kit: mobileUi.kit, paper: mobileUi.paper, none: mobileUi.none };
+}
+
 export const webStyles = {
   tailwind: 'Tailwind CSS',
   'css-modules': 'CSS Modules',
@@ -22,6 +40,8 @@ export const webUi = {
   kit: '기본 공통 UI',
   shadcn: 'shadcn/ui',
   mui: 'Material UI',
+  antd: 'Ant Design',
+  base: 'Base UI',
   none: '앱 내부 HTML 컨트롤',
 };
 
@@ -30,14 +50,41 @@ export function availableWebUi(style) {
   return { kit: webUi.kit, none: webUi.none };
 }
 
+/** 생성과 기능 추가, 프리셋에서 공통으로 사용하는 선택 기능이다. */
+export const featureLabels = {
+  a2ui: '로컬 게시글 검색과 이벤트 보기 (A2UI)',
+  notices: '공개 공지 조회 (목록·상세, Admin API 필요)',
+  board: '공지 홈 (json-render, 공지 목록·상세 포함)',
+  assistant: 'AG-UI 작업 승인과 A2UI 미리보기',
+  openui: 'OpenUI와 A2UI 화면 비교',
+  live: '실시간 공지, 동적 폼, 기능 플래그',
+  builder: '공지 홈 편집기 (Puck)',
+  mcp: '공개 공지 조회 (MCP Apps)',
+};
+const features = {
+  next: ['notices', 'board', 'a2ui', 'assistant', 'openui', 'live'],
+  admin: ['a2ui', 'builder', 'mcp'],
+  mobile: ['notices', 'board'],
+};
+
+/** 해당 앱에서 함께 선택할 수 있는 기능만 표시한다. */
+export function availableFeatures(template) {
+  return Object.fromEntries(
+    features[template].map(key => [key, featureLabels[key]])
+  );
+}
+
 export const usage = `사용법: frontend-kit create <경로> --template ${templates.join('|')}`;
 
-const switches = new Set(['install', 'no-install', 'dry-run']);
-const shared = ['template', ...switches];
+const commonSwitches = ['install', 'no-install', 'dry-run'];
+const switches = new Set([...commonSwitches, ...Object.keys(featureLabels)]);
+const shared = ['template', ...commonSwitches];
 const allowed = {
   next: ['bundler', 'style', 'ui'],
   admin: ['style', 'ui'],
   mobile: [
+    'style',
+    'ui',
     'platforms',
     'delivery',
     'eas',
@@ -51,25 +98,49 @@ const allowed = {
 export function help() {
   return `${usage}
 터미널에서 frontend-kit create만 실행하면 단계별로 설정할 수 있습니다.
+  --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
+  Next.js / Mobile
+    --notices               ${featureLabels.notices}
+    --board                 ${featureLabels.board} · --notices 자동 선택
   Next.js / Admin
     --style ${Object.keys(webStyles).join('|')}
     --ui ${Object.keys(webUi).join('|')} (모듈 스타일에서는 kit 또는 none)
+    --a2ui                  ${featureLabels.a2ui}
   Next.js
     --bundler ${Object.keys(bundlerLabels).join('|')}
+    --assistant             ${featureLabels.assistant}
+    --openui                ${featureLabels.openui}
+    --live                  ${featureLabels.live}
+  Admin
+    --builder               ${featureLabels.builder}
+    --mcp                   ${featureLabels.mcp}
   Mobile
+    --style ${Object.keys(mobileStyles).join('|')}
+    --ui ${Object.keys(mobileUi).join('|')} (reusables는 nativewind 또는 uniwind)
     --display-name <앱 표시 이름> --scheme <URL 스킴>
     --platforms ios,android --bundle-id <iOS ID> --android-package <패키지명>
     --delivery ${Object.keys(deliveryLabels).join(',')} --eas local,cloud
-여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.`;
+여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.
+
+기존 독립 앱 관리
+  frontend-kit doctor <경로>
+  frontend-kit preset save <경로> <파일.json>
+  frontend-kit add <경로> a2ui [--dry-run]
+  frontend-kit add <경로> notices [--dry-run]
+  frontend-kit add <경로> board,live,assistant,openui [--dry-run]
+  frontend-kit add <경로> builder,mcp [--dry-run]
+  frontend-kit add <경로> xcode,gradle,fastlane,eas [--eas local,cloud] [--dry-run]
+  frontend-kit adopt <경로> --template next|admin|mobile [기존 생성 옵션] [--dry-run]
+add는 선택한 기능만 추가합니다. 생성 기록이 없는 이전 앱은 원래 설정으로 adopt를 먼저 실행하세요.`;
 }
 
 function flags(args) {
   const input = {};
   for (let i = 0; i < args.length; i += 1) {
     const key = args[i].slice(2);
-    if (!args[i].startsWith('--') || !/^[a-z][a-z-]*$/.test(key))
+    if (!args[i].startsWith('--') || !/^[a-z][a-z0-9-]*$/.test(key))
       throw new Error(usage);
     if (Object.hasOwn(input, key))
       throw new Error(`옵션이 중복되었습니다: --${key}`);
@@ -87,7 +158,11 @@ function flags(args) {
 function checkKeys(template, input) {
   if (!templates.includes(template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
-  const accepted = new Set([...shared, ...allowed[template]]);
+  const accepted = new Set([
+    ...shared,
+    ...allowed[template],
+    ...features[template],
+  ]);
   for (const key of Object.keys(input)) {
     if (!accepted.has(key))
       throw new Error(`${template}에서 지원하지 않는 옵션입니다: --${key}`);
@@ -172,6 +247,12 @@ function validateMobile(input, platforms, delivery) {
 }
 
 function mobileOptions(input, name) {
+  const style = choice('style', input.style ?? 'stylesheet', mobileStyles);
+  if (style === 'stylesheet' && input.ui === 'reusables')
+    throw new Error(
+      'React Native Reusables는 --style nativewind 또는 uniwind와 함께 사용하세요.'
+    );
+  const ui = choice('ui', input.ui ?? 'kit', availableMobileUi(style));
   const platforms = choice(
     'platforms',
     input.platforms ?? 'ios,android',
@@ -183,6 +264,8 @@ function mobileOptions(input, name) {
     : [];
   validateMobile(input, platforms, delivery);
   return {
+    style,
+    ui,
     platforms,
     delivery,
     eas: delivery.includes('eas')
@@ -226,6 +309,10 @@ export function parseOptions(args, name) {
       );
     options.ui = choice('ui', input.ui ?? 'kit', available);
   }
+  if (input.board) input.notices = true;
+  for (const key of features[template]) {
+    if (input[key] || key === 'a2ui') options[key] = !!input[key];
+  }
   return { template, options };
 }
 
@@ -234,8 +321,15 @@ export function summary({ template, name, target, options }) {
     `${templateLabels[template]} · ${name}`,
     `생성 위치  ${target}`,
   ];
-  if (options.style) lines.push(`스타일     ${webStyles[options.style]}`);
-  if (options.ui) lines.push(`UI         ${webUi[options.ui]}`);
+  const styles = template === 'mobile' ? mobileStyles : webStyles;
+  const controls = template === 'mobile' ? mobileUi : webUi;
+  lines.push(
+    `스타일     ${styles[options.style]}`,
+    `UI         ${controls[options.ui]}`
+  );
+  for (const key of features[template]) {
+    if (options[key]) lines.push(`--${key.padEnd(10)}${featureLabels[key]}`);
+  }
   if (options.bundler)
     lines.push(`빌드 도구  ${bundlerLabels[options.bundler]}`);
   if (template === 'mobile') {
