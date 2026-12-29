@@ -14,17 +14,6 @@ on:
         ready_for_review,
         converted_to_draft,
       ]
-    branches:
-      - develop
-      - main
-      - feat/expo-mobile-starter
-      - feat/interactive-cli
-      - feat/fastlane-integration
-      - feat/style-options
-      - feat/web-ui-options
-      - feat/web-ui-extended
-      - feat/a2ui
-      - feat/mobile-ui-options
   workflow_dispatch:
 
 concurrency:
@@ -118,6 +107,7 @@ jobs:
         run: |
           npm ci
           npm audit
+          npm run check:notices
           npm run tsc
           npm run lint
           npm run prettier
@@ -130,6 +120,9 @@ jobs:
           npm run build:admin:api
           npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
           npm run test:admin:browser -- --project=chromium
+          npm run test:notices
+          npm run test:surfaces
+          npm run test:mcp -w @frontend-kit/admin
       - name: Check packed CLI and standalone apps
         id: standalone
         if: matrix.suite == 'standalone'
@@ -164,10 +157,36 @@ jobs:
               npm audit --package-lock-only
             )
           }
-          check_profile next-portal --template next --style scss --ui none --a2ui --bundler webpack
-          check_profile admin-dashboard --template admin --ui antd --a2ui
-          check_profile mobile-field --template mobile --style nativewind --ui reusables --delivery xcode,gradle,fastlane,eas --eas local,cloud
+          check_profile next-portal --template next --style scss --ui none --a2ui --board --assistant --openui --live --bundler webpack
+          check_profile admin-dashboard --template admin --ui antd --a2ui --builder --mcp
+          check_profile mobile-field --template mobile --style nativewind --ui reusables --board --delivery xcode,gradle,fastlane,eas --eas local,cloud
           check_profile mobile-support --template mobile --style uniwind --ui paper --platforms ios --delivery fastlane
+          check_add() {
+            local name="$1" template="$2" features="$3"
+            shift 3
+            npm run create -- "$pack_dir/local/$name" --template "$template"
+            (
+              cd "$pack_dir"
+              packed() {
+                npm exec --yes --offline --cache "$pack_dir/cache-tools" --package "$pack_dir/$tarball" -- frontend-kit "$@"
+              }
+              packed create "$name" --template "$template"
+              packed add "$name" "$features" "$@" --dry-run
+              diff -qr "local/$name" "$name"
+              packed add "$name" "$features" "$@"
+              packed add "$name" "$features" "$@"
+              packed preset save "$name" "$name.json"
+              if [ "$template" != mobile ]; then packed doctor "$name"; fi
+            )
+            npm run kit -- add "$pack_dir/local/$name" "$features" "$@"
+            diff -qr "$pack_dir/local/$name" "$pack_dir/$name"
+            mkdir "$pack_dir/replay-$name"
+            npm run create -- "$pack_dir/replay-$name/$name" --preset "$pack_dir/$name.json"
+            diff -qr "$pack_dir/replay-$name/$name" "$pack_dir/$name"
+          }
+          check_add web-tools next a2ui,board,assistant,openui,live
+          check_add admin-tools admin a2ui,builder,mcp
+          check_add mobile-tools mobile board,xcode,gradle,fastlane,eas --eas local,cloud
           for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"
@@ -210,8 +229,33 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  generated:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: Generated web apps (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Check generated apps and compare initial bundles
+        run: |
+          npm install --global npm@11.20.0
+          test "$(npm --version)" = 11.20.0
+          npm ci
+          npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+          npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          npm run --silent test:generated -- --surfaces --profile tailwind/mui --profile tailwind/antd >> "$GITHUB_STEP_SUMMARY"
+
   check:
-    needs: [changes, quality]
+    needs: [changes, quality, generated]
     if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -221,9 +265,10 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           FULL: ${{ needs.changes.outputs.full }}
           QUALITY: ${{ needs.quality.result }}
+          GENERATED: ${{ needs.generated.result }}
         run: |
-          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY"
-          case "$CHANGES:$FULL:$QUALITY" in
-            success:true:success|success:false:skipped) exit 0 ;;
+          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY, generated apps: $GENERATED"
+          case "$CHANGES:$FULL:$QUALITY:$GENERATED" in
+            success:true:success:success|success:false:skipped:skipped) exit 0 ;;
             *) exit 1 ;;
           esac
