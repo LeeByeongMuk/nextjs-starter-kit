@@ -77,7 +77,8 @@ import { fetchSignIn } from '@features/auth-signin/api/signinService';
 - `@shared/lib/accessToken`은 쿠키 저장, 읽기, 삭제를 담당한다. `httpOnly`, `sameSite: 'lax'`, `path: '/'`, 만료 시각을 설정하고 production에서는 `secure`를 활성화한다.
 - `fetchApi`는 서버에서 API 토큰을 읽는다. 회원가입·로그인은 익명으로 요청하고 보호 작업에는 API 토큰이 필요하다. 게시글 수정·삭제 등 리소스 권한은 API가 확인한다.
 - 이전 버전의 `access_token` 쿠키 및 만료 시각이 없는 JWT 세션에는 재로그인이 필요하다. 새 로그인은 `api_access_token` 쿠키를 발급하고 이전 쿠키를 정리한다.
-- 헤더 로그아웃과 회원 탈퇴는 `@shared/lib/deleteAccessToken`의 서버 액션으로 현재·이전 API 토큰 쿠키를 지운 뒤 Auth.js 로그아웃을 호출한다. Auth.js `events.signOut`도 같은 쿠키 정리를 수행한다. 헤더는 로그아웃 중 중복 요청을 막고 실패하면 다시 시도할 수 있도록 안내한다.
+- 헤더 로그아웃과 회원 탈퇴는 `@shared/lib/deleteAccessToken`의 서버 액션으로 현재·이전 API 토큰 쿠키를 지운 뒤 Auth.js의 `signOut({ redirect: false, redirectTo: '/' })`을 호출한다. Auth.js `events.signOut`도 같은 쿠키 정리를 수행한다.
+- 헤더는 로그아웃이 끝나면 브라우저의 현재 주소에서 문서를 다시 연다. 공개 화면은 출처·경로·쿼리·프래그먼트를 유지하고 보호 경로는 프록시가 로그인 화면으로 보낸다. 문서가 바뀔 때까지 중복 요청을 막고 실패하면 다시 시도할 수 있도록 안내한다.
 - 가입·탈퇴 API가 성공하면 같은 화면에서 재제출을 막는다. 자동 로그인이나 탈퇴 후 로그아웃이 성공하면 브라우저에서 현재 출처의 홈(`/`)으로 이동해 완료 알림을 이어서 표시한다. 자동 로그인에 실패하면 로그인 링크로, 로그아웃에 실패하면 헤더의 로그아웃으로 안내한다.
 - 화면의 세션과 API 토큰 쿠키는 다른 탭에서 계정을 바꾸면 잠시 어긋날 수 있다. 프로필 수정·회원 탈퇴와 게시글 등록·수정·삭제는 제출 시점의 계정(`user_id`)을 서버 액션으로 전달한다. `@shared/lib/accountAuth`는 `GET /api/users`로 API 토큰의 계정을 대조하고 일치할 때만 같은 토큰을 변경 요청에 사용한다. `user_id`는 백엔드로 보내지 않는다. 화면도 대화상자를 연 계정의 세션이 끝나거나 바뀌면 확인을 버린다.
 
