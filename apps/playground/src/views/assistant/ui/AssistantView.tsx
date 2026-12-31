@@ -13,6 +13,10 @@ const messages = {
   running: '작성을 준비하고 있습니다.',
   stopped: '작성을 중단했습니다. 이번 초안은 저장되지 않았습니다.',
   failed: '초안을 완성하지 못했습니다. 다시 시도해 주세요.',
+  simulated: '예시 오류를 재현했습니다. 다시 시도해 주세요.',
+  busy: '다른 초안을 작성하고 있습니다. 작성이 끝나면 다시 시도해 주세요.',
+  unavailable:
+    '초안을 완성하지 못했습니다. 이 화면을 127.0.0.1 주소로 열었는지, 로컬 Ollama 실행 상태와 모델 설치를 확인한 뒤 다시 시도해 주세요.',
   review: '승인 대기 중입니다. 제목과 본문을 검토하고 수정해 주세요.',
   deciding: '응답을 확인하고 있습니다.',
   rejected: '초안을 거절했습니다. 이 초안은 저장되지 않았습니다.',
@@ -22,8 +26,17 @@ const messages = {
     '이 탭에 저장하지 못했습니다. 아래 내용을 복사하거나 다시 저장해 주세요.',
 };
 
-/** 외부 서비스 없이 AG-UI의 실행과 승인, A2UI 미리보기를 체험한다. */
-export default function AssistantView() {
+function progress(
+  phase: ReturnType<typeof useAssistant>['phase'],
+  step: string
+) {
+  if (phase.name === 'failed' && phase.reason) return messages[phase.reason];
+  if (phase.name === 'running' && step) return `${step} 중…`;
+  return messages[phase.name];
+}
+
+/** AG-UI의 실행과 승인, A2UI 미리보기를 체험한다. */
+export default function AssistantView({ model }: { model?: string }) {
   const [post, setPost] = useState(0);
   const [discardId, setDiscardId] = useState<string>();
   const {
@@ -36,7 +49,7 @@ export default function AssistantView() {
     decide,
     retrySave,
     discard,
-  } = useAssistant();
+  } = useAssistant(Boolean(model));
   const startButton = useRef<HTMLButtonElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
@@ -61,8 +74,10 @@ export default function AssistantView() {
     <div className={styles.assistant}>
       <h1 tabIndex={-1}>공지 초안 도우미</h1>
       <p className={styles.lead}>
-        모의 에이전트가 예시 게시글을 공지로 바꿉니다. 승인한 초안은 이 탭에만
-        저장되며 게시되지 않습니다.
+        {model
+          ? `내 컴퓨터의 ${model} 모델이 아래 예시 게시글만 읽고 공지를 작성합니다. `
+          : '모의 에이전트가 예시 게시글을 공지로 바꿉니다. '}
+        승인한 초안은 이 탭에만 저장되며 게시되지 않습니다.
       </p>
 
       <label htmlFor="assistant-post">원본 게시글</label>
@@ -104,9 +119,7 @@ export default function AssistantView() {
         tabIndex={-1}
         role={failed ? 'alert' : 'status'}
       >
-        {phase.name === 'running' && step
-          ? `${step} 중…`
-          : messages[phase.name]}
+        {progress(phase, step)}
       </p>
       {phase.name === 'running' && (
         <button ref={stopButton} type="button" onClick={stop}>

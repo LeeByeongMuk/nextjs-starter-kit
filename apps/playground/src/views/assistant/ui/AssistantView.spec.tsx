@@ -28,6 +28,108 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it('로컬 작성에는 원문 번호만 보내고 승인한 수정본은 이 탭에만 둔다', async () => {
+  const generated = {
+    title: '검색 도움말',
+    body: 'FAQ 분류에서 제목을 검색하세요.',
+  };
+  const request = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(generated));
+  const writes = jest.spyOn(Storage.prototype, 'setItem');
+  render(<AssistantView model="gemma3:4b" />);
+  expect(screen.getByText(/내 컴퓨터의 gemma3:4b/)).toBeVisible();
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } });
+  fireEvent.click(button('초안 작성'));
+  await advance();
+  expect(request).toHaveBeenCalledWith(
+    '/assistant/draft',
+    expect.objectContaining({
+      method: 'POST',
+      body: '1',
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    })
+  );
+  expect(writes).not.toHaveBeenCalled();
+  const title = screen.getByLabelText('공지 제목');
+  expect(title).toHaveValue(generated.title);
+  expect(screen.getByRole('article')).toHaveTextContent(generated.body);
+  fireEvent.change(title, { target: { value: '내가 고친 제목' } });
+  fireEvent.click(button('승인하고 초안 저장'));
+  await advance();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(writes).toHaveBeenCalledTimes(1);
+  expect(writes.mock.calls[0][1]).toContain('내가 고친 제목');
+});
+
+it('작성 중단 뒤 늦게 도착한 모델 응답은 버리고 거절한 초안은 저장하지 않는다', async () => {
+  let resolve: (response: Response) => void;
+  const delayed = new Promise<Response>(done => {
+    resolve = done;
+  });
+  const generated = { title: '공지 제목 예시', body: '로그인 후 작성하세요.' };
+  const request = jest
+    .spyOn(globalThis, 'fetch')
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce(Response.json(generated));
+  const writes = jest.spyOn(Storage.prototype, 'setItem');
+  render(<AssistantView model="qwen2.5:7b" />);
+  fireEvent.click(button('초안 작성'));
+  await advance();
+  const signal = request.mock.calls[0][1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  fireEvent.click(button('작성 중단'));
+  expect(signal?.aborted).toBe(true);
+  resolve!(Response.json(generated));
+  await advance();
+  expect(screen.queryByLabelText('공지 제목')).not.toBeInTheDocument();
+  fireEvent.click(button('다시 시도'));
+  await advance();
+  fireEvent.click(button('거절'));
+  await advance();
+  expect(screen.getByRole('status')).toHaveTextContent('거절했습니다');
+  expect(writes).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('로컬 응답이 잘못되어도 모의 초안으로 대신하지 않는다', async () => {
+  const request = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    Response.json({
+      title: '잘못된 응답',
+      body: '확인',
+      approved: true,
+    })
+  );
+  render(<AssistantView model="gemma3:4b" />);
+  fireEvent.click(button('초안 작성'));
+  await advance();
+  expect(screen.getByRole('alert')).toHaveTextContent('로컬 Ollama');
+  expect(screen.queryByLabelText('공지 제목')).not.toBeInTheDocument();
+  fireEvent.click(button('오류 재현'));
+  await advance();
+  expect(screen.getByRole('alert')).toHaveTextContent('예시 오류');
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('다른 요청이 끝나기 전에는 기다리라고 안내하고 직접 재시도할 때만 다시 보낸다', async () => {
+  const request = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  render(<AssistantView model="gemma3:4b" />);
+  fireEvent.click(button('초안 작성'));
+  await advance(10_000);
+  expect(screen.getByRole('alert')).toHaveTextContent('다른 초안');
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(button('다시 시도'));
+  await advance();
+  expect(screen.getByRole('alert')).toHaveTextContent('로컬 Ollama');
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(screen.queryByLabelText('공지 제목')).not.toBeInTheDocument();
+});
+
 it('AG-UI 진행 단계를 표시하고 A2UI에서 확인한 편집본을 승인한 경우에만 한 번 저장한다', async () => {
   const writes = jest.spyOn(Storage.prototype, 'setItem');
   const { unmount } = render(

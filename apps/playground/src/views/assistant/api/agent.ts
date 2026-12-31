@@ -7,11 +7,17 @@ import { type Decision, ReviewSchema } from './types';
 /** 실행 식별자, 단계와 승인 응답이 같은 작업에 속하는지 확인한다. */
 export function createSession(
   onEvent: (name: string) => void,
-  onStep: (step: string) => void
+  onStep: (step: string) => void,
+  local = false
 ) {
-  const agent = new HttpAgent({ url: 'mock://assistant', fetch: mockRequest });
+  const agent = new HttpAgent({
+    url: 'mock://assistant',
+    fetch: (url, init) => mockRequest(url, init, local),
+  });
+  let issue: 'busy' | 'unavailable' | undefined;
 
   async function run(parameters: RunAgentParameters) {
+    issue = undefined;
     const runId = randomUUID();
     let finished = false;
     const { result } = await agent.runAgent(
@@ -22,6 +28,10 @@ export function createSession(
         },
         onStepStartedEvent({ event }) {
           onStep(z.enum(steps).parse(event.stepName));
+        },
+        onRunErrorEvent({ event }) {
+          if (event.code === 'BUSY') issue = 'busy';
+          if (event.code === 'UNAVAILABLE') issue = 'unavailable';
         },
         onRunFinishedEvent({ event, outcome }) {
           finished =
@@ -37,6 +47,7 @@ export function createSession(
 
   return {
     abort: () => agent.abortRun(),
+    issue: () => issue,
     async request(post: number, fail: boolean) {
       const { runId } = await run({ forwardedProps: { post, fail } });
       const review = ReviewSchema.parse(agent.state);

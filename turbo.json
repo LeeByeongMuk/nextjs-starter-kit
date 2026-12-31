@@ -95,6 +95,7 @@
         "$TURBO_ROOT$/apps/mobile/*.ts",
         "$TURBO_ROOT$/apps/mobile/*.json",
         "$TURBO_ROOT$/apps/playground/src/app/**/assistant/page.tsx",
+        "$TURBO_ROOT$/apps/playground/src/app/**/assistant/draft/**",
         "$TURBO_ROOT$/apps/playground/src/app/**/openui/page.tsx",
         "$TURBO_ROOT$/apps/playground/src/views/a2ui/**",
         "$TURBO_ROOT$/apps/playground/src/views/assistant/**",
