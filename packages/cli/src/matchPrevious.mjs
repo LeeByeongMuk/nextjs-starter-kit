@@ -110,9 +110,35 @@ function restoreA2ui(original, { template, options }, base) {
   original.set(path, Buffer.from(previous));
 }
 
+// 새 도구의 스크립트가 불러오거나 실행하므로 add가 바꾸지 않아도 원본과 대조한다.
+const sharedScripts = {
+  'scripts/delivery.mjs': ['xcode', 'gradle', 'eas'],
+  'scripts/check-native.mjs': ['xcode', 'gradle', 'fastlane'],
+  'scripts/release.gradle': ['gradle', 'fastlane'],
+};
+
+function checkDelivery({ target, template, options }, updated, original) {
+  if (template !== 'mobile') return;
+  const added = updated.options.delivery.filter(
+    tool => !options.delivery.includes(tool)
+  );
+  const changed = Object.entries(sharedScripts)
+    .filter(([path, tools]) => {
+      const current = original.get(path);
+      return (
+        current &&
+        tools.some(tool => added.includes(tool)) &&
+        !read(target, path).equals(current)
+      );
+    })
+    .map(([path]) => path);
+  if (changed.length) conflict(changed);
+}
+
 /** add가 이전 앱을 갱신할 때도 기존 파일 전체를 쓰기 직전에 다시 대조한다. */
 export function matchPrevious(project, updated, original, base) {
   const { target, template, options } = project;
+  checkDelivery(project, updated, original);
   const fsd = 'vendor/eslint-config/fsd.mjs';
   const current = original.get(fsd);
   const previous = Buffer.from(
