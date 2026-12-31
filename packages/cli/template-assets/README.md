@@ -4,7 +4,9 @@ React 19, Next.js 16 App Router, TypeScript 6, Tailwind CSS 4를 사용합니다
 
 ## 실행
 
-Node.js 26.13.1과 npm 11.20.0을 사용합니다.
+기본 환경은 Node.js 26.13.1과 npm 11.20.0입니다. Node.js 24.7.0 이상인 24.x와 26.x를 지원하며 두 버전 모두 npm 11.20.x를 사용합니다.
+
+다른 지원 버전을 사용할 때는 `npm --version`을 확인하세요. 11.20.x가 아니면 선택한 Node 환경에서 `npm install --global npm@11.20.0`을 실행한 뒤 `npm ci`로 설치하세요.
 
 ```sh
 nvm install
@@ -19,7 +21,7 @@ npm run dev
 
 - `src/app`은 Next.js 라우팅과 전역 레이아웃을 관리합니다.
 - 화면과 기능은 `views → widgets → features → entities → shared` 방향으로 의존합니다. 슬라이스는 루트 `index.ts`를 공개 API로 사용합니다.
-- `vendor/`에는 앱과 함께 설치되는 UI, ESLint, TypeScript 설정 소스가 들어 있습니다. `@frontend-kit/ui`로 공통 UI를 사용하고 필요하면 `vendor/ui/src`를 수정합니다. 모든 로컬 패키지는 이 프로젝트의 `package-lock.json`으로 설치합니다.
+- `vendor/`에는 서비스 이름 검증을 담당하는 `@frontend-kit/core`, 웹 UI를 제공하는 `@frontend-kit/ui`, 색상을 정의하는 `@frontend-kit/tokens`와 ESLint·TypeScript 설정이 있습니다. 모든 로컬 패키지는 이 프로젝트의 `package-lock.json`으로 설치합니다.
 - TanStack Query 공급자와 React Hook Form·Zod 입력 패턴을 사용합니다. 외부 API가 필요할 때 서버 환경 변수 `APP_API_URL`을 설정하고 `src/shared/lib/api.ts`의 서버 전용 `fetchApi`를 호출합니다. 초기 화면 실행에는 환경 변수가 필요 없습니다.
 
 ## 품질 검사

@@ -1,0 +1,35 @@
+{
+  "name": "@frontend-kit/ui-native",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.7.0 || ^26.0.0",
+    "npm": "11.20.x"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "prettier": "prettier --check src package.json tsconfig.json eslint.config.mjs",
+    "prettier:fix": "prettier --write src package.json tsconfig.json eslint.config.mjs",
+    "tsc": "tsc --incremental false"
+  },
+  "dependencies": {
+    "@frontend-kit/tokens": "1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-native": "^0.88.2"
+  },
+  "devDependencies": {
+    "@frontend-kit/eslint-config": "1.0.0",
+    "@frontend-kit/typescript-config": "1.0.0",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  }
+}

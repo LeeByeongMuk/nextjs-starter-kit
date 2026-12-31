@@ -1,0 +1,40 @@
+@import '@frontend-kit/ui/styles.css';
+
+@layer base {
+  :root {
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--line) var(--paper);
+    caret-color: var(--accent);
+  }
+  :where(th, td) {
+    text-align: start;
+  }
+  :where(a, button, input, textarea, select) {
+    touch-action: manipulation;
+  }
+  select {
+    appearance: none;
+    border: 1px solid var(--line);
+    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    color: var(--ink);
+    background-color: var(--surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23596664' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1.5em;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23b3c0bd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+    }
+  }
+
+  @media (forced-colors: active) {
+    select {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+}

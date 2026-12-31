@@ -35,6 +35,6 @@ export default function reactConfig(root) {
       },
     },
     ...base,
-    workspaceConfig(root),
+    workspaceConfig(root, ['@frontend-kit/ui-native']),
   ];
 }

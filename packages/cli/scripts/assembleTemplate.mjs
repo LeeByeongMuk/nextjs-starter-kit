@@ -1,24 +1,20 @@
-import { execFileSync } from 'node:child_process';
-import {
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { isUtf8 } from 'node:buffer';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { templates } from '../src/createProject.mjs';
+import { templates, templateSegments } from '../src/createProject.mjs';
+import { resolveLock, validateRecords } from '../src/lock.mjs';
+import { viewFiles } from '../src/variants/a2ui.mjs';
+import { mcpPackages, mcpScripts } from '../src/variants/mcp.mjs';
+import { noticeFiles } from '../src/variants/notices.mjs';
+import { surfaces } from '../src/variants/surfaces.mjs';
+import { detachBoard } from './boardTemplate.mjs';
 
 const repositoryRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../..'
 );
-const localPackages = ['ui', 'eslint-config', 'typescript-config'];
 const nextFiles = [
   'eslint.config.mjs',
   'jest.config.ts',
@@ -26,6 +22,7 @@ const nextFiles = [
   'next.config.js',
   'postcss.config.js',
   'tsconfig.json',
+  ...noticeFiles.next,
   'src/app/Page.spec.tsx',
   'src/app/error.tsx',
   'src/app/layout.tsx',
@@ -41,7 +38,6 @@ const nextFiles = [
   'src/shared/ui/provider/index.tsx',
   'src/styles/globals.css',
   'src/views/home/index.ts',
-  'src/views/home/model/form.ts',
   'src/views/home/model/useProjectNameForm.ts',
   'src/views/home/ui/HomeView.tsx',
   'src/views/home/ui/ProjectNameForm.tsx',
@@ -134,6 +130,47 @@ const adminFiles = [
   'vite.config.ts',
   'e2e/admin.e2e.ts',
 ];
+const mobileFiles = [
+  'PRODUCT.md',
+  'eslint.config.mjs',
+  'app.json',
+  'jest.config.mjs',
+  'jest.setup.ts',
+  'tsconfig.json',
+  ...noticeFiles.mobile,
+  'src/app/_layout.tsx',
+  'src/app/+not-found.tsx',
+  'src/app/index.tsx',
+  'src/app/preview.tsx',
+  'src/features/project-preview/index.ts',
+  'src/features/project-preview/model/ProjectProvider.tsx',
+  'src/features/project-preview/model/form.ts',
+  'src/features/project-preview/model/useProjectForm.ts',
+  'src/features/project-preview/ui/ProjectForm.tsx',
+  'src/shared/assets/icon.png',
+  'src/shared/ui/Loading.tsx',
+  'src/shared/ui/Notice.tsx',
+  'src/shared/ui/Screen.tsx',
+  'src/views/home/index.ts',
+  'src/views/home/ui/HomeView.tsx',
+  'src/views/preview/index.ts',
+  'src/views/preview/ui/PreviewView.tsx',
+  'tests/controls.spec.tsx',
+  'tests/routes.spec.tsx',
+];
+const coreFiles = ['src/index.ts', 'src/notices.ts'];
+const tokenFiles = ['src/index.ts'];
+const nativeUiFiles = [
+  'src/Button.tsx',
+  'src/Checkbox.tsx',
+  'src/ConfirmDialog.tsx',
+  'src/Input.tsx',
+  'src/Skeleton.tsx',
+  'src/Spinner.tsx',
+  'src/Toast.tsx',
+  'src/index.ts',
+  'src/usePalette.ts',
+];
 const uiFiles = [
   'src/Button.tsx',
   'src/ConfirmDialog.tsx',
@@ -149,7 +186,6 @@ const uiFiles = [
 ];
 const configFiles = [
   'base.mjs',
-  'react.mjs',
   'fsd.mjs',
   'workspace.mjs',
   'rules/comment-conventions.mjs',
@@ -157,25 +193,45 @@ const configFiles = [
   'rules/import-sources.mjs',
   'rules/workspace-imports.mjs',
 ];
+const webVendors = {
+  ui: uiFiles,
+  tokens: [...tokenFiles, 'src/styles.css'],
+  'eslint-config': [...configFiles, 'react.mjs'],
+  'typescript-config': ['base.json', 'react.json'],
+};
 const targets = {
   next: {
     app: 'apps/starter',
     files: nextFiles,
-    eslint: [...configFiles, 'next.mjs'],
-    typescript: ['base.json', 'react.json', 'next.json', 'node.json'],
-    forbidden:
-      /^(?:vite|@vitejs|react-router|react-router-dom|@react-router)(?:\/|$)/,
+    vendors: {
+      ...webVendors,
+      core: coreFiles,
+      'eslint-config': [...webVendors['eslint-config'], 'next.mjs'],
+      'typescript-config': [
+        ...webVendors['typescript-config'],
+        'next.json',
+        'node.json',
+      ],
+    },
   },
   admin: {
     app: 'apps/admin',
     files: adminFiles,
-    eslint: configFiles,
-    typescript: ['base.json', 'react.json'],
-    forbidden:
-      /^(?:next|@next|eslint-config-next|@tanstack\/(?:eslint-plugin-query|react-query|react-query-devtools|query-core)|msw|@msw)(?:\/|$)/,
+    vendors: { ...webVendors, core: [...coreFiles, 'src/board.ts'] },
+  },
+  mobile: {
+    app: 'apps/mobile',
+    files: mobileFiles,
+    vendors: {
+      core: coreFiles,
+      tokens: tokenFiles,
+      'ui-native': nativeUiFiles,
+      'eslint-config': [...configFiles, 'native.mjs'],
+      'typescript-config': ['base.json', 'native.json'],
+    },
   },
 };
-const rules = [
+const webRules = [
   'architecture/fsd-architecture.md',
   'architecture/data-fetching.md',
   'code-style/code-conventions.md',
@@ -184,25 +240,34 @@ const rules = [
   'testing/unit-testing.md',
   'infra/library-decisions.md',
 ];
+const mobileRules = [
+  'architecture/fsd-architecture.md',
+  'architecture/mobile.md',
+  'code-style/code-conventions.md',
+  'testing/unit-testing.md',
+];
 const commonOverrides = ['glob', 'minimatch', 'cross-spawn', 'ws', 'parse5'];
-const forbiddenPackages =
-  /(?:^|\/)(?:next-auth|@auth|@toast-ui|dompurify|@msw\/serve|express)(?:\/|$)/;
-
 function json(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-/** 텍스트 허용 목록의 파일은 체크아웃 환경에 관계없이 LF로 조립한다. */
+/** 허용 목록의 이미지 바이트는 보존하고 텍스트의 줄바꿈은 LF로 통일한다. */
 export function readTemplateFile(root, relativePath) {
   let path = root;
-  for (const segment of relativePath.split('/')) {
+  if (lstatSync(path).isSymbolicLink())
+    throw new Error(`템플릿 원본에 symlink가 있습니다: ${relativePath}`);
+  for (const segment of templateSegments(relativePath)) {
     path = join(path, segment);
     if (lstatSync(path).isSymbolicLink())
       throw new Error(`템플릿 원본에 symlink가 있습니다: ${relativePath}`);
   }
   if (!lstatSync(path).isFile())
     throw new Error(`템플릿 원본 파일이 아닙니다: ${relativePath}`);
-  return Buffer.from(readFileSync(path, 'utf8').replace(/\r\n?/g, '\n'));
+  const contents = readFileSync(path);
+  if (relativePath.endsWith('.png')) return contents;
+  if (!isUtf8(contents) || contents.includes(0))
+    throw new Error(`템플릿의 UTF-8 텍스트 파일이 아닙니다: ${relativePath}`);
+  return Buffer.from(contents.toString('utf8').replace(/\r\n?/g, '\n'));
 }
 
 function readJson(root, path) {
@@ -210,25 +275,43 @@ function readJson(root, path) {
 }
 
 function standaloneManifest(root, template) {
-  const manifest = readJson(root, `${targets[template].app}/package.json`);
+  const { app, vendors } = targets[template];
+  const manifest = readJson(root, `${app}/package.json`);
   const kit = readJson(root, 'package.json');
+  delete kit.allowScripts['@openuidev/lang-core'];
   if (template === 'admin') {
+    for (const name of mcpPackages) delete manifest.devDependencies[name];
+    for (const [name, script] of Object.entries(mcpScripts)) {
+      if (manifest.scripts[name] !== script)
+        throw new Error(`MCP 실행 명령을 확인하세요. ${name}`);
+      delete manifest.scripts[name];
+    }
+    for (const name of ['prettier', 'prettier:fix']) {
+      manifest.scripts[name] = manifest.scripts[name].replace(
+        ' e2e mcp ',
+        ' e2e '
+      );
+    }
     manifest.scripts.test = 'node --experimental-vm-modules scripts/jest.mjs';
   }
   const dependencies = group =>
     Object.fromEntries(
       Object.entries(group).map(([name, version]) => {
-        const local = localPackages.find(
-          pkg => name === `@frontend-kit/${pkg}`
-        );
-        return [name, local ? `file:vendor/${local}` : version];
+        if (!name.startsWith('@frontend-kit/')) return [name, version];
+        const local = name.slice('@frontend-kit/'.length);
+        if (!Object.hasOwn(vendors, local))
+          throw new Error(`독립 앱에서 허용하지 않는 패키지입니다: ${name}`);
+        return [name, `file:vendor/${local}`];
       })
     );
+  // UI 패키지의 전이 의존성도 npm이 로컬 패키지로 해석하도록 루트에 연결한다.
+  const runtime = dependencies(manifest.dependencies);
+  runtime['@frontend-kit/tokens'] = 'file:vendor/tokens';
   return {
     ...manifest,
     name: `${template}-app`,
     packageManager: kit.packageManager,
-    dependencies: dependencies(manifest.dependencies),
+    dependencies: runtime,
     devDependencies: dependencies(manifest.devDependencies),
     overrides: Object.fromEntries(
       Object.entries(kit.overrides).filter(([name]) =>
@@ -239,19 +322,21 @@ function standaloneManifest(root, template) {
   };
 }
 
-function vendorManifest(root, name, target) {
+function vendorManifest(root, name, files) {
   const {
     devDependencies,
     scripts: _scripts,
     ...manifest
   } = readJson(root, `packages/${name}/package.json`);
-  if (name === 'ui') return manifest;
-  const files = name === 'eslint-config' ? target.eslint : target.typescript;
   manifest.exports = Object.fromEntries(
     Object.entries(manifest.exports).filter(([, path]) =>
       files.includes(path.slice(2))
     )
   );
+  // 독립 앱에서는 UI도 앱이 설치한 React 한 벌만 사용한다.
+  for (const peer of Object.keys(manifest.peerDependencies ?? {})) {
+    delete manifest.dependencies?.[peer];
+  }
   if (name !== 'eslint-config') return manifest;
 
   const consumerTools = new Set([
@@ -262,6 +347,7 @@ function vendorManifest(root, name, target) {
     consumerTools.add('eslint-config-next');
     consumerTools.add('@tanstack/eslint-plugin-query');
   }
+  if (!files.includes('react.mjs')) consumerTools.add('eslint-plugin-jsx-a11y');
   return {
     ...manifest,
     dependencies: Object.fromEntries(
@@ -272,7 +358,8 @@ function vendorManifest(root, name, target) {
   };
 }
 
-function seedLock(root, manifest, vendors, app) {
+/** npm이 독립 앱 잠금을 계산할 때 사용할 앱별 버전과 로컬 링크를 준비한다. */
+export function seedLock(root, manifest, vendors, app) {
   const original = readJson(root, 'package-lock.json');
   const packages = {
     '': {
@@ -284,7 +371,8 @@ function seedLock(root, manifest, vendors, app) {
     },
   };
   for (const [path, info] of Object.entries(original.packages)) {
-    if (path.startsWith('node_modules/') && !info.link) packages[path] = info;
+    // 앱 전용 버전은 잠금 항목의 정렬과 관계없이 루트의 호이스팅된 버전보다 우선한다.
+    if (path.startsWith('node_modules/') && !info.link) packages[path] ??= info;
     if (path.startsWith(`${app}/node_modules/`))
       packages[path.slice(app.length + 1)] = info;
   }
@@ -299,9 +387,13 @@ function seedLock(root, manifest, vendors, app) {
       ...info
     } = vendor;
     packages[to] = info;
+    const modules = `${from}/node_modules/`;
     for (const [path, info] of Object.entries(original.packages)) {
-      if (path.startsWith(`${from}/node_modules/`))
-        packages[`${to}${path.slice(from.length)}`] = info;
+      if (!path.startsWith(modules)) continue;
+      // 모노레포에서만 필요한 웹 UI의 React 사본은 독립 앱의 잠금에서 제외한다.
+      const dependency = path.slice(modules.length).split('/node_modules/')[0];
+      if (Object.hasOwn(vendor.peerDependencies ?? {}, dependency)) continue;
+      packages[`${to}${path.slice(from.length)}`] = info;
     }
   }
   return {
@@ -313,78 +405,15 @@ function seedLock(root, manifest, vendors, app) {
   };
 }
 
-function generateLock(root, manifest, vendors, target) {
-  const directory = realpathSync(
-    mkdtempSync(join(tmpdir(), 'frontend-kit-lock-'))
-  );
-  try {
-    writeFileSync(join(directory, 'package.json'), json(manifest));
-    writeFileSync(
-      join(directory, 'package-lock.json'),
-      json(seedLock(root, manifest, vendors, target.app))
-    );
-    for (const [name, vendor] of Object.entries(vendors)) {
-      const path = join(directory, 'vendor', name);
-      mkdirSync(path, { recursive: true });
-      writeFileSync(join(path, 'package.json'), json(vendor));
-    }
-
-    // npm의 resolver가 정확한 잠금 버전과 platform optional dependencies를 지키며 사용하지 않는 항목을 제거한다.
-    const npmCli = process.env.npm_execpath;
-    if (!npmCli)
-      throw new Error(
-        'npm run create 또는 npm pack 명령에서 템플릿을 준비해 주세요.'
-      );
-    execFileSync(
-      process.execPath,
-      [
-        npmCli,
-        'install',
-        '--prefix',
-        directory,
-        '--workspaces=false',
-        '--package-lock-only',
-        '--ignore-scripts',
-        '--offline',
-        '--cache',
-        join(directory, '.npm-cache'),
-        '--no-audit',
-        '--no-fund',
-      ],
-      { cwd: directory, stdio: 'pipe' }
-    );
-
-    const lock = JSON.parse(
-      readFileSync(join(directory, 'package-lock.json'), 'utf8')
-    );
-    const vendorPaths = Object.keys(vendors).map(name => `vendor/${name}`);
-    for (const [path, dependency] of Object.entries(lock.packages)) {
-      const allowedPath =
-        path === '' ||
-        path.startsWith('node_modules/') ||
-        vendorPaths.some(
-          vendor =>
-            path === vendor || path.startsWith(`${vendor}/node_modules/`)
-        );
-      const allowedResolution =
-        !dependency.resolved ||
-        (dependency.link
-          ? vendorPaths.includes(dependency.resolved)
-          : dependency.resolved.startsWith('https://registry.npmjs.org/'));
-      if (
-        !allowedPath ||
-        path.split('/').includes('..') ||
-        !allowedResolution ||
-        forbiddenPackages.test(path) ||
-        target.forbidden.test(path.split('node_modules/').at(-1))
-      ) {
-        throw new Error(`독립 앱에서 허용하지 않는 잠금 항목입니다: ${path}`);
-      }
-    }
-    return Buffer.from(json(lock));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+function readGuide(root, path) {
+  const content = readTemplateFile(root, path)
+    .toString('utf8')
+    .replace(/<!-- kit-only:start -->[\s\S]*?<!-- kit-only:end -->\n?/g, '')
+    .replaceAll("'apps/*/", "'")
+    .replaceAll("'apps/mobile/**'", "'*'")
+    .replaceAll("'packages/ui-native/", "'vendor/ui-native/")
+    .replaceAll("'packages/*/", "'vendor/*/");
+  return Buffer.from(content);
 }
 
 function standardFiles(files, root, template) {
@@ -397,16 +426,24 @@ function standardFiles(files, root, template) {
       .filter(
         line =>
           !(
-            template === 'admin' &&
+            template !== 'next' &&
             /^(# next\.js|\.next\/?|next-env\.d\.ts|next\.config\.js)$/.test(
+              line
+            )
+          ) &&
+          !(
+            template !== 'mobile' &&
+            /^(# Expo|\.expo\/?|expo-env\.d\.ts|\/apps\/mobile\/(android|ios)\/)$/.test(
               line
             )
           ) &&
           !line.includes('packages/cli/') &&
           !line.includes('multi-agent-setup') &&
           !line.includes('frontend-kit-cli-') &&
+          !line.includes('create-frontend-kit-preview-') &&
           line !== '# monorepo generated outputs'
       )
+      .map(line => line.replace(/^\/apps\/mobile\//, '/'))
       .join('\n');
     files.set(file, Buffer.from(content));
   }
@@ -417,11 +454,14 @@ function standardFiles(files, root, template) {
     );
   }
   const assets =
-    template === 'admin'
-      ? 'packages/cli/template-assets/admin'
-      : 'packages/cli/template-assets';
+    template === 'next'
+      ? 'packages/cli/template-assets'
+      : `packages/cli/template-assets/${template}`;
   files.set('README.md', readTemplateFile(root, `${assets}/README.md`));
-  const guide = readTemplateFile(root, `${assets}/AGENTS.md`);
+  const guide = readGuide(
+    root,
+    template === 'mobile' ? 'apps/mobile/AGENTS.md' : `${assets}/AGENTS.md`
+  );
   files.set(
     'AGENTS.md',
     template === 'next'
@@ -432,31 +472,278 @@ function standardFiles(files, root, template) {
         ])
       : guide
   );
-  for (const rule of rules) {
+  for (const rule of template === 'mobile' ? mobileRules : webRules) {
     const path = `.agents/rules/${rule}`;
-    const source =
-      template === 'admin' && rule !== 'code-style/styling.md'
-        ? `${assets}/rules/${rule}`
-        : path;
-    const content = readTemplateFile(root, source)
-      .toString('utf8')
-      .replace(
-        /<!-- kit-only:start -->[\s\S]*?<!-- kit-only:end -->\r?\n?/g,
-        ''
-      )
-      .replaceAll("'apps/*/", "'")
-      .replaceAll("'packages/*/", "'vendor/*/");
-    files.set(path, Buffer.from(content));
+    const shared =
+      template === 'next' ||
+      (template === 'admin' && rule === 'code-style/styling.md') ||
+      (template === 'mobile' && rule === 'architecture/mobile.md');
+    files.set(path, readGuide(root, shared ? path : `${assets}/rules/${rule}`));
   }
   if (template !== 'next') return;
-  const skill = readTemplateFile(root, '.agents/skills/fsd-refactor/SKILL.md')
-    .toString('utf8')
-    .replace(/<!-- kit-only:start -->[\s\S]*?<!-- kit-only:end -->\r?\n?/g, '');
-  files.set('.agents/skills/fsd-refactor/SKILL.md', Buffer.from(skill));
+  const skill = '.agents/skills/fsd-refactor/SKILL.md';
+  files.set(skill, readGuide(root, skill));
+}
+
+const web = {
+  a2ui: [
+    'A2uiView.module.css',
+    'bindings.json',
+    'catalog.module.css',
+    'zod.cjs',
+  ],
+  extended: [
+    'antd/Button.tsx',
+    'antd/Dialog.spec.tsx',
+    'antd/Dialog.tsx',
+    'antd/Input.tsx',
+    'antd/styling.md',
+    'antd/usage.md',
+    'base/Dialog.tsx',
+    'base/styling.md',
+    'base/usage.md',
+  ],
+  webui: [
+    'Controls.spec.tsx',
+    'mui/Button.tsx',
+    'mui/Dialog.tsx',
+    'mui/Input.tsx',
+    'mui/MaterialProvider.tsx',
+    'mui/guide.md',
+    'shadcn/Button.tsx',
+    'shadcn/Dialog.tsx',
+    'shadcn/Input.tsx',
+    'shadcn/LICENSE.md',
+    'shadcn/guide.md',
+  ],
+
+  styles: [
+    'admin/AdminNavigation.module.css',
+    'admin/DataList.module.css',
+    'admin/DeletePostButton.module.css',
+    'admin/ListSearchForm.module.css',
+    'admin/LogoutButton.module.css',
+    'admin/MarkdownEditor.module.css',
+    'admin/MarkdownPreview.module.css',
+    'admin/MemberDialog.module.css',
+    'admin/MemberForm.module.css',
+    'admin/MembersView.module.css',
+    'admin/PageControls.module.css',
+    'admin/PostEditorView.module.css',
+    'admin/PostForm.module.css',
+    'admin/PostsView.module.css',
+    'admin/ResetSamples.module.css',
+    'admin/SessionGate.module.css',
+    'admin/SignInForm.module.css',
+    'admin/bindings.json',
+    'admin/globals.css',
+    'admin/index.module.css',
+    'admin/jest.styles.js',
+    'admin/routes.module.css',
+    'next/HomeView.module.css',
+    'next/ProjectNameForm.module.css',
+    'next/bindings.json',
+    'next/error.module.css',
+    'next/globals.css',
+    'next/layout.module.css',
+    'next/not-found.module.css',
+    'styling.md',
+    'ui/Button.module.css',
+    'ui/ConfirmDialog.module.css',
+    'ui/Dialog.module.css',
+    'ui/Input.module.css',
+    'ui/LayerSpinner.module.css',
+    'ui/Spinner.module.css',
+    'ui/Toaster.module.css',
+    'ui/ValidationError.module.css',
+    'ui/base.css',
+    'ui/bindings.json',
+  ],
+};
+
+const variantAssets = {
+  next: {
+    ...web,
+    styles: [
+      ...web.styles,
+      'notices/Notices.module.css',
+      'notices/bindings.json',
+    ],
+  },
+  admin: web,
+  mobile: {
+    native: [
+      'nativewind/babel.config.js',
+      'nativewind/global.css',
+      'nativewind/metro.config.js',
+      'nativewind/tailwind.config.js',
+      'paper/Input.tsx',
+      'reusables/Button.tsx',
+      'reusables/Input.tsx',
+      'reusables/LICENSE',
+      'uniwind/global.css',
+      'uniwind/metro.config.js',
+    ],
+    fastlane: [
+      'Appfile',
+      'Fastfile',
+      'Gemfile',
+      'Gemfile.lock',
+      'android.env.example',
+      'android.md',
+      'android.rb',
+      'ios.env.example',
+      'ios.md',
+      'ios.rb',
+      'setup.md',
+    ],
+    delivery: [
+      'ExportOptions.plist',
+      'android.md',
+      'android.mjs',
+      'check-native.mjs',
+      'delivery.mjs',
+      'eas-android.md',
+      'eas-cloud.md',
+      'eas-ios.md',
+      'eas-local.md',
+      'eas.md',
+      'eas.mjs',
+      'release.gradle',
+      'xcode.md',
+      'xcode.mjs',
+    ],
+  },
+};
+
+// 설치된 node_modules 없이도 npm이 선택한 패키지만 다시 잠글 수 있게 한다.
+function selectionRegistry(root, template, base) {
+  const result = {};
+  if (template === 'mobile') {
+    const registry = readJson(
+      root,
+      'packages/cli/template-assets/variants/native-registry.json'
+    );
+    for (const name of ['nativewind', 'uniwind', 'react-native-paper']) {
+      validateRecords(registry[name]);
+    }
+    Object.assign(result, registry);
+  }
+  const { packages } = readJson(root, 'package-lock.json');
+  const dependencies =
+    template === 'mobile'
+      ? []
+      : [
+          'sass',
+          '@radix-ui/react-slot',
+          '@radix-ui/react-dialog',
+          '@mui/material',
+          '@emotion/react',
+          '@emotion/styled',
+          'antd',
+          '@ant-design/cssinjs',
+          '@base-ui/react',
+          '@a2ui/react',
+          '@a2ui/web_core',
+        ];
+  if (template === 'next')
+    dependencies.push(
+      '@mui/material-nextjs',
+      '@emotion/cache',
+      '@ant-design/nextjs-registry'
+    );
+  for (const item of Object.values(surfaces(template))) {
+    dependencies.push(...(item.packages ?? []), ...(item.dev ?? []));
+  }
+  for (const name of dependencies) {
+    const records = {};
+    function visit(path) {
+      if (base[path] || records[path]) return;
+      const info = packages[path];
+      if (
+        !info ||
+        info.link ||
+        !info.resolved?.startsWith('https://registry.npmjs.org/')
+      )
+        throw new Error(`선택 의존성 잠금을 확인하세요: ${path}`);
+      records[path] = info;
+      for (const dependency of Object.keys({
+        ...info.dependencies,
+        ...info.optionalDependencies,
+        ...info.peerDependencies,
+      })) {
+        let parent = path;
+        const suffix = `node_modules/${dependency}`;
+        while (parent && !packages[`${parent}/${suffix}`]) {
+          parent = parent.slice(
+            0,
+            Math.max(0, parent.lastIndexOf('/node_modules/'))
+          );
+        }
+        const child = parent ? `${parent}/${suffix}` : suffix;
+        if (
+          packages[child] &&
+          !info.peerDependenciesMeta?.[dependency]?.optional
+        )
+          visit(child);
+      }
+    }
+    visit(`node_modules/${name}`);
+    result[name] = records;
+  }
+  return result;
+}
+
+function selectionAssets(template, root) {
+  const assets = {};
+  for (const [key, item] of Object.entries(surfaces(template))) {
+    for (const path of item.files) {
+      let source = `${targets[template].app}/${path}`;
+      if (path === 'vendor/core/src/board.ts')
+        source = 'packages/core/src/board.ts';
+      if (key === 'assistant' || key === 'openui')
+        source =
+          'apps/playground/' + path.replace('src/app/', 'src/app/(domain)/');
+      assets[item.prefix + path] = readTemplateFile(root, source).toString(
+        'base64'
+      );
+    }
+    if (item.modules?.length) {
+      const names = [
+        'bindings.json',
+        ...item.modules.map(entry => entry.split('/').at(-1) + '.module.css'),
+      ];
+      for (const name of names) {
+        const path = `styles/${key}/${name}`;
+        assets[path] = readTemplateFile(
+          root,
+          'packages/cli/template-assets/variants/' + path
+        ).toString('base64');
+      }
+    }
+  }
+  if (template !== 'mobile') {
+    for (const path of viewFiles) {
+      assets[`a2ui/views/${path}`] = readTemplateFile(
+        root,
+        `apps/playground/src/views/a2ui/${path}`
+      ).toString('base64');
+    }
+  }
+  for (const [folder, paths] of Object.entries(variantAssets[template] ?? {})) {
+    for (const path of paths) {
+      const key = folder + '/' + path;
+      assets[key] = readTemplateFile(
+        root,
+        'packages/cli/template-assets/variants/' + key
+      ).toString('base64');
+    }
+  }
+  return assets;
 }
 
 /** 현재 저장소의 허용된 파일과 잠금 버전에서 독립 앱 템플릿을 준비한다. */
-export function assembleTemplate(template = 'next', root = repositoryRoot) {
+export function assembleBase(template, root = repositoryRoot) {
   if (!Object.hasOwn(targets, template))
     throw new Error(`지원하지 않는 템플릿입니다: ${template}`);
   const target = targets[template];
@@ -465,36 +752,35 @@ export function assembleTemplate(template = 'next', root = repositoryRoot) {
     files.set(file, readTemplateFile(root, `${target.app}/${file}`));
   if (template === 'admin')
     files.set('scripts/jest.mjs', readTemplateFile(root, 'scripts/jest.mjs'));
-  for (const file of uiFiles)
-    files.set(
-      `vendor/ui/${file}`,
-      readTemplateFile(root, `packages/ui/${file}`)
-    );
-  for (const file of target.eslint) {
-    files.set(
-      `vendor/eslint-config/${file}`,
-      readTemplateFile(root, `packages/eslint-config/${file}`)
-    );
+  const vendors = {};
+  for (const [name, sources] of Object.entries(target.vendors)) {
+    for (const file of sources)
+      files.set(
+        `vendor/${name}/${file}`,
+        readTemplateFile(root, `packages/${name}/${file}`)
+      );
+    vendors[name] = vendorManifest(root, name, sources);
+    files.set(`vendor/${name}/package.json`, Buffer.from(json(vendors[name])));
   }
-  for (const file of target.typescript) {
-    files.set(
-      `vendor/typescript-config/${file}`,
-      readTemplateFile(root, `packages/typescript-config/${file}`)
-    );
-  }
-
-  const vendors = Object.fromEntries(
-    localPackages.map(name => [name, vendorManifest(root, name, target)])
-  );
-  for (const [name, manifest] of Object.entries(vendors))
-    files.set(`vendor/${name}/package.json`, Buffer.from(json(manifest)));
   const manifest = standaloneManifest(root, template);
+  detachBoard(template, files, manifest);
   files.set('package.json', Buffer.from(json(manifest)));
-  files.set('package-lock.json', generateLock(root, manifest, vendors, target));
+  const seed = seedLock(root, manifest, vendors, target.app);
+  // Next와 Vite의 선택 peer를 기본 프로젝트에 끌어오지 않는다.
+  delete seed.packages['node_modules/sass'];
+  const lock = resolveLock(template, manifest, vendors, seed);
+  files.set('package-lock.json', lock);
   standardFiles(files, root, template);
 
+  return { files, packages: JSON.parse(lock).packages };
+}
+
+export function assembleTemplate(template = 'next', root = repositoryRoot) {
+  const { files, packages } = assembleBase(template, root);
   return {
     format: 1,
+    registry: selectionRegistry(root, template, packages),
+    assets: selectionAssets(template, root),
     files: Object.fromEntries(
       [...files].map(([path, content]) => [path, content.toString('base64')])
     ),

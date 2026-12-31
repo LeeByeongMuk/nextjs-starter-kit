@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Frontend Kit",
+    "slug": "frontend-kit-mobile",
+    "scheme": "frontendkit",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "icon": "./src/shared/assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "plugins": ["expo-router"]
+  }
+}

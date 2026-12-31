@@ -28,9 +28,16 @@ export default {
       { useESM: true, tsconfig: resolve(appRoot, 'tsconfig.json') },
     ],
   },
-  moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {
-    prefix: appRoot + '/',
-  }),
+  moduleNameMapper: {
+    // Node 24에서도 드래그 라이브러리의 이름 있는 내보내기를 ESM으로 읽는다.
+    '^@dnd-kit/(geometry|state)$': '@dnd-kit/$1/dist/index.mjs',
+    ...pathsToModuleNameMapper(compilerOptions.paths, {
+      prefix: appRoot + '/',
+    }),
+    '^react(/.*)?$': dirname(require.resolve('react/package.json')) + '$1',
+    '^react-dom(/.*)?$':
+      dirname(require.resolve('react-dom/package.json')) + '$1',
+  },
   collectCoverage: true,
   coverageProvider: 'v8',
   coverageDirectory: resolve(appRoot, 'coverage'),

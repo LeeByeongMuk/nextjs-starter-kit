@@ -5,13 +5,46 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 let port;
+let draftModel;
+let ollamaPort;
 try {
   const { values } = parseArgs({
-    options: { port: { type: 'string', short: 'p', default: '3000' } },
+    options: {
+      port: { type: 'string', short: 'p', default: '3000' },
+      'draft-model': { type: 'string' },
+      'ollama-port': { type: 'string' },
+    },
   });
   port = values.port;
+  draftModel = values['draft-model'];
+  ollamaPort = values['ollama-port'];
 } catch {
-  console.error('사용법: npm run demo -- --port 3100');
+  console.error(
+    'npm run demo -- --port 3100 [--draft-model gemma3:4b] [--ollama-port 11434]'
+  );
+  process.exit(1);
+}
+if (
+  draftModel !== undefined &&
+  !['gemma3:4b', 'qwen2.5:7b'].includes(draftModel)
+) {
+  console.error('로컬 초안에는 gemma3:4b 또는 qwen2.5:7b를 지정하세요.');
+  process.exit(1);
+}
+if (
+  ollamaPort !== undefined &&
+  (!draftModel ||
+    !/^[1-9]\d{3,4}$/.test(ollamaPort) ||
+    Number(ollamaPort) < 1024 ||
+    Number(ollamaPort) > 65535)
+) {
+  console.error(
+    '로컬 모델을 선택하고 Ollama 포트를 1024~65535 사이로 지정하세요.'
+  );
+  process.exit(1);
+}
+if (draftModel && port === (ollamaPort ?? '11434')) {
+  console.error('데모와 Ollama는 서로 다른 포트를 사용하세요.');
   process.exit(1);
 }
 if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
@@ -25,6 +58,9 @@ const host = '127.0.0.1';
 const mock = createDemoApp().listen(0, host);
 await once(mock, 'listening');
 const apiUrl = `http://${host}:${mock.address().port}`;
+if (draftModel) {
+  console.log(`로컬 초안 · ${draftModel} · http://${host}:${port}/assistant`);
+}
 console.log(
   `데모 API ${apiUrl} (데모를 종료하면 게시글 변경 사항이 사라집니다.)`
 );
@@ -36,6 +72,9 @@ try {
     env: {
       ...process.env,
       APP_API_URL: apiUrl,
+      KIT_DRAFT_MODEL: draftModel ?? '',
+      KIT_DRAFT_PORT: port,
+      KIT_OLLAMA_PORT: ollamaPort ?? '11434',
       AUTH_URL: `http://${host}:${port}`,
       AUTH_SECRET: randomBytes(32).toString('base64url'),
     },

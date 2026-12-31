@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "type": "module",
   "exports": {
     "./base": "./base.mjs",
     "./react": "./react.mjs",
+    "./native": "./native.mjs",
     "./next": "./next.mjs",
     "./fsd": "./fsd.mjs",
     "./workspace": "./workspace.mjs"

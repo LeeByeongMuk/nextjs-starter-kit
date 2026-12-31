@@ -9,6 +9,12 @@ paths:
 
 경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱 루트 기준이다.
 
+<!-- kit-only:start -->
+
+모바일에서는 웹 전용 데이터 페칭·스타일·알림 규칙 대신 [모바일 규칙](../architecture/mobile.md)을 적용한다. 네이티브 UI의 공개 경로는 `@frontend-kit/ui-native`다.
+
+<!-- kit-only:end -->
+
 ## 프리플라이트 (새 코드 작성 전 순서대로 확인)
 
 1. **Type 이름**: API 경계 값은 `api/types.ts`의 `<이름>Schema`와 거기서 유도한 `Req`/`Res` 타입 — §1.1

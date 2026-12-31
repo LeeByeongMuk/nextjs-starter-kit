@@ -15,6 +15,6 @@ export default function nextConfig(root) {
       settings: { next: { rootDir: root } },
     },
     fsdConfig(root),
-    workspaceConfig(root),
+    workspaceConfig(root, ['@frontend-kit/ui-native']),
   ];
 }

@@ -13,7 +13,16 @@ export default function fsdConfig(root) {
       'fsd/source-root': resolve(root, 'src'),
       'boundaries/root-path': root,
       'boundaries/flag-as-external': {
-        customSourcePatterns: ['@frontend-kit/ui'],
+        customSourcePatterns: [
+          '@frontend-kit/core',
+          '@frontend-kit/core/board',
+          '@frontend-kit/core/notices',
+          '@frontend-kit/tokens',
+          '@frontend-kit/tokens/styles.css',
+          '@frontend-kit/ui',
+          '@frontend-kit/ui/styles.css',
+          '@frontend-kit/ui-native',
+        ],
       },
       'boundaries/elements': [
         { type: 'app', pattern: 'src/app/**' },

@@ -8,8 +8,14 @@ paths:
 
 경로 `src/…`와 앱 설정 파일은 현재 작업하는 앱의 루트에서 해석한다.
 
-> 대상: **Tailwind v4**
+> 대상: **웹 앱의 Tailwind v4**
 > 상위 문서: [`.agents/rules/code-style/code-conventions.md`](../code-style/code-conventions.md)
+
+<!-- kit-only:start -->
+
+모바일은 [모바일 규칙](../architecture/mobile.md)을 따른다. `@frontend-kit/tokens`가 웹과 같은 색을 `palette`로 공개한다. 색상을 바꾸면 CSS 변수와 타입스크립트 값을 함께 수정하고 토큰 패키지의 대조 테스트를 확인한다.
+
+<!-- kit-only:end -->
 
 ## 1. 원칙: 유틸리티 클래스 직접 작성
 
@@ -29,7 +35,7 @@ Tailwind 유틸리티를 JSX의 `className`에 리터럴로 작성한다. `cn()`
 
 ## 2. 다크 모드
 
-`@frontend-kit/ui/styles.css`의 의미별 토큰이 `prefers-color-scheme: dark`에 따라 전환된다. UI는 `bg-paper`, `text-ink`, `border-line` 등 동일한 유틸리티를 사용한다. 밝은 테마 고정 색상과 `dark:` 팔레트를 혼용하지 않는다.
+`@frontend-kit/ui/styles.css`가 `@frontend-kit/tokens/styles.css`를 불러온다. 의미별 토큰은 `prefers-color-scheme: dark`에 따라 전환된다. UI는 `bg-paper`, `text-ink`, `border-line` 등 동일한 유틸리티를 사용한다. 밝은 테마 고정 색상과 `dark:` 팔레트를 혼용하지 않는다.
 
 ---
 

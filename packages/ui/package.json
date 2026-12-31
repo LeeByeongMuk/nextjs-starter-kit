@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "type": "module",
@@ -19,6 +19,9 @@
     "tsc": "tsc"
   },
   "dependencies": {
+    "@frontend-kit/tokens": "1.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "sonner": "^2.0.8",
     "zod": "^4.6.7"
   },

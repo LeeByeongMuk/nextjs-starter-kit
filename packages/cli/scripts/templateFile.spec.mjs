@@ -111,7 +111,7 @@ describe('패키징 재시도와 정리', () => {
     expect(existsSync(file)).toBe(false);
   });
 
-  function withoutLinks(mode) {
+  function withoutLinks(mode, snapshot = { format: 1, files: {} }) {
     return spawnSync(
       process.execPath,
       [
@@ -121,7 +121,7 @@ describe('패키징 재시도와 정리', () => {
           import fs from 'node:fs';
           import child from 'node:child_process';
           import { syncBuiltinESMExports } from 'node:module';
-          const [script, target, mode] = process.argv.slice(1);
+          const [script, target, mode, source] = process.argv.slice(1);
           const { renameSync } = fs;
           const { execFileSync } = child;
           if (mode !== 'swap') fs.linkSync = () => {
@@ -301,11 +301,12 @@ describe('패키징 재시도와 정리', () => {
           }
           syncBuiltinESMExports();
           const { writeTemplate } = await import(script);
-          writeTemplate({ format: 1, files: {} }, target);
+          writeTemplate(JSON.parse(source), target);
         `,
         new URL('./templateFile.mjs', import.meta.url).href,
         file,
         mode,
+        JSON.stringify(snapshot),
       ],
       { encoding: 'utf8' }
     );
@@ -369,6 +370,47 @@ describe('패키징 재시도와 정리', () => {
       warn.mockRestore();
     }
   });
+
+  test.each(['complete', 'stop'])(
+    '모바일을 추가할 때 같은 Next와 Admin 조립본만 재시도한다 (%s)',
+    mode => {
+      const next = { format: 1, files: { page: 'YQ==' } };
+      const admin = { format: 1, files: { main: 'Yg==' } };
+      const previous = { format: 2, templates: { next, admin } };
+      const mobile = { format: 1, files: { icon: 'Yw==' } };
+      const current = { format: 2, templates: { next, admin, mobile } };
+      if (mode === 'stop') {
+        expect(withoutLinks(mode, previous).status).not.toBe(0);
+      } else {
+        writeFileSync(file, JSON.stringify(previous));
+      }
+      const original = readFileSync(file);
+      for (const [name, key] of [
+        ['next', 'page'],
+        ['admin', 'main'],
+      ]) {
+        const changed = structuredClone(current);
+        changed.templates[name].files[key] = 'ZA==';
+        expect(() => writeTemplate(changed, file)).toThrow('보존');
+        expect(readFileSync(file)).toEqual(original);
+      }
+
+      const retried = withoutLinks('success', current);
+      expect(retried.status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(current));
+      cleanTemplate(current, file);
+      if (mode === 'stop') {
+        const saved = retried.stderr.trim().split(': ').at(-1);
+        expect(readFileSync(saved)).toEqual(original);
+        expect(readFileSync(join(dirname(saved), 'source.json'), 'utf8')).toBe(
+          JSON.stringify(previous)
+        );
+        writeFileSync(file, original);
+        expect(() => writeTemplate(current, file)).toThrow('보존');
+        expect(readFileSync(file)).toEqual(original);
+      }
+    }
+  );
 
   test.each(['space', 'space-partial', 'tail-error'])(
     '첫 쓰기나 마지막 쓰기에 실패하면 다음 실행에서 다시 패키징한다 (%s)',

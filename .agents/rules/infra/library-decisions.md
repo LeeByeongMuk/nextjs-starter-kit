@@ -26,10 +26,28 @@ paths:
 
 새 UI와 기반 도구는 널리 쓰이는 패키지를 선택한다. npm 사용 규모와 관리 상태, React·Node 호환 범위, 기존 공통 패키지와의 역할 중복을 확인한다. 다운로드 수는 사용자 수가 아니다.
 
-키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
+독립 웹 앱에서만 스타일과 UI 구현을 선택한다. 기본 앱의 Tailwind와 공통 UI를 유지하고, CSS Modules 또는 Sass를 고르면 모듈 파일과 토큰을 연결한다. shadcn/ui는 Radix 기반 소스에 기존 폼과 키보드 동작을 맞추고 라이선스를 동봉한다. Material UI는 Next의 서버 렌더링과 Vite 양쪽에서 스타일 우선순위를 관리한다. Ant Design은 입력을 제어 컴포넌트로 연결해 폼 초기화와 화면 값을 동기화하고, Base UI는 기존 토큰 위에 대화상자의 키보드 동작을 제공한다. 네 구현 모두 Tailwind 유틸리티와 함께 검증한다. 외부 UI 키트가 필요 없을 때는 같은 컨트롤을 앱에 넣고 로컬 UI 패키지 링크를 제거한다.
+
+웹 선택지의 의존성 버전은 CLI 개발 의존성과 루트 잠금 파일에서 읽는다. 설치 전에 선택한 항목만 독립 앱의 npm 잠금에 반영하고 선택하지 않은 라이브러리는 기본 앱에 추가하지 않는다. 의존성 버전을 바꾸면 포털의 배경 접근 차단, 초점 복귀, 폼 초기화와 독립 빌드를 다시 확인한다.
+
+A2UI는 Playground와 선택한 독립 웹 앱에서만 사용한다. `@a2ui/react` 0.17.2와 `@a2ui/web_core` 0.19.0을 함께 고정한다. 0.19.1이 요구하는 Zod 3은 [Zod 보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있다. 0.19.0과 Zod 4 조합의 [자동 바인딩 문제](https://github.com/a2ui-project/a2ui/issues/4941) 때문에 검색 카드와 표를 별도 화면으로 등록하고 결과 표에서 검증한 `/rows` 데이터를 구독한다. 독립 Admin의 Vite와 Webpack을 선택한 Next 앱은 `scripts/a2ui-zod.cjs`로 `@a2ui/web_core`의 두 모듈에만 `ZodEffects` 생성자 확인을 적용한다. SDK 원본이 예상과 다르면 변환을 중단한다. 버전 변경 시 호환 처리의 필요성, 의존성 감사, 자동 바인딩·카탈로그 함수, 이벤트 검증과 표 갱신을 확인한다.
+
+기본 Expo 앱은 StyleSheet와 공통 네이티브 UI를 유지한다. 생성 앱에서는 NativeWind 또는 Uniwind로 Metro를 구성하고, Paper는 라이브러리로, React Native Reusables는 출처와 라이선스를 포함한 컨트롤 소스로 제공한다. NativeWind의 Tailwind 3과 Uniwind의 Tailwind 4는 peer 범위가 겹치지 않는다. 각 옵션을 별도 임시 앱에서 잠그고 기준 앱과 다른 npm 레지스트리 항목만 `packages/cli/template-assets/variants/native-registry.json`에 보관한다. 앱이나 옵션의 의존성을 갱신할 때 `npm run refresh:mobile-registry -w @frontend-kit/cli`로 세 묶음을 다시 감사하고 독립 앱의 `npm ci`와 Expo Doctor, 두 플랫폼 번들을 확인한다.
+
+공지 홈은 `@json-render/core`와 웹·React Native 렌더러 0.24.0을 같은 버전으로 맞춘다. 공통 계약은 Zod로 유지하고 React 의존성은 각 앱에 둔다. 서버는 등록된 블록만 전달하며 임의의 컴포넌트나 동작을 내리지 않는다. SDK를 바꾸면 양 플랫폼의 표시 순서·이동·거부 사례와 Expo 중복 검사를 다시 확인한다.
+
+Admin 편집기는 `@puckeditor/core` 0.24.3의 배치·이력 도구를 사용한다. SDK 전용 데이터는 편집 화면 안에서만 유지하며 저장과 게시는 `@frontend-kit/core/board`의 공개 구성으로 변환해 검증한다. 편집 화면을 열 때만 외부 글꼴 요청이 없는 CSS와 자바스크립트를 불러온다. SDK나 번들 구성이 바뀌면 초기 경로, 끌어서 이동, 키보드, 두 탭의 편집 충돌과 미리보기 화면을 확인한다.
+
+공지 초안은 `@ag-ui/client`·`@ag-ui/core`·`@ag-ui/encoder` 1.0.8로 흐름을 재현한다. 브라우저의 모의 전송 계층에서 중단과 승인 후 재개를 확인하며, A2UI는 검증된 미리보기만 표시한다. SDK를 갱신하면 실행·승인 식별자 일치, 중복 및 늦은 응답 거부, 승인 전 저장 금지를 다시 검사한다.
+
+공개 공지 도구는 `@modelcontextprotocol/client`·`core`·`server` 2.6.0과 `@modelcontextprotocol/ext-apps` 2.2.0을 개발 의존성으로만 사용한다. 로컬 표준 입출력 서버와 별도 출처로 격리된 화면이 공개 목록·상세 두 도구만 주고받는다. SDK를 갱신하면 공개 계약 검증, 도구 허용 목록, 화면 리소스와 외부 요청 차단을 다시 검사한다.
+
+OpenUI 비교 화면은 `@openuidev/react-lang` 1.4.2와 A2UI에 같은 로컬 자료를 전달한다. 설치 시 `@openuidev/lang-core`의 통계 스크립트를 npm `allowScripts`에서 차단한다. 개발 중 CDN에서 도구를 자동으로 설치하지 않도록 SDK보다 먼저 자동 마운트 플래그를 설정한다. 내부 플래그는 버전에 의존하므로 버전 변경 시 설치 로그와 개발·배포 모드의 외부 요청을 확인한다. 비교 지표는 고정된 입력의 크기와 화면 표시 시간에만 적용한다.
+
+키트의 Node/npm 정책은 CI·Docker 및 Dependabot에도 적용된다. Docker 이미지는 `.nvmrc`와 같은 버전으로 고정한다. `npm run setup`은 `npm ci`를 실행하고 AI 스킬은 `--skills`로 선택 설치한다. `prepare`는 Husky를 설정하며 `HUSKY=0`이면 건너뛴다.
 <!-- kit-only:end -->
 
-- Node.js는 `.nvmrc`의 26.13.1 LTS, npm은 동봉된 11.20.0을 사용한다. `package.json`의 engines는 같은 계열을 따른다.
+- 기본 개발 환경은 `.nvmrc`의 Node.js 26.13.1 LTS를 사용한다. `engines.node`는 `^24.7.0 || ^26.0.0`, `engines.npm`은 `11.20.x`다. npm은 11.20.0으로 검증한다.
 - `@types/node`는 Node 런타임 메이저(26)에 맞춰 올린다.
 - 설치는 `npm ci`로 재현한다. 정확한 패키지 버전은 `package-lock.json`이 정본이다.
 - 운영 의존성만 설치할 때는 같은 잠금 파일로 `npm ci --omit=dev`를 실행한다.
@@ -74,8 +92,8 @@ paths:
 
 ## 공통 의존성 보안
 
-- [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249) 및 [추가 취약점](https://github.com/advisories/GHSA-3924-r96c-gp9w)은 `>=7 <11.0.10`의 override로 11.0.10을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에 14.0.6을 적용한다.
-- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.2을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
+- [minimatch 컴파일 시간 증폭](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) 및 [캐시 메모리 점유](https://github.com/advisories/GHSA-69rp-mmxg-f33g)는 `>=7 <11.0.25`의 override로 11.0.31을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob의 ignore 우회](https://github.com/advisories/GHSA-w4g8-mp59-hhc3)와 [하위 항목 노출](https://github.com/advisories/GHSA-ph72-6qx5-m2gq)은 `>=9 <15.0.14`에 15.0.20을 적용한다. Jest와 test-exclude가 선언한 10·13 대신 15가 설치되므로 버전을 바꾸면 커버리지를 포함한 테스트를 다시 실행한다.
+- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 압축 해제 서비스 거부](https://github.com/advisories/GHSA-8862-65x6-997w)와 [이벤트 루프 차단](https://github.com/advisories/GHSA-25qv-j4h4-x525)은 8.23.4를 적용한다. 범위를 지정하지 않은 override라서 7.x를 선언한 소비자를 포함해 모든 ws 소비자에 8.x가 설치된다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
 - `npm audit`으로 운영 및 개발 의존성을 확인한다.
 
 ## 결정 요약
@@ -231,6 +249,13 @@ paths:
 
 <!-- kit-only:start -->
 
+## 모바일과 런타임 호환 범위
+
+- Node 24의 하한은 Admin의 선택형 로컬 API가 사용하는 [`crypto.argon2`의 최초 지원 버전](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback)이다. 하한과 최신 24.x, 기본 26에서 동일한 npm으로 워크스페이스와 생성 앱을 검사한다.
+- [Expo SDK 58](https://expo.dev/changelog/sdk-58)과 Expo Router를 사용한다. React Native, React, Router, 테스트 프리셋은 [SDK가 지원하는 조합](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)을 따른다. 채택 근거와 검증은 [모바일 작업 기록](../../../docs/workflows/mobile-starter/brief.md)을 참고한다.
+- 루트에는 Expo SDK가 지정한 React·React DOM을 설치해 모바일과 관련 패키지가 같은 사본을 사용하도록 한다. 웹 앱과 웹 UI는 최신 호환 패치를 각각 선언한다. Admin은 Vite의 `resolve.dedupe`, 웹 테스트는 앱 기준 매핑으로 React가 중복 실행되지 않게 한다. CLI는 앱에 가까운 잠금 버전을 우선하고 UI의 React 의존성은 독립 앱에서 peer로만 남긴다.
+- SDK 권장 버전이 웹과 일치하면 설치 분리의 필요성을 재검토한다. 변경할 때는 `npm run doctor:mobile`, 양 플랫폼 번들, 웹 앱의 브라우저 동작과 독립 템플릿의 단일 React 설치를 함께 확인한다.
+
 ## Admin의 웹 스택
 
 - 관리자 앱에서 회원과 게시글을 관리한다. 기본 모드는 인증이나 API 서버 없이 정적 파일만으로 실행한다.
@@ -240,8 +265,8 @@ paths:
 
 ## npm workspaces + `packages/eslint-config`
 
-- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. Starter, Playground, Admin이 웹 UI·ESLint·TypeScript 설정을 함께 소비한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
-- **결정**: **도입**. 세 앱에서 실제 공통 UI와 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 개발 도구를 설치하지 않는다.
+- **현황**: npm workspaces와 Turbo 2.11.17을 사용한다. 세 웹 앱이 웹 UI를, Mobile이 네이티브 UI를 사용한다. 색상은 네 앱에서 공유하고 이름 검증은 Starter와 Mobile에서 공유한다. CLI는 필요한 로컬 패키지의 소스와 독립 lockfile을 조립한다.
+- **결정**: **도입**. 네 앱이 공통 패키지와 환경별 설정을 사용하고 검사·빌드 의존성을 Turbo가 추적한다. 원격 캐시는 연결하지 않는다. ESLint 설정 패키지의 도구와 플러그인은 키트 개발 의존성으로 선언하며, 독립 앱에 포함할 때는 해당 로컬 설정 패키지의 필요 의존성으로 조립한다. `npm ci --omit=dev`에서는 ESLint 설정의 개발 전용 의존성을 제외한다. 런타임 패키지가 요구하는 전이 의존성은 남을 수 있다.
 - **재검토 조건**: 실제 사용처가 생길 때만 새로운 공유 패키지를 검토한다.
 
 <!-- kit-only:end -->

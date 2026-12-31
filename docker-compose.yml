@@ -10,6 +10,8 @@ services:
     volumes:
       - .:/var/www
       - /var/www/node_modules
+      - /var/www/apps/playground/node_modules
+      - /var/www/packages/ui/node_modules
       - /var/www/apps/playground/build
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
@@ -27,6 +29,8 @@ services:
     volumes:
       - .:/var/www
       - /var/www/node_modules
+      - /var/www/apps/playground/node_modules
+      - /var/www/packages/ui/node_modules
     ports:
       - '127.0.0.1:${APP_API_PORT:-9090}:9090'
     healthcheck:

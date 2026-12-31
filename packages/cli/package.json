@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "type": "module",
@@ -11,8 +11,8 @@
     "frontend-kit": "./src/bin.mjs"
   },
   "files": [
-    "src/bin.mjs",
-    "src/createProject.mjs",
+    "src/**/*.mjs",
+    "!src/**/*.spec.mjs",
     "template.json"
   ],
   "scripts": {
@@ -21,14 +21,31 @@
     "prettier": "prettier --check src scripts template-assets *.mjs package.json",
     "prettier:fix": "prettier --write src scripts template-assets *.mjs package.json",
     "test": "node --experimental-vm-modules ../../scripts/jest.mjs",
+    "refresh:mobile-registry": "node scripts/refreshNativeRegistry.mjs && prettier --write template-assets/variants/native-registry.json",
+    "test:generated": "node scripts/regression/run.mjs",
+    "test:surfaces": "node scripts/regression/surfaces.mjs",
+    "test:notices": "node scripts/regression/notices.mjs",
     "test:recovery": "node --test scripts/templateRecovery.test.mjs",
     "prepack": "node scripts/packTemplate.mjs",
     "postpack": "node scripts/cleanTemplate.mjs"
   },
   "devDependencies": {
+    "@ant-design/cssinjs": "2.2.0",
+    "@ant-design/nextjs-registry": "1.3.0",
+    "@base-ui/react": "1.10.0",
+    "@emotion/cache": "11.14.0",
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
     "@frontend-kit/eslint-config": "1.0.0",
+    "@mui/material": "9.6.0",
+    "@mui/material-nextjs": "9.6.0",
+    "@radix-ui/react-dialog": "1.3.7",
+    "@radix-ui/react-slot": "1.5.5",
+    "antd": "6.7.5",
     "eslint": "^9.39.5",
     "jest": "^30.5.2",
-    "prettier": "^3.10.3"
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sass": "1.109.0"
   }
 }

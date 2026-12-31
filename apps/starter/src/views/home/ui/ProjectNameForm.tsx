@@ -1,9 +1,8 @@
 'use client';
 
+import type { ProjectNameFormInput } from '@frontend-kit/core';
 import { Button, Input, ValidationError } from '@frontend-kit/ui';
 import { useFormContext } from 'react-hook-form';
-
-import type { ProjectNameFormInput } from '../model/form';
 
 interface ProjectNameFormProps {
   onPreview: (values: ProjectNameFormInput) => void;

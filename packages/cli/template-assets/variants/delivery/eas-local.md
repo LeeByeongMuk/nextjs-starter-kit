@@ -1,0 +1,1 @@
+[로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)는 이 컴퓨터에서 실행하며 Expo 인증과 네트워크 연결이 필요합니다. iOS는 macOS에 Xcode, CocoaPods와 Fastlane을, Android는 macOS 또는 Linux에 JDK와 Android SDK·NDK를 설치하세요. 성공하면 `build/eas-*/`에 생성한 파일 경로가 표시됩니다. 제출 시 해당 플랫폼 명령 뒤에 `-- --path "<출력된 경로>"`를 붙이세요. 제출 파일은 Expo 서비스로 전송됩니다.

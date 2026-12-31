@@ -195,7 +195,9 @@ NextAuth v5는 `auth.ts`의 위치를 강제하지 않는다. 본 프로젝트�
 
 ## 워크스페이스 경계
 
-`apps/starter`, `apps/playground`, `apps/admin`은 각각 독립 FSD 루트를 갖는다. 앱 간 직접 import 및 패키지의 앱 참조를 금지한다. UI·ESLint·TypeScript 공통 패키지는 `packages/`에 위치하고 `@frontend-kit/*` 이름의 공개 API를 사용한다. `workspace/imports` 규칙이 소스와 설정 파일의 경계를 모두 강제한다.
+Mobile의 `src/app`은 Expo Router가 사용한다. `_layout.tsx`에 공급자와 내비게이션을 연결하고 각 라우트는 화면을 `views`에 위임한다. FSD 방향과 슬라이스의 공개 API는 웹과 같다. 경로 테스트는 라우트 폴더 밖에 둔다. 자세한 기준은 [모바일 규칙](mobile.md)을 따른다.
+
+`apps/starter`, `apps/playground`, `apps/admin`, `apps/mobile`은 각각 독립 FSD 루트를 갖는다. 앱 간 직접 import 및 패키지의 앱 참조를 금지한다. 웹·네이티브 UI, 색상, 검증, ESLint, TypeScript 공통 패키지는 `packages/`에 위치하고 `@frontend-kit/*` 이름의 공개 API를 사용한다. `workspace/imports` 규칙이 소스와 설정 파일의 경계를 모두 강제한다. 웹 프리셋은 네이티브 UI 참조를, 네이티브 프리셋은 웹 UI·웹 토큰 CSS·React DOM 참조를 차단한다.
 <!-- kit-only:end -->
 
 ---

@@ -24,10 +24,12 @@ const rule = {
       aliasTraversal:
         'FSD 경로 별칭에는 . 또는 .. 세그먼트를 사용할 수 없습니다.',
       publicApi: '패키지를 참조할 때는 package.json에 공개된 API를 사용하세요.',
+      platform: '현재 플랫폼에서 사용할 수 없는 모듈입니다: {{source}}',
     },
   },
   create(context) {
-    const { root, units } = context.settings['workspace/imports'];
+    const { root, units, unsupportedImports } =
+      context.settings['workspace/imports'];
     const filename = context.physicalFilename;
     const from = units.find(unit => contains(unit.directory, filename));
 
@@ -39,6 +41,14 @@ const rule = {
       );
 
     return importSources((node, source) => {
+      if (
+        unsupportedImports.some(
+          name => source === name || source.startsWith(`${name}/`)
+        )
+      ) {
+        context.report({ node, messageId: 'platform', data: { source } });
+        return;
+      }
       if (from?.kind === 'package' && isFsdAlias(source)) {
         context.report({ node, messageId: 'appAlias' });
         return;

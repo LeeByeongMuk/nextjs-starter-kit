@@ -1,0 +1,14 @@
+.message > :not(:last-child) {
+  margin-bottom: 1.25rem;
+}
+
+.heading {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.hint {
+  color: var(--muted);
+}

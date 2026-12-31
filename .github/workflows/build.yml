@@ -14,7 +14,6 @@ on:
         ready_for_review,
         converted_to_draft,
       ]
-    branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
@@ -22,10 +21,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  changes:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 2
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,37 +67,67 @@ jobs:
               summary.write('Full application checks required.\n' if full
                             else 'Documentation-only change; application checks skipped.\n')
           PYTHON
-      - uses: actions/setup-node@v7
-        if: steps.changes.outputs.full == 'true'
+
+  quality:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: ${{ matrix.suite }} (Node ${{ matrix.node.version || matrix.node.file }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - version: '24.7.0'
+          - version: '24.x'
+          - file: .nvmrc
+        suite: [workspace, standalone]
+    steps:
+      - uses: actions/checkout@v7
         with:
-          node-version-file: .nvmrc
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node.version }}
+          node-version-file: ${{ matrix.node.file }}
+          check-latest: ${{ matrix.node.version == '24.x' }}
           cache: npm
           cache-dependency-path: package-lock.json
-      - run: npm ci
-        if: steps.changes.outputs.full == 'true'
-      - run: npm audit
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run tsc
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run lint
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run prettier
-        if: steps.changes.outputs.full == 'true'
-      - run: npm test -- --coverage --runInBand
+      - name: Set npm version
+        run: |
+          npm install --global npm@11.20.0
+          test "$(npm --version)" = 11.20.0
+      - name: Check workspace
+        if: matrix.suite == 'workspace'
         id: tests
-        if: steps.changes.outputs.full == 'true'
-      - run: npm run build
-        if: steps.changes.outputs.full == 'true'
+        env:
+          TURBO_FORCE: 'true'
+        run: |
+          npm ci
+          npm audit
+          npm run check:notices
+          npm run tsc
+          npm run lint
+          npm run prettier
+          npm test -- --coverage --runInBand
+          npm run doctor:mobile
+          npm run build
       - name: Check admin in Chromium
-        if: steps.changes.outputs.full == 'true'
+        if: matrix.suite == 'workspace'
         run: |
           npm run build:admin:api
           npm exec -w @frontend-kit/admin -- playwright install --only-shell chromium
           npm run test:admin:browser -- --project=chromium
-      - name: Check packed CLI and both standalone apps
+          npm run test:notices
+          npm run test:surfaces
+          npm run test:mcp -w @frontend-kit/admin
+      - name: Check packed CLI and standalone apps
         id: standalone
-        if: steps.changes.outputs.full == 'true'
+        if: matrix.suite == 'standalone'
         run: |
+          npm run test:initializer
           pack_dir=$(mktemp -d "$RUNNER_TEMP/frontend-kit.XXXXXX")
           mkdir "$pack_dir/local"
           npm pack -w @frontend-kit/cli --offline --cache "$pack_dir/pack-cache" --pack-destination "$pack_dir" --json > "$pack_dir/pack.json"
@@ -104,11 +135,60 @@ jobs:
             const [archive] = require(process.argv[1]);
             require("node:assert/strict").deepEqual(
               archive.files.map(file => file.path).sort(),
-              ["package.json", "src/bin.mjs", "src/createProject.mjs", "template.json"]
+              [
+                "package.json",
+                ...require("node:fs").readdirSync("packages/cli/src", { recursive: true })
+                  .filter(file => file.endsWith(".mjs") && !file.endsWith(".spec.mjs"))
+                  .map(file => "src/" + file),
+                "template.json"
+              ].sort()
             );
             process.stdout.write(archive.filename);
           ' "$pack_dir/pack.json")
-          for template in next admin; do
+          check_profile() {
+            local name="$1"
+            shift
+            npm run create -- "$pack_dir/local/$name" "$@"
+            (
+              cd "$pack_dir"
+              npm exec --yes --offline --cache "$pack_dir/cache-$name" --package "$pack_dir/$tarball" -- frontend-kit create "$name" "$@"
+              diff -qr "local/$name" "$name"
+              cd "$name"
+              npm ci --dry-run --offline --ignore-scripts --no-audit --no-fund
+              npm audit --package-lock-only
+            )
+          }
+          check_profile next-portal --template next --style scss --ui none --a2ui --board --assistant --openui --live --bundler webpack
+          check_profile admin-dashboard --template admin --ui antd --a2ui --builder --mcp
+          check_profile mobile-field --template mobile --style nativewind --ui reusables --board --delivery xcode,gradle,fastlane,eas --eas local,cloud
+          check_profile mobile-support --template mobile --style uniwind --ui paper --platforms ios --delivery fastlane
+          check_add() {
+            local name="$1" template="$2" features="$3"
+            shift 3
+            npm run create -- "$pack_dir/local/$name" --template "$template"
+            (
+              cd "$pack_dir"
+              packed() {
+                npm exec --yes --offline --cache "$pack_dir/cache-tools" --package "$pack_dir/$tarball" -- frontend-kit "$@"
+              }
+              packed create "$name" --template "$template"
+              packed add "$name" "$features" "$@" --dry-run
+              diff -qr "local/$name" "$name"
+              packed add "$name" "$features" "$@"
+              packed add "$name" "$features" "$@"
+              packed preset save "$name" "$name.json"
+              if [ "$template" != mobile ]; then packed doctor "$name"; fi
+            )
+            npm run kit -- add "$pack_dir/local/$name" "$features" "$@"
+            diff -qr "$pack_dir/local/$name" "$pack_dir/$name"
+            mkdir "$pack_dir/replay-$name"
+            npm run create -- "$pack_dir/replay-$name/$name" --preset "$pack_dir/$name.json"
+            diff -qr "$pack_dir/replay-$name/$name" "$pack_dir/$name"
+          }
+          check_add web-tools next a2ui,board,assistant,openui,live
+          check_add admin-tools admin a2ui,builder,mcp
+          check_add mobile-tools mobile board,xcode,gradle,fastlane,eas --eas local,cloud
+          for template in next admin mobile; do
             echo "::group::Standalone $template"
             app="standalone-$template"
             npm run create -- "$pack_dir/local/$app" --template "$template"
@@ -119,10 +199,18 @@ jobs:
               cd "$app"
               npm ci
               npm audit
-              npm run tsc
+              if [ "$template" = mobile ]; then
+                npm run check:types
+                npm run check:format
+              else
+                npm run tsc
+                npm run prettier
+              fi
               npm run lint
-              npm run prettier
               npm test -- --coverage --runInBand
+              if [ "$template" = mobile ]; then
+                npm run doctor
+              fi
               npm run build
               if [ "$template" = admin ]; then
                 npm run build:api
@@ -134,10 +222,54 @@ jobs:
         if: ${{ failure() && (steps.tests.outcome == 'failure' || steps.standalone.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
-          name: coverage-report
+          name: coverage-report-${{ matrix.suite }}-${{ matrix.node.version || 'default' }}
           path: |
             apps/*/coverage/
             packages/*/coverage/
             ${{ runner.temp }}/frontend-kit.*/standalone-*/coverage/
           if-no-files-found: ignore
           retention-days: 3
+
+  generated:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    name: Generated web apps (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Check generated apps and compare initial bundles
+        run: |
+          npm install --global npm@11.20.0
+          test "$(npm --version)" = 11.20.0
+          npm ci
+          npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+          npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          npm run --silent test:generated -- --surfaces --profile tailwind/mui --profile tailwind/antd >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    needs: [changes, quality, generated]
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify required results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          FULL: ${{ needs.changes.outputs.full }}
+          QUALITY: ${{ needs.quality.result }}
+          GENERATED: ${{ needs.generated.result }}
+        run: |
+          echo "Change detection: $CHANGES, full checks: $FULL, quality: $QUALITY, generated apps: $GENERATED"
+          case "$CHANGES:$FULL:$QUALITY:$GENERATED" in
+            success:true:success:success|success:false:skipped:skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

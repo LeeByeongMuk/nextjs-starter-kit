@@ -1,10 +1,11 @@
 # Frontend Kit
 
-Next.js로 새 서비스를 시작하거나 회원과 게시글을 관리하는 React 백오피스를 독립 프로젝트로 생성할 수 있습니다. Starter와 Admin은 기본 설정으로 바로 실행됩니다. Admin은 비밀번호로 로그인해 서버에서 목록을 조회하는 예제도 제공합니다. 계정 관리와 Mock API는 Playground에서 확인하세요.
+Next.js 웹 서비스, React 백오피스, Expo 모바일 앱을 각각 독립 프로젝트로 만들 수 있습니다. 세 템플릿 모두 인증과 API 서버 없이 시작할 수 있습니다. 계정 관리와 Mock API 예제는 Playground에서 확인하세요.
 
 ## 실행 환경과 설치
 
-- Node.js **26.13.1 LTS** (`.nvmrc`), npm **11.20.0**
+- 기본 개발 환경과 Docker는 Node.js **26.13.1 LTS** (`.nvmrc`), npm **11.20.0**입니다.
+- 지원 범위는 **Node.js 24.7.0 이상인 24.x와 26.x**입니다. Admin API에서 쓰는 [Node의 `crypto.argon2`](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback)가 24.7.0에 추가됐습니다.
 - npm workspaces와 Turbo를 사용하며 정확한 패키지 버전은 루트 `package-lock.json`이 결정합니다.
 
 ```bash
@@ -13,7 +14,24 @@ nvm use
 npm ci
 ```
 
-이 설치로 세 앱과 네 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+다른 지원 버전에서 `npm --version`이 11.20.x가 아니면 nvm에서 사용할 Node를 선택한 뒤 `npm install --global npm@11.20.0`을 실행하고 `npm ci`를 진행하세요. Node 버전마다 동봉된 npm이 다릅니다.
+
+이 설치로 네 앱과 일곱 패키지가 연결됩니다. 일반 설치와 `npm ci --omit=dev` 모두 Playground의 [Toast UI 보안 패치](.agents/rules/infra/library-decisions.md#의존성-보안-패치)를 검증합니다. 프로덕션 빌드에는 전체 개발 의존성이 필요합니다. AI 에이전트 스킬은 `npm run setup -- --skills`로 선택 설치할 수 있습니다.
+
+## 모바일 앱 실행
+
+```bash
+npm run doctor:mobile
+npm run dev:mobile
+```
+
+첫 명령은 Expo 설정과 설치된 패키지의 호환성을 확인합니다. 두 번째 명령으로 개발 서버를 시작한 뒤 터미널의 QR 코드를 SDK 58과 호환되는 Expo Go에서 열거나 준비된 시뮬레이터를 사용하세요. 개발 서버를 종료하려면 Ctrl+C를 누르세요.
+
+1. **서비스 이름**과 **소개**를 입력하고 **첫 화면 미리보기**를 누르세요. **미리보기에 소개 표시**를 끄면 이름만 표시됩니다.
+2. **다시 편집**을 누르거나 뒤로 가면 입력한 내용이 남습니다. **초기화**를 취소하거나 확인해 보세요. 앱을 다시 시작하면 기본값으로 돌아갑니다.
+3. 편집 화면은 `apps/mobile/src/views/home/`, 미리보기는 `apps/mobile/src/views/preview/`에서 바꿀 수 있습니다. 개발 빌드에서는 `frontendkit://preview`로 직접 열 수도 있습니다. 별도 앱으로 배포하기 전에는 `app.json`의 이름과 URL 스킴을 프로젝트에 맞게 정하세요.
+
+기기 없이도 `npm run build -w @frontend-kit/mobile`로 iOS·Android용 JavaScript 번들과 자산을 `apps/mobile/build/ios`와 `apps/mobile/build/android`에 내보낼 수 있습니다. 컴퓨터에서 설치용 앱을 직접 빌드하거나 시뮬레이터·에뮬레이터를 실행할 때는 플랫폼별 개발 도구가 필요합니다.
 
 ## 백오피스 실행
 
@@ -51,11 +69,60 @@ npm run dev:admin
 
 터미널에 표시된 `127.0.0.1` 주소를 열고 방금 입력한 비밀번호로 로그인하세요. 다른 브라우저에서 같은 주소로 로그인한 뒤 회원을 추가하고 첫 화면을 새로고침하면 두 창에서 같은 변경을 볼 수 있습니다. `/posts?mode=more&page=2`를 열면 두 번의 요청으로 최대 16건을 표시합니다.
 
-- **예제 서버**는 운영자 한 명을 가정합니다. 비밀번호가 없거나 형식이 맞지 않으면 시작하지 않습니다. 세션은 로그인 후 30분 동안 유효하며, 로그아웃하면 같은 세션을 쓰는 탭에서도 관리 화면이 닫힙니다. 서버가 즉시 폐기한 세션의 쿠키는 브라우저에 남아 있어도 다시 로그인하는 데 쓸 수 없습니다.
-- **게시글 초안**은 세션이 만료되거나 다른 탭에서 로그아웃하면 현재 탭의 메모리에 잠시 남습니다. 같은 서버에 다시 로그인하면 해당 글의 입력값을 복원합니다. 이 탭에서 직접 로그아웃하거나 새로고침하면 초안은 사라집니다.
+- **예제 서버**는 관리자와 선택 사항인 조회 전용 사용자를 구분합니다. 비밀번호가 없거나 형식이 맞지 않으면 시작하지 않습니다. 세션은 로그인 후 30분 동안 유효하며, 로그아웃하면 같은 세션을 쓰는 탭에서도 관리 화면이 닫힙니다. 서버가 즉시 폐기한 세션의 쿠키는 브라우저에 남아 있어도 다시 로그인하는 데 쓸 수 없습니다.
+- **게시글 초안**은 세션이 만료되거나 다른 탭에서 로그아웃하면 현재 탭의 메모리에 잠시 남습니다. 같은 서버에 관리자로 다시 로그인하면 해당 글의 입력값을 복원합니다. 이 탭에서 직접 로그아웃하거나 새로고침하면 초안은 사라집니다.
 - **데이터**는 실행 중인 서버의 메모리에만 보관합니다. 서버를 재시작하면 세션과 변경 사항이 초기화됩니다. 브라우저 모드의 예제는 그대로 남습니다.
 - **연동 위치**는 `src/app/api`의 서버, `src/features/session-access`의 인증 화면과 `src/entities/*/api`의 요청 함수입니다. [목록·상세·저장 API 계약](packages/cli/template-assets/admin/rules/architecture/data-fetching.md)을 참고하세요. 빌드 결과로 확인하려면 `npm run build:admin:api` 후 위 블록의 명령을 `npm run start:admin:api`로 바꾸세요.
 - **사용 범위**는 신뢰하는 로컬 환경의 개발과 미리보기입니다. 외부에 공개하거나 실제 계정·개인정보를 넣지 마세요. 실서비스에서는 별도 인증과 권한 검사, HTTPS, 영구 저장소를 구성하세요.
+
+### 조회 전용 계정과 공개 공지
+
+조회 전용으로도 로그인하려면 다음처럼 두 비밀번호를 다르게 지정하세요. 관리자와 조회 전용 사용자 모두 관리 화면에서 회원 정보와 저장한 초안을 볼 수 있습니다. 조회 전용 사용자의 등록·수정·삭제 요청은 서버가 `403`으로 거절합니다. 저장하지 않은 편집 내용은 관리자만 복원할 수 있습니다.
+
+```bash
+(
+  printf '관리자 테스트 비밀번호를 입력하세요 (12~128자)\n'
+  read -rs ADMIN_PASSWORD
+  printf '\n조회 전용 테스트 비밀번호를 입력하세요 (12~128자)\n'
+  read -rs ADMIN_VIEWER_PASSWORD
+  export ADMIN_PASSWORD ADMIN_VIEWER_PASSWORD
+  npm run dev:admin:api
+)
+```
+
+1. 관리자로 로그인하고 **게시글 관리 → 게시글 작성**에서 분류를 **공지**, 상태를 **게시 중**으로 정한 뒤 저장하세요. 초안과 다른 분류의 글은 공개되지 않습니다.
+2. Admin 서버를 켜 둔 채 다른 터미널에서 아래 명령 중 원하는 앱을 실행하세요. 서버가 다른 포트에서 실행됐다면 `5173`을 해당 번호로 바꾸세요. 두 앱을 모두 실행할 때는 터미널을 나누세요.
+3. 첫 화면에서 **공지사항**을 열고 등록한 글을 확인하세요. 웹에서는 [공지 목록](http://localhost:3000/notices)으로 바로 이동할 수도 있습니다. 글을 고치거나 삭제한 뒤 목록을 새로고침하면 변경을 확인할 수 있습니다.
+
+```bash
+APP_API_URL=http://127.0.0.1:5173 npm run dev
+EXPO_PUBLIC_NOTICE_API_URL=http://127.0.0.1:5173 npm run dev:mobile
+```
+
+Admin API는 로컬 컴퓨터에서만 열립니다. iOS 시뮬레이터에서는 위 주소를 사용하고, Android 기기나 에뮬레이터에서는 개발 컴퓨터에서 `adb reverse tcp:5173 tcp:5173`을 먼저 실행하세요. 모바일 주소는 앱에 포함되므로 공개 가능한 원점만 지정하세요. 연결 설정이 없어도 첫 화면과 이름 미리보기는 동작합니다.
+
+로그인 없이 `GET /api/notices?page=1`로 목록을, `GET /api/notices/글ID`로 상세를 읽을 수 있습니다. 두 앱은 내용을 일반 텍스트로 표시하며 HTML과 마크다운 문법을 실행하지 않습니다. [공개 API 명세](docs/contracts/notices.openapi.json)와 [TypeScript 타입](docs/contracts/notices.d.ts)은 `@frontend-kit/core/notices`에서 생성합니다. 스키마를 바꾼 뒤 `npm run generate:notices`로 두 파일을 갱신하세요.
+
+**공지 홈**을 열면 [웹 화면](http://localhost:3000/board)과 Expo의 `/board`에서 공지 배너, 안내문, 최근 글, 내부 링크를 같은 순서로 봅니다. 공지 서버가 없으면 기본 구성을 미리 보고, 연결하면 `GET /api/board`가 반환한 게시본과 공개 요약을 표시합니다. 목록에서 제목을 선택하면 본문이 열립니다. 화면을 갱신하려면 **새로고침**을 누르세요.
+
+### 공지 홈 편집과 버전 복원
+
+1. Admin의 **공지 홈**을 여세요. 기본 모드는 이 브라우저에만 저장합니다. 두 앱에 게시하려면 API 모드에서 관리자로 로그인하세요. 조회 전용 계정에서는 게시된 구성만 보입니다.
+2. 오른쪽 미리보기로 배너·공지 목록·본문·링크를 끌어 넣거나 **추가** 버튼을 누르세요. **편집할 블록**에서 항목을 고른 뒤 키보드로 내용을 고치고 위아래로 옮길 수 있습니다. 데스크톱과 모바일 너비를 전환해 확인하세요.
+3. **임시 저장**은 관리자용 초안만 바꿉니다. **게시 → 게시하기**를 선택한 뒤 웹과 모바일의 **공지 홈**에서 **새로고침**을 누르세요. 서버를 다시 시작하면 예제 데이터가 초기화됩니다.
+4. **게시 이력**에는 최근 10개 버전이 남습니다. **복원**하면 현재 초안이 교체되며, 다시 게시할 때까지 공개 화면은 유지됩니다. 다른 탭에서 먼저 저장했다면 필요한 내용을 복사한 뒤 **최신 구성**을 누르세요.
+
+API 모드에서 세션이 만료되면 같은 탭에서 같은 관리자로 다시 로그인하세요. 편집 중이던 구성은 메모리에만 보관하며, 새로고침하거나 직접 로그아웃하면 복구되지 않습니다. 그 사이 서버의 버전이 바뀌면 원본을 덮어쓰지 않도록 저장과 게시를 차단합니다.
+
+공개 여부를 자동으로 확인할 때는 공지 API의 상태 코드를 읽으세요. 없는 글과 비공개 글은 API에서 `404`를 반환합니다. Next.js가 로딩 화면을 먼저 보낸 경우 상세 페이지는 HTTP `200`을 유지하면서 찾을 수 없다는 안내와 `noindex`를 표시합니다.
+
+### MCP Apps에서 공개 공지 검색
+
+```sh
+npm run mcp:host -w @frontend-kit/admin
+```
+
+터미널의 로컬 주소를 열고 **고객센터**를 검색해 보세요. 제목을 누르면 같은 화면에서 본문을 읽을 수 있습니다. 호스트는 임시 공개 API를 함께 실행하며 종료하면 데이터가 사라집니다. [MCP 서버와 호스트 안내](apps/admin/mcp/README.md)에서 실행 중인 Admin API 연결법과 두 조회 도구의 입력을 확인하세요.
 
 ## Starter 실행
 
@@ -65,9 +132,231 @@ npm run dev
 
 `http://localhost:3000`에서 인증·API 서버 없이 시작 화면을 볼 수 있습니다. `apps/starter/src/views/home/ui/HomeView.tsx`에서 첫 화면을 수정합니다. 빌드한 Starter는 `npm start`로 실행합니다.
 
+### 공지 알림과 수신 조건
+
+첫 화면의 **공지 알림** 또는 [알림 화면](http://localhost:3000/live)을 여세요. 별도 설정이 없으면 예시 공지 두 건이 5초 간격으로 도착합니다. **받을 공지**에서 제목 조건을 선택하고 ‘점검’을 저장하세요. 설정은 현재 탭에서만 유지됩니다.
+
+- 서버에 `APP_API_URL`을 지정하면 공개 공지 첫 페이지를 연결마다 5초 간격으로 확인합니다. 수정하거나 게시를 취소하면 열린 화면에 반영됩니다. 조회에 실패하면 이전 내용을 숨기고 재시도합니다.
+- `/api/live`는 서버 전송 이벤트(SSE)로 최신 목록을 전달합니다. 재연결하면 그 시점의 목록으로 동기화합니다. 연결이 끊긴 동안의 변경 이력과 기기 푸시는 제공하지 않습니다.
+- `LIVE_NOTIFICATIONS=false`는 스트림을, `LIVE_PREFERENCES=false`는 조건 설정 폼을 끕니다. 두 값은 서버에서 읽습니다. 생략하거나 `true`로 설정하면 켜지고 그 밖의 값은 해당 기능만 차단합니다. 설정을 바꾸면 서버를 다시 시작하세요.
+- 폼은 [수신 조건 정의](apps/starter/src/views/live/config/preferences.json)를 읽어 필드와 표시 조건을 정합니다. 단어 길이 제한을 바꾸면 저장된 값도 다시 검증합니다.
+
 ## 새 서비스 생성
 
-루트에서 `npm ci`를 마친 뒤 원하는 템플릿과 새 디렉터리 경로를 지정합니다. 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
+Node와 npm을 준비한 뒤 저장소 루트에서 아래 명령을 실행하세요. 이 경로는 전체 워크스페이스를 설치하기 전에도 사용할 수 있습니다.
+
+```bash
+npm run create
+```
+
+1. 앱 이름과 상위 폴더를 입력하세요. 기본 상위 폴더는 이 저장소의 바깥인 `..`입니다.
+2. 웹 서비스, 관리자 또는 모바일 중 하나를 고르고 추천 설정이나 직접 설정을 선택하세요. [저장한 프리셋](#기존-앱-관리와-설정-재사용)을 불러올 수도 있습니다. 방향키로 이동하고 복수 선택은 Space, 확정은 Enter를 사용하세요.
+3. 필요한 개발 도구와 설치 여부를 확인하세요. 설정을 수정하거나 취소할 수 있습니다. 최종 확인 전에는 앱 폴더를 만들지 않습니다.
+4. 생성한 폴더로 이동하세요. 설치를 생략했다면 `npm ci`를 실행하고, 개발 서버는 `npm run dev`로 시작하세요.
+
+`npm run setup`은 킷을 개발할 때 사용하는 전체 저장소 설치 명령입니다. CI에서는 아래처럼 경로와 `--template`을 전달하세요. 기본은 파일만 생성하며 `--install`을 붙이면 생성 앱에서 `npm ci`를 실행합니다. 설치 실패 후에는 같은 앱 폴더에서 `npm ci`를 다시 실행하세요. `--dry-run`은 선택과 환경을 먼저 보여 주고 `npm run create -- --help`는 옵션 목록을 출력합니다.
+
+- Next.js와 Admin에서 `--style tailwind`(기본), `--style css-modules`, `--style scss` 중 하나를 선택합니다. 모듈 방식을 고르면 각 컴포넌트 옆에 스타일 파일이 생기고 Tailwind 설정이 빠집니다. SCSS를 선택한 앱에만 Sass가 설치됩니다.
+- `--ui kit`는 기본 공통 UI를 유지합니다. `--ui none`을 고르면 컴포넌트를 앱의 `src/shared/ui/controls`에서 관리합니다. 두 방식 모두 세 가지 스타일을 지원합니다.
+- `--style tailwind`에서 `--ui shadcn`은 Radix 기반 shadcn/ui 소스와 `components.json`을, `--ui mui`는 Material UI와 스타일 설정을 연결합니다. 두 구성 모두 예제 화면에서 버튼, 입력, 대화상자를 사용합니다.
+- 같은 Tailwind 구성에서 `--ui antd`는 Ant Design의 컴포넌트와 테마, 제어 입력을, `--ui base`는 Base UI의 스타일 없는 컴포넌트에 킷의 토큰과 초점 스타일을 연결합니다.
+- Next.js에서는 기본 Turbopack과 `--bundler webpack` 중 선택합니다.
+- 모바일에서는 `--style stylesheet`(기본), `nativewind`, `uniwind`와 `--ui kit`(기본), `paper`, `reusables`, `none`을 고릅니다. React Native Reusables는 NativeWind 또는 Uniwind와 사용하세요. 나머지 UI는 세 스타일과 모두 호환됩니다.
+- 모바일은 `--platforms ios,android`, `--display-name`, `--bundle-id`, `--android-package`, `--scheme`으로 구성합니다. 배포 전 예시 식별자를 실제 등록한 값으로 변경하세요.
+- `--delivery xcode,gradle,fastlane,eas`에서 사용할 도구를 쉼표로 연결합니다. Xcode는 iOS, Gradle은 Android에서만 선택할 수 있습니다. EAS는 `--eas local,cloud`로 두 환경을 같이 준비할 수 있고 기본은 클라우드입니다. [EAS 로컬 빌드](https://docs.expo.dev/build-reference/local-builds/)로 iOS를 빌드할 때는 Fastlane이 필요합니다.
+- `fastlane`을 고르면 배포 도구 버전을 고정한 Gemfile과 플랫폼별 Fastfile을 추가합니다. 앱의 `bundle install`과 `npm run fastlane:ios:build` 등은 생성 후 실행하세요. `beta`와 `release`는 명시한 산출물만 전송하고 자동 심사 요청 및 공개는 하지 않습니다. EAS 로컬 단독 선택 시 별도의 Fastfile은 만들지 않습니다.
+- 필요한 도구는 진단만 합니다. 빌드, 업로드 및 공개는 앱 생성 시 실행되지 않습니다. 전용 명령과 자격 정보 준비 방법은 생성한 README에 있습니다.
+
+```bash
+npm run create -- ../phone --template mobile --platforms ios \
+  --delivery xcode,fastlane,eas --eas local,cloud --bundle-id com.example.phone \
+  --display-name '모바일 서비스' --scheme myphone --dry-run
+
+npm run create -- ../shop --template next --bundler webpack --style scss
+npm run create -- ../console --template admin --style css-modules --ui none
+npm run create -- ../store --template next --ui shadcn
+npm run create -- ../ops --template admin --ui mui
+npm run create -- ../office --template admin --ui antd
+npm run create -- ../portal --template next --ui base --a2ui
+```
+
+독립 프로젝트는 아래처럼 저장소 밖에 생성하세요. `apps/*`나 `packages/*` 안에 만들면 npm이 상위 워크스페이스의 잠금 파일을 사용할 수 있습니다.
+
+### 로컬 패키지로 npm create 확인하기
+
+저장소 밖에서 생성 명령을 미리 사용하려면 아래 순서로 비공개 패키지를 설치하세요. `frontend-kit-preview`는 이 임시 폴더에서만 사용하는 이름입니다. 공개된 패키지를 받지 않도록 설치와 실행에 `--offline`을 유지하세요.
+
+```sh
+preview=$(mktemp -d)
+npm run pack:initializer -- "$preview"
+cd "$preview"
+mkdir runner
+cd runner
+printf '%s\n' '{"private":true}' > package.json
+npm install --offline --ignore-scripts --no-save --no-package-lock ../create-frontend-kit-preview-1.0.0.tgz
+npm create --offline frontend-kit-preview -- ../demo --template next
+npm exec --offline -- frontend-kit doctor ../demo
+```
+
+마지막 명령으로 필수 파일과 잠금 파일을 확인합니다. 관리자와 모바일은 새 경로와 함께 `--template admin` 또는 `--template mobile`을 사용하세요. `npm create --offline frontend-kit-preview`만 실행하면 대화형으로 선택할 수 있습니다. 오프라인의 기본값은 **나중에 설치**입니다. 예제 앱은 임시 폴더에 만들어지므로 계속 개발할 때는 처음부터 보관할 경로를 지정하세요.
+
+앱 의존성은 초기화 패키지에 포함되지 않습니다. 네트워크를 사용할 수 있을 때 위 예제의 `runner`에서 다음 명령을 실행하세요.
+
+```sh
+cd ../demo
+npm ci
+npm run dev
+```
+
+### 여러 기능을 함께 설치하기
+
+`npm run create`에서 **직접 설정 → 추가 기능**으로 이동한 뒤 필요한 항목을 Space로 선택하고 Enter로 확정하세요. 추천 설정으로 만들면 아래 화면과 전용 SDK는 설치하지 않습니다. Admin의 공개 공지와 게시된 공지 홈 읽기 API는 기본 제공됩니다.
+
+| 옵션 | 사용할 수 있는 앱 | 생성 후 확인할 위치 |
+| --- | --- | --- |
+| `--notices` | Next.js, 모바일 | [공지 목록과 상세](#조회-전용-계정과-공개-공지) |
+| `--board` | Next.js, 모바일 | `/board`에서 공지 홈과 목록·상세를 함께 사용합니다. `--notices`가 포함됩니다. |
+| `--builder` | Admin | [공지 홈 편집과 버전 복원](#공지-홈-편집과-버전-복원)에서 `/board`를 엽니다. |
+| `--mcp` | Admin | [MCP 도구와 로컬 호스트](#mcp-apps에서-공개-공지-검색)를 `npm run mcp:host`로 실행합니다. |
+| `--a2ui` | Next.js, Admin | `/a2ui`에서 [게시글을 검색](#a2ui-게시글-검색)합니다. |
+| `--assistant` | Next.js | `/assistant`에서 [공지 초안을 검토](#ag-ui로-공지-초안-검토)합니다. |
+| `--openui` | Next.js | `/openui`에서 [OpenUI와 A2UI를 비교](#openui와-a2ui-비교)합니다. |
+| `--live` | Next.js | `/live`에서 [공지 알림과 수신 조건](#공지-알림과-수신-조건)을 설정합니다. 목록과 상세는 필요할 때 따로 선택하세요. |
+
+다음 예시는 공지를 편집하는 관리자와 같은 구성을 읽는 웹·모바일 앱을 만듭니다.
+
+```sh
+npm run create -- ../notice-admin --template admin --builder --mcp --a2ui
+npm run create -- ../notice-web --template next --board --live --assistant --openui
+npm run create -- ../notice-app --template mobile --board
+```
+
+각 폴더에서 `npm ci`를 실행하세요. 먼저 관리자 앱을 API 모드로 시작하고 [웹과 모바일의 서버 주소](#조회-전용-계정과-공개-공지)를 설정하세요. 관리자가 새 구성을 게시한 뒤 두 앱에서 **공지 홈 → 새로고침**으로 결과를 확인할 수 있습니다. `--assistant`와 `--openui`는 A2UI SDK를 공유합니다. 게시글 검색 메뉴가 필요하면 `--a2ui`도 선택하세요.
+
+### 기존 앱 관리와 설정 재사용
+
+생성한 앱에는 선택한 설정을 기록한 `.frontend-kit.json`이 있습니다. 이 파일도 앱과 함께 버전 관리하세요. 아래 명령은 킷 저장소에서 실행합니다. 압축 패키지에서는 `npm run kit --` 부분을 `frontend-kit`으로 바꾸세요.
+
+```sh
+npm run create -- ../events --template next --style scss
+npm run kit -- doctor ../events
+npm run kit -- add ../events a2ui --dry-run
+npm run kit -- add ../events a2ui
+npm run kit -- preset save ../events ../team.json
+npm run create -- ../support --preset ../team.json
+```
+
+- `doctor`는 필요한 도구와 선택한 스타일·UI·배포 파일, 앱의 패키지와 잠금 파일을 확인합니다. 실패하면 항목 앞에 `!`를 표시하고 종료 코드 1을 반환합니다. 설치 전 `node_modules`가 없는 상태는 안내만 합니다. 앱의 스크립트나 설치 명령을 실행하지 않습니다.
+- `add`에는 [선택 기능](#여러-기능을-함께-설치하기)이나 모바일 빌드 도구를 앞의 `--` 없이 쉼표로 연결하세요. 예를 들어 `npm run kit -- add ../events board,live,assistant --dry-run`으로 추가할 화면과 변경 파일을 확인하고 `--dry-run`을 빼고 적용합니다. 패키지 잠금이 바뀌면 앱 폴더에서 `npm ci`를 실행하세요.
+- `preset save`는 새 JSON 파일에 앱 종류와 재사용할 선택만 저장합니다. 경로·이름·URL 스킴·플랫폼 식별자·설치 여부와 환경 파일은 포함하지 않습니다. 대화형으로 만들려면 `npm run create`에서 **저장한 프리셋 불러오기**를 선택하세요.
+
+CI나 에이전트에서 진단할 때는 `--json`을 붙이세요. npm이 명령을 함께 출력하지 않도록 `--silent`를 사용합니다.
+
+```sh
+npm run --silent kit -- doctor ../events --json
+```
+
+표준 출력에 JSON 한 줄이 나옵니다. `version`은 `1`, `template`은 앱 종류, `ok`는 전체 통과 여부입니다. `checks`의 각 항목에서 `id`와 `status`(`pass`, `fail`, `info`)를 읽으세요. `fail`이 하나라도 있으면 종료 코드가 1입니다. `label`과 선택 항목인 `hint`는 사람이 읽는 안내입니다.
+
+- `env.`로 시작하는 항목은 이 컴퓨터에서 확인한 개발 도구입니다. 예를 들어 `env.xcode`가 실패하면 iOS를 빌드할 환경을 확인하세요.
+- `project.files`, `project.dependencies`, `project.scripts`가 실패하면 `items`에 복구할 상대 경로, 패키지 또는 명령 이름이 나옵니다. `project.modules`가 `info`이면 아직 의존성을 설치하지 않은 상태입니다.
+- 인자 오류(`doctor.usage`)나 생성 기록 오류(`project.metadata`)는 `template`이 `null`입니다. 앱 경로·이름·모바일 식별자·스크립트 본문은 보고서에 포함하지 않습니다.
+
+파일 변경 계획은 `create`, `add`, `adopt`에 `--dry-run --json`을 붙여 확인하세요. 예를 들어 새 앱의 파일과 기존 앱에 기능을 추가할 때의 변경 범위를 따로 확인할 수 있습니다.
+
+```sh
+npm run --silent create -- ../preview --template next --board --dry-run --json
+npm run --silent kit -- add ../events live --dry-run --json
+```
+
+성공한 계획에는 `version`(`1`), `command`, `ok`, `template`, `files`, `requiresInstall`이 있습니다. `files`의 `path`는 앱 기준 상대 경로이고 `action`은 `create` 또는 `update`입니다. 이미 적용한 내용은 목록에 나오지 않습니다. `requiresInstall`은 잠금 파일을 생성하거나 변경해 적용 후 `npm ci`가 필요한지 나타냅니다.
+
+미리보기 중에는 앱 파일을 쓰거나 설치하지 않습니다. `--dry-run`을 빠뜨리거나 `--install`을 함께 지정하면 `plan.usage`로 종료합니다. 다른 오류도 종료 코드 1과 `ok: false`를 반환합니다. `issue`가 `plan.input`이면 경로와 옵션·생성 기록, `plan.template`이면 템플릿 준비, `plan.conflict`이면 기존 파일을 확인하세요. 자세한 설명은 `--dry-run`을 유지하고 `--json`만 빼서 확인합니다. 계획은 실행 시점의 파일을 기준으로 하므로 적용할 때도 원본을 다시 확인합니다.
+
+모바일 도구는 여러 개를 함께 추가할 수 있습니다. EAS 모드도 기존 선택과 합칩니다. 앱의 표시 이름과 식별자는 새 앱을 만들 때 지정하세요.
+
+```sh
+npm run create -- ../field-app --template mobile --platforms ios --delivery xcode
+npm run kit -- add ../field-app fastlane,eas --eas local,cloud
+npm run kit -- preset save ../field-app ../ios-team.json
+npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example.fieldtwo
+```
+
+생성 기록이 없는 이전 앱은 `npm run kit -- adopt ../my-service --template next --dry-run`에 원래 생성 옵션을 붙이세요. 현재 킷으로 만든 `package.json`, `package-lock.json`, `.nvmrc`와 모바일의 `app.json`이 일치하고 선택 기능의 진입 파일이 모두 확인되면 `--dry-run`을 빼고 생성 기록만 추가할 수 있습니다.
+
+공개 공지를 사용하는 Next.js 앱은 `src/shared/lib/api.ts`, Admin은 `src/app/api/index.ts`가 필요합니다. `doctor`, `add`, `adopt`에서 누락된 경로가 나오면 원래 파일을 복구한 뒤 다시 실행하세요.
+
+직전 공지 예제 버전(`70d4b11`)의 기본 설정이 남아 있으면 `add`는 공지 코드와 경계 설정도 갱신합니다. Base UI를 쓰면 WebKit에서 대화상자의 초점 이동 방향을 읽을 수 있도록 `vendor/ui/src/Dialog.tsx`도 갱신합니다. 변경할 파일에 직접 수정한 내용이 있으면 적용 전에 멈춥니다.
+
+기존 Webpack 또는 Admin 앱에 A2UI 호환 파일이 없으면 `npm run kit -- add ../my-service a2ui --dry-run`으로 번들러 설정과 함께 추가할 파일을 확인하세요.
+
+`doctor`와 `add`는 실행 중인 킷의 템플릿을 기준으로 검사합니다. 예를 들어 공개 공지 API가 추가되기 전에 만든 Admin은 `@frontend-kit/core`가 없어 검사에서 멈춥니다. 모바일 빌드 도구를 더할 때는 새 도구가 함께 쓰는 `scripts/delivery.mjs`, `scripts/check-native.mjs`, `scripts/release.gradle`도 현재 킷의 원본과 같아야 합니다. 이때는 앱을 만든 버전의 CLI를 사용하세요. 새 템플릿으로 옮기려면 생성 기록이 있는 앱에서 `preset save`로 설정을 저장하고 위 예시처럼 **새 폴더**에 생성해 변경점을 비교하세요. 프리셋에는 기존 앱에서 직접 수정한 코드가 포함되지 않습니다.
+
+기능 추가 중에는 대상 앱에서 다른 작업을 잠시 멈추세요. CLI는 필요한 파일을 모두 검사한 다음 기존 파일을 임시로 보관하고 한 파일씩 교체합니다. 생성 명령과 겹치지 않는 npm 스크립트는 유지합니다. 수정할 파일에 다른 편집 내용이 있거나 링크·경로 충돌이 있으면 중단합니다. 이런 경우 같은 설정의 새 앱을 별도 폴더에 생성해 변경점을 비교하세요. 하드 링크를 지원하는 볼륨이 필요합니다. 오류가 나면 쓴 파일을 되돌리고, 다른 편집이 감지되면 원본 보관 위치를 알려 줍니다. 프로세스를 강제로 종료했다면 앱 안에 남은 `.frontend-kit-…` 폴더에서 `.original`로 끝나는 파일을 확인한 다음 재시도하세요. 원본 이름의 `/`는 `%2F`로 표시됩니다.
+
+### A2UI 게시글 검색
+
+`npm run demo`로 실행한 Playground 또는 `--a2ui`를 선택해 생성한 앱에서 `/a2ui` 페이지를 여세요. 제목에 ‘배포’를 입력하고 분류를 ‘개발’로 바꾼 뒤 검색하면 한 건이 표시됩니다. **A2UI 메시지와 이벤트 보기**를 펼쳐 처음 화면을 만든 JSON과 검색 이벤트, 응답을 비교할 수 있습니다.
+
+이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
+
+A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
+
+### AG-UI로 공지 초안 검토
+
+Playground의 **공지 초안** 메뉴에서 원본을 고르고 **초안 작성**을 누르세요. 모의 에이전트가 검토를 요청하면 제목과 본문을 수정하고 A2UI 미리보기를 확인하세요. **승인하고 초안 저장**을 눌러야 현재 탭에 저장됩니다. 새로고침해도 유지되며 탭을 닫으면 사라집니다. 공지 서버에는 전송하지 않습니다.
+
+저장에 실패하면 초안이 화면에 남습니다. **다시 저장**을 누르거나 내용을 복사하세요. **저장하지 않은 초안 버리기**에서 취소하면 검토한 내용이 유지됩니다. 버리기를 확정하거나 페이지를 새로고침하면 저장하지 못한 내용은 사라집니다.
+
+**작성 중단**, **거절**, **오류 재현**을 시도한 다음 **AG-UI 실행 기록**을 펼쳐 보세요. [모의 응답](apps/playground/src/views/assistant/api/mockAgent.ts)을 브라우저에서 생성하므로 외부 모델과 계정 없이 실행할 수 있습니다.
+
+#### 선택 사항 · 로컬 모델로 초안 작성
+
+같은 화면에서 로컬 Ollama가 만든 공지를 검토할 수 있습니다. `ollama list`에서 `gemma3:4b` 또는 `qwen2.5:7b`를 먼저 확인하세요. 아래는 로컬 모델을 이미 설치한 경우의 예입니다. 데모가 모델을 내려받거나 실행 중인 서버 설정을 바꾸지는 않습니다.
+
+1. 별도 터미널에서 [클라우드 기능을 끈 Ollama](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)를 실행하세요. 사용하지 않는 포트를 고르세요.
+   ```sh
+   OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11435 ollama serve
+   ```
+2. 킷 루트에서 모델과 포트를 지정하세요. `--ollama-port`를 생략하면 `11434`를 사용합니다.
+   ```sh
+   npm run demo -- --port 3100 --draft-model gemma3:4b --ollama-port 11435
+   ```
+3. [공지 초안 도우미](http://127.0.0.1:3100/assistant)에서 모델 이름과 원본을 확인하고 **초안 작성**을 누르세요. 브라우저는 원문 번호만 보내고 개발 서버가 내장 예시의 제목과 본문 한 건을 로컬 모델에 보냅니다. 모델 응답과 원문을 대조하세요. 편집한 값과 승인·거절은 탭에서 처리합니다. **오류 재현**에는 모델을 사용하지 않습니다.
+
+한 번에 한 건만 요청할 수 있습니다. 실행 중단 시 추론 요청을 취소하고 늦은 응답을 버립니다. 서버가 꺼져 있거나 모델을 확인할 수 없을 때, 60초 안에 끝나지 않을 때, [응답 형식](https://docs.ollama.com/capabilities/structured-outputs)이 다를 때는 초안을 열지 않습니다. 모델과 포트를 확인한 뒤 다시 시도하세요. `Ctrl+C`로 직접 시작한 두 서버를 종료할 수 있습니다.
+
+기본 `npm run demo`와 프로덕션 빌드에서는 모의 실행을 사용합니다. `--assistant`를 선택한 독립 Next.js 앱은 생성된 README의 **공지 초안**에서 개발 서버 실행 예를 확인하세요.
+
+### OpenUI와 A2UI 비교
+
+Playground의 **OpenUI** 메뉴를 열면 같은 글 세 건을 150ms마다 64바이트씩 보냅니다. 표에서 두 형식의 UTF-8 크기와 첫 글·전체 글이 보일 때까지의 시간을 확인하세요. 제목을 눌러 본문을 연 다음 **측정 방법과 입력 원문**을 펼치면 각 형식의 입력과 이벤트를 볼 수 있습니다.
+
+- **중단**은 현재 상태를 유지합니다. **다시 실행**으로 처음부터 시작하거나 **오류 재현**으로 허용하지 않은 삭제 요청이 차단되는지 확인하세요.
+- 시간은 모의 전송과 현재 브라우저의 처리 시간을 포함합니다. 외부 모델 호출과 실제 네트워크는 측정하지 않습니다.
+- 지정한 npm 버전과 저장소의 `allowScripts` 설정을 사용하세요. 이 설정은 OpenUI의 설치 통계 스크립트를 차단합니다. 예제는 개발자 도구를 외부에서 불러오지 않습니다.
+
+### Expo 모바일 앱
+
+로컬 iOS 빌드를 선택하면 생성 전과 `doctor`에서 활성 Xcode의 iOS SDK와 초기 설정 상태를 확인합니다. 경고가 표시되면 Xcode 앱에서 구성 요소를 확인하고 **Settings → Locations → Command Line Tools**에 사용할 Xcode를 지정하세요. 진단 과정에서는 구성 요소를 설치하거나 라이선스에 동의하지 않습니다.
+
+```sh
+npm run create -- ../field --template mobile --style nativewind --ui reusables
+npm run create -- ../staff --template mobile --style uniwind --ui paper \
+  --delivery xcode,gradle,fastlane,eas --eas local,cloud
+```
+
+StyleSheet는 React Native 기본 스타일을 씁니다. NativeWind는 Tailwind CSS 3, Uniwind는 Tailwind CSS 4 기반으로 Metro에서 스타일을 변환합니다. `paper`는 React Native Paper의 테마와 입력 요소를, `reusables`는 앱에 맞춘 React Native Reusables 버튼과 입력 소스를 사용합니다. `none`은 앱의 `src/shared/ui/controls`에 기본 컨트롤을 둡니다.
+
+```bash
+npm run create -- ../my-mobile --template mobile
+cd ../my-mobile
+npm ci
+npm run doctor
+npm run dev
+```
+
+생성 명령은 프로젝트 이름과 Expo 식별자를 새 경로에 맞추고, 앱 아이콘처럼 텍스트가 아닌 파일의 원본 바이트를 보존합니다. [모바일 프로젝트 안내](packages/cli/template-assets/mobile/README.md)에서 파일 위치와 검증 절차를 확인하세요.
 
 ### 회원·게시글 백오피스
 
@@ -89,17 +378,18 @@ npm ci
 npm run dev
 ```
 
-생성한 앱은 자기 `package-lock.json`과 `vendor/`의 UI·ESLint·TypeScript 설정으로 설치됩니다. 공통 패키지의 소스는 생성 시점의 킷을 기준으로 조립되므로 이후에는 생성 앱에서 직접 수정하고 독립적으로 버전 관리합니다. CLI는 기존 경로나 심볼릭 링크를 덮어쓰지 않습니다.
+생성한 앱은 자기 `package-lock.json`과 `vendor/`의 UI·ESLint·TypeScript 설정으로 설치됩니다. 공통 패키지의 소스는 생성 시점의 킷을 기준으로 조립되므로 이후에는 생성 앱에서 직접 수정하고 독립적으로 버전 관리합니다. `create`는 기존 경로나 심볼릭 링크를 덮어쓰지 않습니다.
 
 CLI를 패키징하여 다른 환경에 전달하려면 `npm pack -w @frontend-kit/cli`로 만든 tarball을 사용합니다. 패키징 과정은 현재 잠금 버전으로 독립 템플릿을 조립합니다. 완성된 파일을 `packages/cli/template.json`으로 연결합니다. 연결 직후 중단되어 전용 `.pack-…` 디렉터리에 임시 이름까지 남아도 다시 실행할 수 있습니다.
 
-하드 링크를 지원하지 않는 볼륨에서는 별도 Node.js 프로세스가 새 파일에 복사합니다. 패키징이 중단되면 같은 조립본으로 다시 실행하세요. 이전 단일 템플릿을 복사하다 중단된 경우에도 복구 원본이 현재 Next 템플릿과 일치하면 부분 파일을 보관하고 두 템플릿을 함께 패키징합니다. 새 파일은 추가 모드로만 씁니다. 중단된 파일은 파일 번호와 조립본을 대조해 별도로 보관하고 위치를 출력합니다. 복사 프로세스까지 강제로 종료되어 파일 번호를 기록하지 못했거나, 내용이 다르거나, 다른 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
+하드 링크를 지원하지 않는 볼륨에서는 별도 Node.js 프로세스가 새 파일에 복사합니다. 패키징이 중단되면 같은 조립본으로 다시 실행하세요. 이전 형식의 조립본도 현재 템플릿과 일치하는지 확인합니다. 새 파일은 추가 모드로만 씁니다. 중단된 파일은 파일 번호와 조립본을 대조해 별도로 보관하고 위치를 출력합니다. 복사 프로세스까지 강제로 종료되어 파일 번호를 기록하지 못했거나, 내용이 다르거나, 다른 링크이면 원본을 보존하고 중단합니다. 파일을 다른 곳에 보관한 뒤 다시 실행하세요.
 
 패키징 중에는 생성 경로를 동시에 편집하지 마세요. 충돌이 확인되면 패키징을 멈춥니다. 쓰기 직전의 편집분을 분리할 때는 합쳐진 파일도 별도로 보관합니다. 파일이 더 짧아져 쓰기 순서를 확인해야 하면 Linux에서는 열린 파일의 위치 정보를, macOS에서는 설치된 경우에만 시스템 Perl을 사용합니다. 위치를 확인할 수 없고 어느 부분이 편집본인지 불분명하면 파일을 그대로 남깁니다. FAT32처럼 파일 번호를 재사용하고 시각 정밀도가 낮은 환경에서는 새 파일의 번호와 생성 시각, 내용까지 중단된 파일과 같으면 구분할 수 없습니다. 이런 부분 파일도 삭제하지 않고 표시된 경로에 보관합니다.
 
 ```bash
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-service --template next
 npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-admin --template admin
+npm exec --package ./frontend-kit-cli-1.0.0.tgz -- frontend-kit create ../my-mobile --template mobile
 ```
 
 ## Playground 데모
@@ -159,10 +449,16 @@ docker compose --env-file apps/playground/.env up --build
 | `apps/starter` | Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4, TanStack Query, React Hook Form 7 · Zod 4, Jest 30 · RTL · MSW |
 | `apps/playground` | 위 공통 스택과 NextAuth 5 beta · Toast UI Editor · Express Mock API |
 | `apps/admin` | React 19 · Vite 8 · React Router 8 · Tailwind CSS 4 · Lucide · TanStack Table 9 · React Hook Form 7 · Zod 4 · React Markdown · remark-gfm · Jest 30 · RTL · Playwright |
-| `packages/ui` | `@frontend-kit/ui` Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
-| `packages/eslint-config` | 기본·웹 React·Next.js·FSD 및 워크스페이스 경계 설정 |
-| `packages/typescript-config` | 기본·웹 React·Next.js·Node TypeScript 설정 |
-| `packages/cli` | Starter 또는 Admin과 필요한 공통 패키지로 독립 앱 생성 |
+| `apps/mobile` | Expo SDK 58 · Expo Router · React Native 0.88 · React Hook Form 7 · Zod 4 · Jest 30 · React Native Testing Library |
+| `packages/core` | Starter와 Mobile의 서비스 이름 스키마와 기본값 |
+| `packages/tokens` | 웹 CSS와 네이티브 컴포넌트가 공유하는 라이트·다크 팔레트 |
+| `packages/ui` | 웹용 Button, Input, Dialog, ConfirmDialog, toast, Toaster, Spinner 및 공통 스타일 |
+| `packages/ui-native` | 네이티브 버튼, 입력, 체크박스, 확인창, 알림, 로딩 표시와 테마 훅 |
+| `packages/eslint-config` | 기본·웹 React·네이티브·Next.js·FSD 및 워크스페이스 경계 설정 |
+| `packages/typescript-config` | 기본·웹 React·네이티브·Next.js·Node TypeScript 설정 |
+| `packages/cli` | `next`, `admin`, `mobile`별 소스와 독립 잠금 파일 생성 |
+
+웹은 React와 React DOM 19.3.1을 사용합니다. 모바일은 [Expo SDK 58의 호환 버전](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)인 React 19.3.0과 React Native 0.88.2를 사용합니다. 앱마다 하나의 React를 사용하도록 모노레포 설치와 앱별 테스트 설정을 맞췄습니다.
 
 각 앱의 `src/`에서 FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. 패키지 공개 API는 `package.json`의 `exports`를 기준으로 합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요.
 
@@ -218,9 +514,17 @@ Express 개발 서버와 Jest는 계정 API에 같은 MSW 핸들러를 사용합
 
 ## CI 계약
 
-GitHub Actions의 `build.yml`은 `.nvmrc`에 지정된 Node.js에서 `npm ci` 후 전체 의존성 감사·타입·ESLint·Prettier·테스트(커버리지 60%)·세 앱의 프로덕션 빌드를 검증합니다. Admin의 두 모드를 Chromium에서 확인합니다. 로컬 CLI와 패키징한 CLI로 저장소 밖에 `next`와 `admin`을 각각 생성하고 파일 일치 여부와 독립 앱의 품질 검사를 확인합니다. 루트 설명과 일반 문서만 변경한 PR은 검사를 생략하고 생성에 쓰이는 규칙·템플릿 변경은 검사합니다.
+GitHub Actions의 `build.yml`은 Node 24.7.0, 최신 24.x, `.nvmrc`의 26에서 npm 11.20.0으로 검사합니다. 버전마다 워크스페이스와 독립 프로젝트를 따로 검증합니다.
 
-`cli-recovery.yml`은 CLI·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 디렉터리에 하드 링크를 시도해 실패를 유도하고 두 템플릿의 잠금 파일 구간에서 각각 복사를 중단합니다. 재시도 후 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다. 로그의 복구 경로는 검사 후 삭제하는 임시 폴더 기준입니다.
+- 워크스페이스는 전체 의존성 감사·타입·ESLint·Prettier·테스트·Expo 진단·웹 빌드·모바일 번들을 검사합니다. Admin의 두 모드와 공개 공지 계약, 웹과 모바일의 조회 결과도 확인합니다.
+- 로컬 CLI와 패키징한 CLI로 `next`, `admin`, `mobile`을 생성해 파일을 대조하고 각 독립 앱의 품질 검사를 실행합니다.
+- `npm run test:initializer`는 빈 캐시로 [로컬 초기화 패키지](#로컬-패키지로-npm-create-확인하기)를 설치하고 생성 파일의 내용과 실행 권한, 각 앱의 오프라인 설치 계획을 비교합니다.
+- A2UI를 켠 Next.js와 Admin, NativeWind와 Uniwind를 고른 모바일 프로젝트도 각각 패키지와 대조하고 오프라인 설치 계획과 잠금 파일을 검사합니다.
+- 저장소와 압축 CLI의 `add` 적용 전후, 반복 실행, 저장한 프리셋으로 생성한 앱을 대조합니다.
+- 기본 Node 환경에서 생성한 웹 앱 네 가지를 Chromium으로 검사하고 초기 번들 크기를 작업 요약에 기록합니다.
+- 루트 설명과 일반 문서만 변경한 PR은 앱 검사를 생략하고, 생성에 쓰이는 규칙과 템플릿이 변경되면 검사합니다.
+
+`cli-recovery.yml`은 CLI·모바일 자산·루트 패키지·Node 버전·해당 워크플로가 바뀐 PR에서 Windows 파일 복구를 확인합니다. 로컬에서는 `npm run test:recovery -w @frontend-kit/cli`로 같은 검사를 실행하세요. 임시 폴더에서 세 템플릿의 복사를 중단한 뒤 재시도해 원본과 보관본의 바이트, 복사 도중 교체한 사용자 파일의 보존 여부를 확인합니다.
 
 `pr-policy.yml`은 브랜치 이름과 PR 제목을 검사합니다. CodeQL은 GitHub default setup으로 유지합니다.
 
@@ -230,10 +534,12 @@ Dependabot은 npm과 GitHub Actions를 월간 확인하고 minor·patch 업데�
 
 ```bash
 npm audit
+npm run check:notices
 npm run tsc
 npm run lint
 npm run prettier
 npm test -- --coverage --runInBand
+npm run doctor:mobile
 npm run build
 ```
 
@@ -243,7 +549,28 @@ npm run build
 npm run build:admin:api
 npm exec -w @frontend-kit/admin -- playwright install chromium firefox webkit
 npm run test:admin:browser
+npm run test:notices
+npm run test:surfaces
+npm run test:mcp -w @frontend-kit/admin
 ```
+
+`npm run test:surfaces`는 빌드한 Playground에서 초안 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구를 확인합니다. Starter에서는 공지 필터와 수신 중단·재연결을 검사합니다.
+
+`npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과와 공지 홈의 표시 순서를 대조합니다. 열린 알림 화면에도 변경이 반영되는지 확인합니다. 기기별 화면과 제스처는 별도로 확인하세요.
+
+독립 웹 앱의 화면 회귀와 초기 번들 크기는 아래 명령으로 확인하세요. 각 명령이 새 임시 폴더에서 앱을 생성하고 설치·감사·빌드한 뒤 브라우저를 열어 검사합니다. 실행을 마치면 해당 폴더를 정리합니다.
+
+```sh
+npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+npm run test:generated
+npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
+npm run test:generated -- --all --notices
+npm run --silent test:generated -- --all --json > generated-results.json
+```
+
+기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+
+크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 

@@ -1,0 +1,9 @@
+{
+  "extends": "@frontend-kit/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "rootDir": ".",
+    "types": ["node", "jest"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

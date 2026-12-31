@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "26.x",
+    "node": "^24.7.0 || ^26.0.0",
     "npm": "11.20.x"
   },
   "exports": {
     "./base.json": "./base.json",
     "./react.json": "./react.json",
+    "./native.json": "./native.json",
     "./next.json": "./next.json",
     "./node.json": "./node.json"
   },
