@@ -31,6 +31,8 @@ const style = request('stylesheet', '/app.css', css);
 
 function createPage(requests, onReady) {
   const page = new EventEmitter();
+  page.route = jest.fn();
+  page.unroute = jest.fn();
   page.goto = jest.fn(async () => {
     for (const item of requests) page.emit('request', item);
     return response(200);
@@ -82,6 +84,55 @@ test('Starter는 서비스 이름 입력이 표시될 때까지 첫 화면의 �
   expect(page.locator).toHaveBeenCalledWith('#project-name');
   expect(result.js.count).toBe(1);
   expect(result.css.count).toBe(1);
+});
+
+function route(headers, type = 'fetch') {
+  return {
+    request: () => ({ resourceType: () => type, headers: () => headers }),
+    fallback: jest.fn(),
+  };
+}
+
+test.each(['next-router-prefetch', 'next-router-segment-prefetch'])(
+  '%s 요청은 초기 수집을 끝낸 뒤 기존 요청 검사로 넘긴다',
+  async header => {
+    const prefetch = route({ [header]: '1' });
+    const normal = route({ rsc: '1' });
+    const asset = route({ [header]: '1' }, 'script');
+    let resumed;
+    const page = createPage([script, style], async current => {
+      const [pattern, handle] = current.route.mock.calls[0];
+      expect(pattern).toBe('http://localhost:4321/**');
+      prefetch.fallback.mockImplementation(() =>
+        current.emit('request', request('script', '/other-page.js', js))
+      );
+      resumed = handle(prefetch);
+      await handle(normal);
+      await handle(asset);
+      expect(normal.fallback).toHaveBeenCalledTimes(1);
+      expect(asset.fallback).toHaveBeenCalledTimes(1);
+      expect(prefetch.fallback).not.toHaveBeenCalled();
+    });
+    const result = await measureInitial(page, url);
+    await resumed;
+    expect(prefetch.fallback).toHaveBeenCalledTimes(1);
+    expect(result.js.count).toBe(1);
+    expect(page.unroute).toHaveBeenCalledWith(...page.route.mock.calls[0]);
+  }
+);
+
+test('입력란 검사에 실패해도 라우터의 미리 가져오기를 재개한다', async () => {
+  const prefetch = route({ 'next-router-prefetch': '1' });
+  let resumed;
+  const page = createPage([script, style], current => {
+    const [, handle] = current.route.mock.calls[0];
+    resumed = handle(prefetch);
+    throw new Error('입력란 오류');
+  });
+  await expect(measureInitial(page, url)).rejects.toThrow('입력란 오류');
+  await resumed;
+  expect(prefetch.fallback).toHaveBeenCalledTimes(1);
+  expect(page.unroute).toHaveBeenCalledWith(...page.route.mock.calls[0]);
 });
 
 test('외부 출처, 프리페치, 리디렉션과 번들이 아닌 요청을 제외한다', async () => {

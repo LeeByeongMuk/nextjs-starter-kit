@@ -54,7 +54,7 @@ async function visit(engine, url, project, width, colorScheme) {
     if (message.type() === 'error') errors.push(message.text());
   });
   try {
-    if (project.starter) await restrictRequests(page, url, errors, project);
+    await restrictRequests(page, url, errors, project);
     let size;
     if (width === screens[0][0])
       size = await measureInitial(

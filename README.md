@@ -576,13 +576,17 @@ npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-`--starter`는 선택 기능 없이 생성한 Next.js 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 외부 서비스, API, 인증·게시판 경로에 요청하면 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
+생성 앱을 검사할 때는 브라우저에서 다른 출처로 직접 보내는 HTTP 요청을 차단하고 실패로 처리합니다. [Playwright의 요청 라우팅](https://playwright.dev/docs/api/class-page#page-route)을 사용하므로 HTTP 캐시는 꺼집니다.
+
+`--starter`는 선택 기능 없이 생성한 Next.js 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 같은 출처의 API, 인증·게시판 경로에 요청해도 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
 
 `--bundler webpack` 또는 `--bundler turbopack`을 지정하면 Next.js 앱만 검사합니다. 위 Webpack 명령은 같은 선택 기능을 켠 Tailwind·기본 UI와 SCSS·자체 컨트롤 구성을 비교합니다. `--starter`에도 번들러를 지정할 수 있습니다.
 
 옵션 없이 실행하면 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
 
-크기는 1280px의 새 브라우저 화면에서 페이지 로드가 끝나고 입력란이 보일 때까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. `--starter`는 `/`의 서비스 이름 입력란을, 다른 검사는 `/a2ui`의 검색창을 기다립니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
+크기는 1280px의 새 브라우저 화면에서 페이지 로드가 끝나고 입력란이 보일 때까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. `--starter`는 `/`의 서비스 이름 입력란을, 다른 검사는 `/a2ui`의 검색창을 기다립니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다.
+
+다른 화면의 파일이 섞이지 않도록 측정 중에만 [Next.js 라우터의 미리 가져오기](https://nextjs.org/docs/app/guides/prefetching)를 보류하고 측정이 끝나면 재개합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 
