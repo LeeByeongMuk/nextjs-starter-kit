@@ -174,9 +174,12 @@ export function addFeatures(project, updated, snapshot, dryRun) {
     throw new Error('앱의 이름과 생성 기록이 일치하지 않습니다.');
   checkNoticeApi(updated);
   const changes = planChanges(project, updated, snapshot, current);
-  writeChanges(project.target, changes, { dryRun });
+  const files = writeChanges(project.target, changes, { dryRun });
   if (!changes.length)
-    return ['이미 선택한 기능입니다. 변경된 파일이 없습니다.'];
+    return {
+      files,
+      lines: ['이미 선택한 기능입니다. 변경된 파일이 없습니다.'],
+    };
   const lines = [
     dryRun ? '다음 파일을 변경할 예정입니다.' : '다음 파일을 변경했습니다.',
     ...changes.map(
@@ -189,7 +192,7 @@ export function addFeatures(project, updated, snapshot, dryRun) {
     lines.push(
       '배포 준비는 앱의 README.md에서 확인하세요. 빌드나 전송은 실행하지 않았습니다.'
     );
-  return lines;
+  return { files, lines };
 }
 
 function checkSelections({ template, target, options }) {
@@ -239,10 +242,13 @@ export function adoptProject(project, snapshot, dryRun) {
   }));
   const path = '.frontend-kit.json';
   changes.push({ path, before: null, after: original.get(path) });
-  writeChanges(project.target, changes, { dryRun });
-  return [
-    dryRun
-      ? '기존 설정이 일치합니다. .frontend-kit.json을 추가할 수 있습니다.'
-      : '기존 설정을 확인하고 .frontend-kit.json을 추가했습니다.',
-  ];
+  const files = writeChanges(project.target, changes, { dryRun });
+  return {
+    files,
+    lines: [
+      dryRun
+        ? '기존 설정이 일치합니다. .frontend-kit.json을 추가할 수 있습니다.'
+        : '기존 설정을 확인하고 .frontend-kit.json을 추가했습니다.',
+    ],
+  };
 }

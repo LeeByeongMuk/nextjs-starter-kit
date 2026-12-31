@@ -265,6 +265,13 @@ export async function runCreate(
       process.stdout.write(help(launcher) + '\n');
       return;
     }
+    if (args[0] === 'create' && args.includes('--json')) {
+      const { runProjectTool } = await import('./projectTools.mjs');
+      const { lines, ok } = await runProjectTool(args, getSnapshot);
+      process.stdout.write(lines.join('\n') + '\n');
+      if (!ok) process.exitCode = 1;
+      return;
+    }
     const { project, interactive } = await resolveInput(args);
     if (project.options.dryRun) {
       process.stdout.write(

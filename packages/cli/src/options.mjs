@@ -101,6 +101,7 @@ export function help(launcher = 'frontend-kit create') {
   --preset <파일.json>      저장한 설정으로 새 앱 생성
   --install / --no-install  생성한 폴더에서 npm ci 실행 / 생략 (기본)
   --dry-run                 설정과 환경만 확인
+  --dry-run --json          create, add, adopt의 파일 변경 계획만 출력 (설치 불가)
   Next.js / Mobile
     --notices               ${featureLabels.notices}
     --board                 ${featureLabels.board} · --notices 자동 선택
@@ -125,7 +126,7 @@ export function help(launcher = 'frontend-kit create') {
 여러 값은 쉼표로 구분합니다. 빌드나 배포는 생성 후 직접 실행합니다.
 
 기존 독립 앱 관리
-  frontend-kit doctor <경로>
+  frontend-kit doctor <경로> [--json]
   frontend-kit preset save <경로> <파일.json>
   frontend-kit add <경로> a2ui [--dry-run]
   frontend-kit add <경로> notices [--dry-run]

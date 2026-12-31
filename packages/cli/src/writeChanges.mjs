@@ -115,6 +115,7 @@ function plan(root, changes) {
         if (!before?.equals(after))
           files.push({
             ...entry,
+            relative: path,
             before,
             after,
             backup: encodeURIComponent(path),
@@ -225,7 +226,12 @@ function rollback(files, created, stage) {
 /** 전체 변경을 먼저 검사하고, 중단되면 이번 실행이 쓴 파일만 되돌린다. */
 export function writeChanges(root, changes, { dryRun = false } = {}) {
   const { app, directories, files } = plan(root, changes);
-  if (dryRun || !files.length) return;
+  if (dryRun)
+    return files.map(({ relative, before }) => ({
+      path: relative,
+      action: before === null ? 'create' : 'update',
+    }));
+  if (!files.length) return;
   checkDirectory(app);
   const path = fs.mkdtempSync(join(app.path, '.frontend-kit-'));
   const stage = { path, parent: app, stat: inspect(path) };
