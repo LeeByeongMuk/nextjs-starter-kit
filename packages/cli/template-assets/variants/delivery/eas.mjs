@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { config, fail, file, output, root, run } from './delivery.mjs';
+import {
+  config,
+  fail,
+  file,
+  output,
+  root,
+  run,
+  runWrapper,
+} from './delivery.mjs';
 
 const [platform, mode, ...args] = process.argv.slice(2);
 const { build, submit } = JSON.parse(
@@ -16,10 +24,10 @@ function submitSource() {
   if (args.length === 2 && args[0] === '--path' && build.local) {
     const path = file(resolve(root, args[1]), 'EAS');
     const name = relative(root, path).split(sep).join('/');
-    if (
-      name.startsWith(`build/eas-${platform}-`) &&
-      name.endsWith(`/app.${extension}`)
-    )
+    const artifact = /^build\/eas-(ios|android)-[\w-]+\/app\.(ipa|aab)$/.exec(
+      name
+    );
+    if (artifact?.[1] === platform && artifact[2] === extension)
       return ['--path', name];
   }
   if (
@@ -36,7 +44,7 @@ function buildApp() {
   if (args.length || !['local', 'cloud'].includes(mode) || !build[mode])
     fail('선택한 EAS 빌드 방식과 인수를 확인하세요.');
   const flags = ['build', '--platform', platform, '--profile', mode];
-  if (mode === 'cloud') return run('eas', flags);
+  if (mode === 'cloud') return runWrapper('eas', flags);
   if (
     process.platform === 'win32' ||
     (platform === 'ios' && process.platform !== 'darwin')
@@ -60,7 +68,7 @@ if (mode === 'submit') {
     ...submitSource(),
   ];
   if (platform === 'ios') flags.push('--no-auto-testflight-setup');
-  run('eas', flags);
+  runWrapper('eas', flags);
 } else {
   buildApp();
 }

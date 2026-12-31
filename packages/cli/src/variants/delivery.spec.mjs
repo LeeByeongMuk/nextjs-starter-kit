@@ -102,7 +102,8 @@ import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 
 Object.defineProperty(process, 'platform', { value: process.env.HOST_OS });
-child.spawnSync = (tool, args, { cwd, env }) => {
+child.spawnSync = (tool, args, { cwd, env, shell }) => {
+  if (shell !== false) throw new Error('Unexpected shell');
   const create = path => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, 'fixture');
@@ -253,6 +254,19 @@ test.each(['linux', 'win32'])(
     const tool = host === 'win32' ? 'cmd.exe' : './gradlew';
     const result = invoke('android:build', env);
     expect(result.status).toBe(0);
+    expect(result.calls[0][0]).toBe(process.execPath);
+    expect(result.calls[0][1]).toBe(
+      join(temp, 'mobile/node_modules/expo/bin/cli')
+    );
+    if (host === 'win32') {
+      expect(result.calls[1].slice(0, 5)).toEqual([
+        'cmd.exe',
+        '/d',
+        '/s',
+        '/c',
+        'gradlew.bat',
+      ]);
+    }
     expect(result.calls[0].slice(2)).toEqual([
       'prebuild',
       '--platform',
@@ -350,12 +364,101 @@ test('EAS 클라우드 빌드는 로컬 도구가 필요 없고 제출에는 명
     ],
   ]);
   expect(invoke('eas:submit:ios', {}, ['--id', uuid]).calls[0]).toContain(uuid);
+  expect(
+    invoke('eas:submit:ios', { HOST_OS: 'win32' }, ['--id', uuid]).calls
+  ).toEqual([
+    [
+      'cmd.exe',
+      '/d',
+      '/s',
+      '/c',
+      'eas',
+      'submit',
+      '--platform',
+      'ios',
+      '--profile',
+      'production',
+      '--id',
+      uuid,
+      '--no-auto-testflight-setup',
+    ],
+  ]);
   for (const args of [
     ['--id', `${uuid}&echo`],
     ['--latest'],
     ['--path', 'app.ipa'],
   ])
     expect(invoke('eas:submit:ios', {}, args).calls).toEqual([]);
+});
+
+test('Windows에서 로컬 EAS 산출물의 상대 경로만 배치 인수로 전달한다', () => {
+  const { invoke, cwd } = install(['eas'], ['android'], ['local']);
+  const submit = folder => {
+    const dir = `build/eas-android-${folder}`;
+    mkdirSync(join(cwd, dir), { recursive: true });
+    const artifact = `${dir}/app.aab`;
+    writeFileSync(join(cwd, artifact), 'fixture');
+    return invoke('eas:submit:android', { HOST_OS: 'win32' }, [
+      '--path',
+      artifact,
+    ]);
+  };
+  const valid = submit('Xf6aB2');
+  expect(valid.status).toBe(0);
+  expect(valid.calls).toEqual([
+    [
+      'cmd.exe',
+      '/d',
+      '/s',
+      '/c',
+      'eas',
+      'submit',
+      '--platform',
+      'android',
+      '--profile',
+      'production',
+      '--path',
+      'build/eas-android-Xf6aB2/app.aab',
+    ],
+  ]);
+  for (const name of [
+    'space here',
+    'nested/other',
+    'one&two',
+    '%TEMP%',
+    'left(right)',
+  ]) {
+    const rejected = submit(name);
+    expect(rejected.status).toBe(1);
+    expect(rejected.calls).toEqual([]);
+  }
+});
+
+test('Windows 배치 실행기는 등록된 도구와 단일 인수만 받는다', () => {
+  const { invoke, cwd } = install(['eas'], ['ios'], ['cloud']);
+  writeFileSync(
+    join(cwd, 'scripts/eas.mjs'),
+    [
+      "import { runWrapper } from './delivery.mjs';",
+      'const [tool, ...args] = process.argv.slice(4);',
+      'runWrapper(tool, args);',
+    ].join('\n')
+  );
+  const check = args => invoke('eas:ios:cloud', { HOST_OS: 'win32' }, args);
+  expect(check(['gradle', '--no-daemon']).calls).toEqual([
+    ['cmd.exe', '/d', '/s', '/c', 'gradlew.bat', '--no-daemon'],
+  ]);
+  for (const args of [
+    ['unknown'],
+    ['gradle', 'two words'],
+    ['eas', '%TEMP%'],
+    ['eas', ''],
+  ]) {
+    const refused = check(args);
+    expect(refused.status).toBe(1);
+    expect(refused.calls).toEqual([]);
+    expect(refused.stderr).toMatch(/도구|인수/);
+  }
 });
 
 test('외부 인증 파일은 실제 저장 위치를 확인하고 파일 자체의 링크와 프로젝트 내부 파일을 거부한다', () => {

@@ -15,19 +15,42 @@ export function fail(message) {
   process.exit(1);
 }
 
-export function run(command, args, { cwd = root, env = process.env } = {}) {
-  const batch =
-    process.platform === 'win32' && /^(eas|gradlew.bat)$/.test(command);
-  if (batch && args.some(arg => !/^[\w./:-]+$/.test(arg)))
-    fail('Windows 명령에 허용되지 않는 인수가 있습니다.');
-  const { error, status } = spawnSync(
-    batch ? 'cmd.exe' : command,
-    batch ? ['/d', '/s', '/c', command, ...args] : args,
-    { cwd, env, stdio: 'inherit' }
-  );
+function finish(command, { error, status }) {
   if (error)
     fail(`${command} 실행 실패. 설치와 권한을 확인하세요 (${error.code}).`);
   if (status !== 0) process.exit(status ?? 1);
+}
+
+// Node와 Xcode에는 공백을 포함한 절대 경로를 그대로 한 인수로 전달한다.
+export function run(command, args, { cwd = root, env = process.env } = {}) {
+  finish(
+    command,
+    spawnSync(command, args, { cwd, env, stdio: 'inherit', shell: false })
+  );
+}
+
+// Windows에서 배치 파일로 설치되는 두 도구만 cmd.exe로 실행한다.
+export function runWrapper(tool, args, { cwd = root, env = process.env } = {}) {
+  if (tool !== 'gradle' && tool !== 'eas')
+    fail('지원하지 않는 빌드 도구입니다.');
+  if (process.platform !== 'win32')
+    return run(tool === 'gradle' ? './gradlew' : 'eas', args, { cwd, env });
+
+  const script = tool === 'gradle' ? 'gradlew.bat' : 'eas';
+  const words = args.map(arg => {
+    if (typeof arg !== 'string' || !/^[\w./:-]+$/.test(arg))
+      fail('Windows 명령에 허용되지 않는 인수가 있습니다.');
+    return arg;
+  });
+  finish(
+    script,
+    spawnSync('cmd.exe', ['/d', '/s', '/c', script, ...words], {
+      cwd,
+      env,
+      stdio: 'inherit',
+      shell: false,
+    })
+  );
 }
 
 export function required(name, pattern) {

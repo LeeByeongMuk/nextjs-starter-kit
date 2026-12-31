@@ -271,6 +271,29 @@ test.each(['README.md', '.gitignore', 'app.json', 'fastlane/Fastfile'])(
   }
 );
 
+test('새 도구가 쓰는 공용 스크립트는 원본만 허용하고 도구별 수정은 유지한다', async () => {
+  create('mobile', '--delivery', 'xcode');
+  writeFileSync(file('scripts/xcode.mjs'), '사용자 빌드');
+  for (const path of ['scripts/delivery.mjs', 'scripts/check-native.mjs']) {
+    const original = read(path);
+    writeFileSync(file(path), '이전 킷의 스크립트');
+    const previous = files();
+    await expect(run('add', target, 'gradle')).rejects.toThrow(path);
+    expectUnchanged(previous);
+    writeFileSync(file(path), original);
+  }
+  writeFileSync(file('scripts/check-native.mjs'), '사용자 검사');
+  await run('add', target, 'eas', '--eas', 'local');
+  unlinkSync(file('scripts/delivery.mjs'));
+  await expect(run('add', target, 'gradle')).rejects.toThrow(
+    'scripts/delivery.mjs'
+  );
+  expect(existsSync(file('scripts/android.mjs'))).toBe(false);
+  expect(read('scripts/xcode.mjs').toString()).toBe('사용자 빌드');
+  expect(read('scripts/check-native.mjs').toString()).toBe('사용자 검사');
+  expect(existsSync(file('scripts/eas.mjs'))).toBe(true);
+}, 30000);
+
 test('공지 패키지가 없는 Admin은 변경 없이 버전 확인과 프리셋 재사용을 안내한다', async () => {
   create('admin');
   const manifest = json('package.json');
