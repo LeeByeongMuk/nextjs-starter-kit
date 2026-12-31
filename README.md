@@ -440,6 +440,8 @@ Docker는 선택 사항입니다. `apps/playground/.env`를 준비하고 로컬 
 docker compose --env-file apps/playground/.env up --build
 ```
 
+브라우저에서 [Docker로 실행한 게시판](http://localhost:3000/post)을 여세요. `APP_PORT`를 변경했다면 주소의 포트도 바꾸세요. Mock API가 정상인데 게시글 목록이 계속 로딩 중이면 주소에 `localhost`를 사용했는지 확인하세요. 데모에서 쓰는 `127.0.0.1`로 접속하면 개발 서버가 일부 요청을 차단할 수 있습니다.
+
 의존성을 갱신한 뒤에는 `docker compose --env-file apps/playground/.env up --build --renew-anon-volumes`로 컨테이너의 `node_modules` 볼륨도 새로 만듭니다.
 
 ## 기술 스택과 구조
@@ -461,6 +463,8 @@ docker compose --env-file apps/playground/.env up --build
 웹은 React와 React DOM 19.3.1을 사용합니다. 모바일은 [Expo SDK 58의 호환 버전](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)인 React 19.3.0과 React Native 0.88.2를 사용합니다. 앱마다 하나의 React를 사용하도록 모노레포 설치와 앱별 테스트 설정을 맞췄습니다.
 
 각 앱의 `src/`에서 FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. 패키지 공개 API는 `package.json`의 `exports`를 기준으로 합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요.
+
+Starter와 Playground를 분리한 이유와 독립 앱을 검증한 방법은 [Frontend Kit 1차 전환 계획과 검증 기록](docs/workflows/frontend-kit-migration/brief.md)에서 확인하세요.
 
 TypeScript 7·ESLint 10의 일괄 도입은 호환성과 마이그레이션 비용 때문에 보류합니다. Playground의 NextAuth는 v5 beta를 유지하며, 안정판 확인 없이 `@latest`를 설치하지 않습니다.
 
