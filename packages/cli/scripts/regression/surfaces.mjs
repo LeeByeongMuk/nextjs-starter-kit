@@ -10,17 +10,50 @@ import { preview, restrictRequests, withMockApi } from './preview.mjs';
 const apps = join(import.meta.dirname, '../../../../apps');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+async function signIn(page, account) {
+  const { origin } = new URL(account);
+  const session = origin + '/api/auth/session';
+  const pending = Promise.withResolvers();
+  const submit = button(page, '로그인');
+  const password = page.getByLabel('비밀번호', { exact: true });
+  let submissions = 0;
+  page.on('request', request => {
+    if (request.url() === origin + '/api/auth/callback/credentials')
+      submissions++;
+  });
+  await page.route(
+    session,
+    async route => {
+      await pending.promise;
+      await route.fallback();
+    },
+    { times: 1 }
+  );
+  try {
+    await Promise.all([page.waitForRequest(session), page.goto(account)]);
+    await expect(page).toHaveURL(origin + '/signin?callbackUrl=%2Faccount');
+    await expect(submit).toBeDisabled();
+    await page
+      .getByLabel('이메일', { exact: true })
+      .fill('browser@example.test');
+    await password.fill('Aa7!' + randomUUID().slice(0, 10));
+    await password.press('Enter');
+  } finally {
+    pending.resolve();
+  }
+  await expect(submit).toBeEnabled();
+  expect(submissions).toBe(0);
+  await submit.click();
+  await expect(page).toHaveURL(account);
+  await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  expect(submissions).toBe(1);
+}
+
 async function signOut(page) {
   const { origin } = new URL(page.url());
   const list = origin + '/post?type=faq#post-list-heading';
   const category = page.getByRole('combobox', { name: '분류' });
   const create = page.getByRole('link', { name: '글쓰기', exact: true });
-  await page.getByLabel('이메일', { exact: true }).fill('browser@example.test');
-  await page
-    .getByLabel('비밀번호', { exact: true })
-    .fill('Aa7!' + randomUUID().slice(0, 10));
-  await button(page, '로그인').click();
-  await expect(page).toHaveURL(origin + '/post');
   await page.goto(list);
   await expect(category).toHaveValue('faq');
   await expect(create).toBeVisible();
@@ -208,7 +241,8 @@ async function inspect(browser, url, run, options) {
   page.on('pageerror', error => errors.push(error.name));
   try {
     await restrictRequests(page, url, errors, options);
-    await page.goto(url);
+    if (options?.open) await options.open(page, url);
+    else await page.goto(url);
     await run(page);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth)
@@ -273,7 +307,9 @@ if (import.meta.main) {
         playground,
         'next',
         async url => {
-          await inspect(browser, new URL('/signin', url).href, signOut);
+          await inspect(browser, new URL('/account', url).href, signOut, {
+            open: signIn,
+          });
           await inspect(browser, url, assistant);
           await inspect(browser, new URL('/openui', url).href, openui);
         },
