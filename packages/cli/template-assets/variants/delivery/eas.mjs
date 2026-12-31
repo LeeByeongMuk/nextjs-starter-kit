@@ -19,16 +19,19 @@ if (!['ios', 'android'].includes(platform) || !submit.production[platform])
   fail('EAS 플랫폼을 확인하세요.');
 config(platform);
 const extension = platform === 'ios' ? 'ipa' : 'aab';
+const artifacts = {
+  ios: /^build\/eas-ios-[\w-]+\/app\.ipa$/,
+  android: /^build\/eas-android-[\w-]+\/app\.aab$/,
+};
 
 function submitSource() {
   if (args.length === 2 && args[0] === '--path' && build.local) {
-    const path = file(resolve(root, args[1]), 'EAS');
-    const name = relative(root, path).split(sep).join('/');
-    const artifact = /^build\/eas-(ios|android)-[\w-]+\/app\.(ipa|aab)$/.exec(
-      name
-    );
-    if (artifact?.[1] === platform && artifact[2] === extension)
+    // 파일 시스템에서 읽은 경로가 아니라 형식을 확인한 인수만 명령에 전달한다.
+    const name = args[1].split(sep).join('/');
+    if (artifacts[platform].test(name)) {
+      file(resolve(root, name), 'EAS');
       return ['--path', name];
+    }
   }
   if (
     args.length === 2 &&

@@ -334,6 +334,8 @@ test.each([
       path.replaceAll('\\', '/'),
       ...(platform === 'ios' ? ['--no-auto-testflight-setup'] : []),
     ]);
+    for (const other of [join(cwd, path), `./${path}`])
+      expect(invoke(submit, {}, ['--path', other]).calls).toEqual([]);
     if (platform === 'android')
       expect(
         JSON.parse(files.get('eas.json')).submit.production.android
