@@ -432,6 +432,8 @@ npm run dev:playground
 
 기본 접속 주소는 `http://localhost:3000`입니다. 앱 포트를 바꿀 때는 `npm run dev:playground -- --port 3100`처럼 지정하고 `AUTH_URL`에도 같은 포트를 사용하세요. mock 포트를 바꿀 때는 `APP_API_PORT`와 `APP_API_URL`의 포트를 함께 바꾸세요. `npm run mock`은 셸 환경 변수, Playground의 `.env.development.local`, `.env.local`, `.env.development`, `.env` 순서로 포트를 확인합니다. 빌드한 Playground는 `npm run start:playground`로 실행합니다.
 
+운영 빌드에서는 API 토큰 쿠키에 `Secure`를 설정합니다. [일부 WebKit 환경](https://bugs.webkit.org/show_bug.cgi?id=232088)에서는 `http://localhost`나 `http://127.0.0.1`에서 이 쿠키를 저장하지 않아 로그인 후 다시 로그인 화면으로 돌아올 수 있습니다. 로컬에서 로그인 흐름을 확인할 때는 [Playground 데모](#playground-데모)를 사용하세요. 운영 빌드의 인증은 HTTPS에서 확인하세요.
+
 [Playground 사이트 설정](apps/playground/src/shared/config/site.ts)의 `SITE_NAME`을 바꾸면 헤더, 푸터, 브라우저 탭에 함께 반영됩니다. `SITE_DESCRIPTION`은 기본 페이지 설명입니다. 각 화면의 탭 제목은 해당 `page.tsx`의 `metadata.title`에서 정합니다.
 
 Docker는 선택 사항입니다. `apps/playground/.env`를 준비하고 로컬 데모와 mock/dev 프로세스를 종료한 뒤 아래 명령으로 Playground와 Mock API를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. `.env`의 `APP_PORT`를 변경하면 `AUTH_URL`도 브라우저 접속 주소에 맞춰야 합니다.

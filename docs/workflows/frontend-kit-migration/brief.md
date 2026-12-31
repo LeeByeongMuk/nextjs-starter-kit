@@ -232,6 +232,8 @@ Starter·Playground·독립 앱에서 실제 ESLint 설정으로 공개 API와 �
 - 헤더 로그아웃은 [Auth.js의 자동 이동 옵션](https://authjs.dev/reference/nextjs/react#signout)을 끄고 현재 문서를 다시 연다. 수정 전 앱에 새 `npm run test:surfaces`를 적용하자 다른 출처로 이동하려다 차단됐다. 수정 후에는 게시판의 주소·FAQ 분류가 유지됐고 글쓰기 링크가 사라졌다. 세션 조회는 `null`을 반환했고 계정 페이지에서 다시 로그인을 요구했다.
 - 개발 데모에서 Chromium·Firefox·WebKit으로, 운영 빌드에서 Chromium으로 게시판·내 계정·글쓰기 화면의 로그아웃을 확인했다. API 토큰이 사라지고 값이 있는 세션 쿠키가 남지 않았다. Chromium에서 값이 빈 Auth.js 쿠키 항목은 수정 전후 모두 확인됐다. 로그아웃 뒤 계정·글쓰기·글 수정 경로는 같은 출처의 로그인 화면으로 이동했다.
 - Chromium에서 가입·자동 로그인과 계정 저장을 확인했다. 다른 탭에서 로그아웃하면 계정 폼과 열려 있던 탈퇴 확인창이 닫혔다. 모든 계정 검사는 루프백 모의 API로 진행했다. 실제 백엔드의 토큰 폐기나 배포 환경의 HTTPS 설정은 검사 범위에 포함하지 않았다.
+- `npm run demo`에서 Chromium·Firefox·WebKit으로 모의 회원 탈퇴 취소와 초점 복귀, 빈 사유 거부, 완료 후 세션 종료와 계정 접근 차단을 확인했다. 운영 빌드의 로컬 HTTP 접속에서는 Chromium과 Firefox가 통과했고 WebKit 27.2는 로그인 후 계정 화면으로 돌아가지 못했다.
+- `46735b0`과 수정 후 빌드 모두 WebKit에 `Secure`와 `HttpOnly`가 설정된 API 쿠키를 보냈다. WebKit은 `localhost`와 `127.0.0.1`의 HTTP 접속에서 이를 저장하지 않았다. 두 주소에 별도 시험 서버를 띄워 임의의 값으로 [같은 동작](https://bugs.webkit.org/show_bug.cgi?id=232088)을 확인했다. 쿠키 정책을 유지하고 [실행 환경별 안내](../../../README.md#playground-개별-실행)를 추가했다.
 
 ### Starter와 독립 앱
 
