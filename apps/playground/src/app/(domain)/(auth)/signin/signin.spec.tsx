@@ -5,6 +5,7 @@ import { queryToasts, spyOnToast } from '@shared/lib/testing/toast';
 import { documentNavigation } from '@shared/lib/url';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
+import { useSession } from 'next-auth/react';
 
 const origin = window.location.origin;
 const authOrigin = 'https://auth.example';
@@ -35,9 +36,14 @@ describe('이메일 로그인', () => {
   const callback = jest.fn();
   const respondToCsrf = jest.fn();
   const respondToCallback = jest.fn();
+  const setSessionStatus = (status: 'loading' | 'unauthenticated') =>
+    jest
+      .mocked(useSession)
+      .mockReturnValue({ data: null, status, update: jest.fn() });
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/signin');
+    setSessionStatus('unauthenticated');
     navigate = jest
       .spyOn(documentNavigation, 'assign')
       .mockImplementation(() => {});
@@ -124,6 +130,27 @@ describe('이메일 로그인', () => {
       expect(toastCalls.error).not.toHaveBeenCalled();
     }
   );
+
+  test('첫 세션 확인 중에는 입력만 받고 확인 후 사용자가 직접 제출한다', async () => {
+    setSessionStatus('loading');
+    const { rerender } = render(<SignIn />);
+    const submit = fillCredentials();
+    expect(screen.getByLabelText('이메일')).toBeEnabled();
+    expect(screen.getByLabelText('비밀번호')).toBeEnabled();
+    expect(submit).toBeDisabled();
+    fireEvent.submit(submit.closest('form')!);
+
+    setSessionStatus('unauthenticated');
+    rerender(<SignIn />);
+    expect(submit).toBeEnabled();
+    expect(csrf).not.toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
+
+    fireEvent.click(submit);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(`${origin}/`));
+    expect(csrf).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
 
   test('진행 중과 성공 직후 문서가 바뀌기 전에는 다시 제출할 수 없다', async () => {
     let complete!: () => void;

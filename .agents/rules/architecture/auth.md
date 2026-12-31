@@ -69,6 +69,8 @@ import { fetchSignIn } from '@features/auth-signin/api/signinService';
 
 이메일 로그인과 가입 직후 자동 로그인은 `@entities/auth`의 `signInCredentials`를 공유한다. 같은 출처의 `GET /api/auth/csrf`에서 토큰을 받은 뒤 `POST /api/auth/callback/credentials`에 전송한다. Auth.js 응답 URL의 호스트는 서버 설정을 따를 수 있으며, 응답 URL로 인증 성공과 자격 증명 오류를 판정한다. 인증이 확인되면 브라우저 출처를 기준으로 검증한 복귀 주소로 이동한다.
 
+이메일 로그인 화면은 초기 세션 요청이 CSRF 쿠키를 설정할 수 있어 `useSession()`이 `loading`인 동안 제출을 막는다. 입력은 유지하며, 세션 확인이 끝나도 사용자가 직접 제출하기 전까지 인증 요청을 보내지 않는다.
+
 ---
 
 ## 5. 토큰 쿠키
