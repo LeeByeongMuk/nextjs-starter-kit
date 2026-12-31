@@ -1,4 +1,4 @@
-import { waitForPreview } from './preview.mjs';
+import { restrictRequests, waitForPreview } from './preview.mjs';
 
 const url = 'http://127.0.0.1:12345/a2ui';
 const running = () => false;
@@ -8,6 +8,35 @@ function failure(code) {
 }
 
 afterEach(() => import.meta.jest.restoreAllMocks());
+
+test.each([
+  ['/', true, true],
+  ['/_next/static/chunks/app.js', true, true],
+  ['/api/auth/session', true, false],
+  ['/api/posts?page=1', true, false],
+  ['/post/create', true, false],
+  ['/signin?callbackUrl=/account', true, false],
+  ['/account', true, false],
+  ['/api/live', false, true],
+  ['http://127.0.0.1:4322/', true, false],
+  ['https://example.invalid/', false, false],
+])(
+  '미리보기 요청 %s (Starter %s)의 허용 여부는 %s이다',
+  async (path, starter, allowed) => {
+    const route = {
+      request: () => ({ url: () => new URL(path, url).href }),
+      continue: () => true,
+      abort: () => false,
+    };
+    const page = { route: import.meta.jest.fn() };
+    const errors = [];
+    await restrictRequests(page, url, errors, { starter });
+    const [pattern, handle] = page.route.mock.calls[0];
+    expect(pattern).toBe('**/*');
+    expect(await handle(route)).toBe(allowed);
+    expect(errors).toHaveLength(allowed ? 0 : 1);
+  }
+);
 
 test.each(['ECONNRESET', 'ECONNREFUSED', 'TimeoutError'])(
   '서버를 시작하는 동안 %s 뒤 정상 응답이 올 때까지 기다린다',

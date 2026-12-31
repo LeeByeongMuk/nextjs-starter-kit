@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 
-import { preview } from './preview.mjs';
+import { verifyStarterHome } from './interactions.mjs';
+import { preview, restrictRequests } from './preview.mjs';
 
 const apps = join(import.meta.dirname, '../../../../apps');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -162,7 +163,7 @@ async function live(page) {
   await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 3500 });
 }
 
-async function inspect(browser, url, run) {
+async function inspect(browser, url, run, options) {
   const page = await browser.newPage({
     viewport: { width: 360, height: 820 },
     colorScheme: 'dark',
@@ -170,18 +171,8 @@ async function inspect(browser, url, run) {
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.name));
-  await page.route('**/*', route => {
-    const { origin, protocol } = new URL(route.request().url());
-    if (
-      protocol === 'data:' ||
-      protocol === 'blob:' ||
-      origin === new URL(url).origin
-    )
-      return route.continue();
-    errors.push('외부 네트워크 요청');
-    return route.abort();
-  });
   try {
+    await restrictRequests(page, url, errors, options);
     await page.goto(url);
     await run(page);
     expect(
@@ -257,6 +248,7 @@ if (import.meta.main) {
       join(apps, 'starter'),
       'next',
       async url => {
+        await inspect(browser, url, verifyStarterHome, { starter: true });
         await inspect(browser, url, async page => {
           await page.getByRole('link', { name: '공지 알림' }).click();
           await live(page);
@@ -275,6 +267,6 @@ if (import.meta.main) {
     await browser.close();
   }
   process.stdout.write(
-    '초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
+    'Starter 이름 미리보기, 초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
   );
 }

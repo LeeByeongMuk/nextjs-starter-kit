@@ -8,6 +8,28 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const host = '127.0.0.1';
 
+/** 다른 출처의 요청을 차단하고 Starter 첫 화면의 API·인증 의존성을 감지한다. */
+export async function restrictRequests(
+  page,
+  url,
+  errors,
+  { starter = false } = {}
+) {
+  const expected = new URL(url).origin;
+  await page.route('**/*', route => {
+    const { origin, protocol, pathname } = new URL(route.request().url());
+    if (protocol === 'data:' || protocol === 'blob:') return route.continue();
+    if (origin !== expected) errors.push('외부 네트워크 요청');
+    else if (
+      starter &&
+      /^\/(api|post|account|signin|signup)(?:\/|$)/.test(pathname)
+    )
+      errors.push('Starter 첫 화면에서 API 또는 Playground 경로 요청');
+    else return route.continue();
+    return route.abort();
+  });
+}
+
 async function availablePort() {
   const server = createServer();
   server.listen(0, host);

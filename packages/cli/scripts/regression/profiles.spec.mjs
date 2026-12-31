@@ -18,6 +18,37 @@ test('기본 비교에는 앱마다 기준이 하나 있고 전체 검사에는 
   }
 });
 
+test('Starter는 선택 기능 없는 Next 한 개의 첫 화면을 브라우저별로 측정한다', () => {
+  const project = {
+    template: 'next',
+    style: 'tailwind',
+    ui: 'kit',
+    starter: true,
+  };
+  expect(regressionOptions(['--starter'])).toEqual({
+    projects: [project],
+    browsers: ['chromium'],
+    json: false,
+  });
+  expect(
+    regressionOptions([
+      '--starter',
+      '--template',
+      'next',
+      '--browser',
+      'webkit',
+      '--json',
+    ])
+  ).toEqual({
+    projects: [project],
+    browsers: ['webkit'],
+    json: true,
+  });
+  const row = entry('next', 'chromium', 'kit', 100, 5);
+  expect(report([{ ...row, starter: true }])).toContain('Starter 첫 화면');
+  expect(report([row])).not.toContain('Starter 첫 화면');
+});
+
 test('공지 선택은 Next에만 적용하고 비교할 모든 스타일에 같은 조건을 사용한다', () => {
   const { projects } = regressionOptions(['--all', '--notices']);
   const next = projects.filter(project => project.template === 'next');
@@ -70,6 +101,11 @@ test('프로필과 브라우저를 고르면 해당 앱의 기본 구성을 한 
 });
 
 test.each([
+  ['--starter', '--template', 'admin'],
+  ['--starter', '--all'],
+  ['--starter', '--profile', 'tailwind/mui'],
+  ['--starter', '--notices'],
+  ['--starter', '--surfaces'],
   ['--browser', 'safari'],
   ['--template', 'mobile'],
   ['--template', 'admin', '--notices'],

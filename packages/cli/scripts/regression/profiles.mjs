@@ -10,7 +10,9 @@ const profiles = Object.keys(webStyles).flatMap(style =>
 const engines = ['chromium', 'firefox', 'webkit'];
 
 export const usage = `npm run test:generated -- [--all] [--notices] [--surfaces] [--template next|admin] [--profile 스타일/UI] [--browser chromium|firefox|webkit] [--json]
+npm run test:generated -- --starter [--browser chromium|firefox|webkit] [--json]
 기본 검사는 Next의 Material UI와 Admin의 CSS Modules 구성을 기본 UI와 각각 비교합니다.
+--starter는 선택 기능 없이 생성한 Next.js 앱의 첫 화면만 검사합니다.
 --notices를 지정하면 Next에 공지 화면을 포함해 /a2ui의 크기와 동작을 검사합니다.
 --surfaces는 각 앱의 선택 기능을 함께 설치하고 주요 화면까지 검사합니다.
 --profile과 --browser는 여러 번 지정할 수 있습니다.
@@ -26,6 +28,7 @@ export function regressionOptions(args) {
     args,
     options: {
       all: { type: 'boolean' },
+      starter: { type: 'boolean' },
       notices: { type: 'boolean' },
       surfaces: { type: 'boolean' },
       profile: { type: 'string', multiple: true },
@@ -36,14 +39,32 @@ export function regressionOptions(args) {
   });
   if (values.all && values.profile) throw new Error(usage);
   if (values.notices && values.template === 'admin') throw new Error(usage);
+  const browsers = select(values.browser ?? ['chromium'], engines);
+  const json = !!values.json;
+  if (values.starter) {
+    if (
+      values.all ||
+      values.profile ||
+      values.notices ||
+      values.surfaces ||
+      (values.template !== undefined && values.template !== 'next')
+    )
+      throw new Error(usage);
+    const [style, ui] = baseline.split('/');
+    return {
+      browsers,
+      json,
+      projects: [{ template: 'next', style, ui, starter: true }],
+    };
+  }
   const templates = Object.keys(samples);
   const targets =
     values.template === undefined
       ? templates
       : select([values.template], templates);
   return {
-    browsers: select(values.browser ?? ['chromium'], engines),
-    json: !!values.json,
+    browsers,
+    json,
     projects: targets.flatMap(template => {
       const compare = values.all
         ? profiles
@@ -83,7 +104,9 @@ export function report(rows) {
       `| ${template} | ${browser} | ${profile} | ${kib(js.bytes)} | ${kib(css.bytes)} | ${kib(total)} | ${diff} |`
     );
   }
-  if (rows.some(row => row.surfaces))
+  if (rows.some(row => row.starter))
+    lines.unshift('선택 기능 없이 생성한 Starter 첫 화면의 결과입니다.', '');
+  else if (rows.some(row => row.surfaces))
     lines.unshift('각 앱의 선택 기능을 모두 포함한 결과입니다.', '');
   else if (rows.some(row => row.notices))
     lines.unshift('Next에 공지 화면을 포함한 결과입니다.', '');

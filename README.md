@@ -558,7 +558,7 @@ npm run test:surfaces
 npm run test:mcp -w @frontend-kit/admin
 ```
 
-`npm run test:surfaces`는 빌드한 Playground에서 초안 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구를 확인합니다. Starter에서는 공지 필터와 수신 중단·재연결을 검사합니다.
+`npm run test:surfaces`는 빌드한 Playground에서 초안 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구를 확인합니다. Starter에서는 서비스 이름 검증과 초기화, 공지 필터와 수신 중단·재연결을 검사합니다.
 
 `npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과와 공지 홈의 표시 순서를 대조합니다. 열린 알림 화면에도 변경이 반영되는지 확인합니다. 기기별 화면과 제스처는 별도로 확인하세요.
 
@@ -566,15 +566,18 @@ npm run test:mcp -w @frontend-kit/admin
 
 ```sh
 npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+npm run test:generated -- --starter
 npm run test:generated
 npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
 npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+`--starter`는 `--template next`만 지정해 생성한 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 외부 서비스, API, 인증·게시판 경로에 요청하면 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
 
-크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
+옵션 없이 실행하면 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+
+크기는 1280px의 새 브라우저 화면에서 페이지 로드가 끝나고 입력란이 보일 때까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. `--starter`는 `/`의 서비스 이름 입력란을, 다른 검사는 `/a2ui`의 검색창을 기다립니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 

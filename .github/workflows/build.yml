@@ -251,6 +251,8 @@ jobs:
           test "$(npm --version)" = 11.20.0
           npm ci
           npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+          npm run --silent test:generated -- --starter >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
           npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
           npm run --silent test:generated -- --surfaces --profile tailwind/mui --profile tailwind/antd >> "$GITHUB_STEP_SUMMARY"

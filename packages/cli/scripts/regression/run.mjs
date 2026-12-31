@@ -8,8 +8,8 @@ import { chromium, firefox, webkit } from 'playwright';
 import { createProject, parseCreateArgs } from '../../src/createProject.mjs';
 import { npmCommand } from '../../src/environment.mjs';
 import { assembleTemplate } from '../assembleTemplate.mjs';
-import { verifyInteractions } from './interactions.mjs';
-import { preview } from './preview.mjs';
+import { verifyInteractions, verifyStarterHome } from './interactions.mjs';
+import { preview, restrictRequests } from './preview.mjs';
 import { regressionOptions, report, usage } from './profiles.mjs';
 import { measureInitial } from './size.mjs';
 import { verifyGeneratedSurfaces } from './surfaces.mjs';
@@ -23,28 +23,24 @@ const screens = [
 
 function prepare(
   directory,
-  { template, style, ui, notices, surfaces },
+  { template, style, ui, notices, surfaces, starter },
   snapshot
 ) {
   const extras =
     template === 'admin'
       ? ['--builder', '--mcp']
       : ['--board', '--assistant', '--openui', '--live'];
-  createProject(
-    parseCreateArgs([
-      'create',
-      directory,
-      '--template',
-      template,
+  const command = ['create', directory, '--template', template];
+  if (!starter)
+    command.push(
       '--style',
       style,
       '--ui',
       ui,
       '--a2ui',
-      ...(surfaces ? extras : notices ? ['--notices'] : []),
-    ]),
-    snapshot
-  );
+      ...(surfaces ? extras : notices ? ['--notices'] : [])
+    );
+  createProject(parseCreateArgs(command), snapshot);
   for (const action of [
     ['ci', '--prefer-offline', '--no-fund'],
     ['audit'],
@@ -58,7 +54,7 @@ function prepare(
   }
 }
 
-async function visit(engine, url, template, width, colorScheme) {
+async function visit(engine, url, project, width, colorScheme) {
   const page = await engine.newPage({
     viewport: { width, height: 840 },
     colorScheme,
@@ -70,13 +66,20 @@ async function visit(engine, url, template, width, colorScheme) {
     if (message.type() === 'error') errors.push(message.text());
   });
   try {
+    if (project.starter) await restrictRequests(page, url, errors, project);
     let size;
-    if (width === screens[0][0]) size = await measureInitial(page, url);
+    if (width === screens[0][0])
+      size = await measureInitial(
+        page,
+        url,
+        project.starter ? '#project-name' : undefined
+      );
     else {
       const response = await page.goto(url);
       if (!response?.ok()) throw new Error(`화면 응답 ${response?.status()}`);
     }
-    await verifyInteractions(page, template);
+    if (project.starter) await verifyStarterHome(page);
+    else await verifyInteractions(page, project.template);
     if (errors.length) throw new Error(errors.join('\n'));
     return size;
   } catch (error) {
@@ -93,13 +96,7 @@ async function inspect(url, project, browser) {
   try {
     const result = { ...project, browser };
     for (const [width, colorScheme] of screens) {
-      const size = await visit(
-        engine,
-        url,
-        project.template,
-        width,
-        colorScheme
-      );
+      const size = await visit(engine, url, project, width, colorScheme);
       if (size) Object.assign(result, size);
     }
     if (project.surfaces)
@@ -120,7 +117,7 @@ async function run({ projects, browsers, json }) {
       snapshots.set(template, assembleTemplate(template));
     const work = mkdtempSync(join(tmpdir(), 'kit-browser-'));
     const directory = join(work, 'preview-app');
-    const label = `${template} ${style}/${ui}`;
+    const label = project.starter ? 'Starter' : `${template} ${style}/${ui}`;
     try {
       process.stderr.write(`\n${label} 앱 설치와 빌드\n`);
       prepare(directory, project, snapshots.get(template));
@@ -146,10 +143,11 @@ async function run({ projects, browsers, json }) {
           }
         },
         {
+          path: project.starter ? '/' : '/a2ui',
           env: {
             APP_API_URL: undefined,
-            LIVE_NOTIFICATIONS: 'true',
-            LIVE_PREFERENCES: 'true',
+            LIVE_NOTIFICATIONS: project.starter ? undefined : 'true',
+            LIVE_PREFERENCES: project.starter ? undefined : 'true',
           },
         }
       );

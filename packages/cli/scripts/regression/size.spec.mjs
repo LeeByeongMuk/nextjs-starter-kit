@@ -75,6 +75,15 @@ test('검색창이 보이기까지 요청한 파일을 URL별로 한 번씩 압�
   expect(page.listeners('request')).toEqual([otherListener]);
 });
 
+test('Starter는 서비스 이름 입력이 표시될 때까지 첫 화면의 번들을 수집한다', async () => {
+  const page = createPage([script, style]);
+  const home = 'http://localhost:4321/';
+  const result = await measureInitial(page, home, '#project-name');
+  expect(page.locator).toHaveBeenCalledWith('#project-name');
+  expect(result.js.count).toBe(1);
+  expect(result.css.count).toBe(1);
+});
+
 test('외부 출처, 프리페치, 리디렉션과 번들이 아닌 요청을 제외한다', async () => {
   const page = createPage([
     script,
