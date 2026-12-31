@@ -92,8 +92,8 @@ OpenUI 비교 화면은 `@openuidev/react-lang` 1.4.2와 A2UI에 같은 로컬 �
 
 ## 공통 의존성 보안
 
-- [minimatch 패턴 증폭](https://github.com/advisories/GHSA-g3hv-75wg-m249) 및 [추가 취약점](https://github.com/advisories/GHSA-3924-r96c-gp9w)은 `>=7 <11.0.10`의 override로 11.0.10을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob 취소 우회](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)는 `>=9 <14.0.2`에 14.0.6을 적용한다.
-- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 취약점](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)은 8.23.2을 적용한다. 모든 ws 소비자는 8.x 범위를 사용한다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
+- [minimatch 컴파일 시간 증폭](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) 및 [캐시 메모리 점유](https://github.com/advisories/GHSA-69rp-mmxg-f33g)는 `>=7 <11.0.25`의 override로 11.0.31을 적용한다. 3.x 소비자는 기존 API를 유지한다. [glob의 ignore 우회](https://github.com/advisories/GHSA-w4g8-mp59-hhc3)와 [하위 항목 노출](https://github.com/advisories/GHSA-ph72-6qx5-m2gq)은 `>=9 <15.0.14`에 15.0.20을 적용한다. Jest와 test-exclude가 선언한 10·13 대신 15가 설치되므로 버전을 바꾸면 커버리지를 포함한 테스트를 다시 실행한다.
+- [cross-spawn 취약점](https://github.com/advisories/GHSA-w3gc-668g-rf8f)은 7.1.1 이상, [ws 압축 해제 서비스 거부](https://github.com/advisories/GHSA-8862-65x6-997w)와 [이벤트 루프 차단](https://github.com/advisories/GHSA-25qv-j4h4-x525)은 8.23.4를 적용한다. 범위를 지정하지 않은 override라서 7.x를 선언한 소비자를 포함해 모든 ws 소비자에 8.x가 설치된다. [parse5 서비스 거부](https://github.com/advisories/GHSA-wp8c-jm64-5g84)는 `>=7 <8.1.1`의 override로 8.1.1을 적용한다. Jest가 쓰는 jsdom 26은 7.x를 요구하므로 범위를 벗어난 버전이다. Jest·test-exclude 및 상위 소비자가 수정 버전을 채택하면 override 제거를 검토한다.
 - `npm audit`으로 운영 및 개발 의존성을 확인한다.
 
 ## 결정 요약
