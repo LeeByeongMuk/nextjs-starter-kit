@@ -27,7 +27,7 @@ export async function waitForPreview(url, stopped) {
         redirect: 'error',
       });
     } catch (error) {
-      // The loopback socket can reset while Vite or Next starts listening.
+      // Vite나 Next가 수신을 시작하는 동안 루프백 연결이 재설정될 수 있다.
       if (
         !['ECONNREFUSED', 'ECONNRESET'].includes(error.cause?.code) &&
         error.name !== 'TimeoutError'
