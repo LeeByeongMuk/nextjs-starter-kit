@@ -127,6 +127,7 @@ jobs:
         id: standalone
         if: matrix.suite == 'standalone'
         run: |
+          npm run test:initializer
           pack_dir=$(mktemp -d "$RUNNER_TEMP/frontend-kit.XXXXXX")
           mkdir "$pack_dir/local"
           npm pack -w @frontend-kit/cli --offline --cache "$pack_dir/pack-cache" --pack-destination "$pack_dir" --json > "$pack_dir/pack.json"

@@ -241,19 +241,28 @@ async function resolveInput(args) {
   )
     throw new Error(usage);
   const project = interactive
-    ? await wizard(terminal(), parseCreateArgs)
+    ? await wizard(
+        terminal(),
+        parseCreateArgs,
+        diagnostics,
+        process.env.npm_config_offline === 'true'
+      )
     : parseCreateArgs(args);
   return { project, interactive };
 }
 
 /** 로컬 원본과 패키징한 CLI에서 공유하는 명령 진입점. */
-export async function runCreate(args, getSnapshot) {
+export async function runCreate(
+  args,
+  getSnapshot,
+  launcher = 'frontend-kit create'
+) {
   try {
     if (
       (args.length === 1 && args[0] === '--help') ||
       (args.length === 2 && args[0] === 'create' && args[1] === '--help')
     ) {
-      process.stdout.write(help() + '\n');
+      process.stdout.write(help(launcher) + '\n');
       return;
     }
     const { project, interactive } = await resolveInput(args);
@@ -272,7 +281,8 @@ export async function runCreate(args, getSnapshot) {
       `새 폴더에서 ${project.options.install ? '' : 'npm ci 후 '}npm run dev를 실행하세요. 자세한 설정은 README.md를 확인하세요.\n`
     );
   } catch (error) {
-    process.stderr.write(`${error.message}\n`);
+    const hint = usage.replace('frontend-kit create', launcher);
+    process.stderr.write(`${error.message.replace(usage, hint)}\n`);
     process.exitCode = error instanceof Cancelled ? 130 : 1;
   }
 }

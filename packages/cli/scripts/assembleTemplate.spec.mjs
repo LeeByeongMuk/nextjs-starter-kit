@@ -475,7 +475,7 @@ describe.each(projects)('%s 독립 앱', (name, app, runtime) => {
       template.files['.gitignore'],
       'base64'
     ).toString();
-    expect(ignore).not.toMatch(/apps\/|packages\/cli\//);
+    expect(ignore).not.toMatch(/apps\/|packages\/cli\/|\.tgz/);
     if (name === 'mobile') {
       expect(ignore.split('\n')).toEqual(
         expect.arrayContaining([

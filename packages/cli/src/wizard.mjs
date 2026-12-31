@@ -91,7 +91,12 @@ async function configure(ui, template, args, name) {
 }
 
 /** 최종 확인 전에는 프로젝트 디렉터리를 만들지 않는다. */
-export async function wizard(ui, parse, inspect = diagnostics) {
+export async function wizard(
+  ui,
+  parse,
+  inspect = diagnostics,
+  offline = false
+) {
   ui.write('Frontend Kit · 새 프로젝트\nEsc 또는 Ctrl+C로 취소할 수 있습니다.');
   let name = 'my-service';
   let template = 'next';
@@ -138,10 +143,12 @@ export async function wizard(ui, parse, inspect = diagnostics) {
       continue;
     }
     ui.write('\n필요한 개발 도구\n' + inspect(project).join('\n'));
+    if (offline)
+      ui.write('오프라인에서는 캐시에 있는 의존성만 설치할 수 있습니다.');
     const install = await ui.select(
       '생성한 앱에서 npm ci를 실행할까요?',
       { yes: '설치', no: '나중에 설치' },
-      'yes'
+      offline ? 'no' : 'yes'
     );
     project.options.install = install === 'yes';
     ui.write('\n' + summary(project));

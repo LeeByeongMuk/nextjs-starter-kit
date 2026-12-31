@@ -440,6 +440,7 @@ function standardFiles(files, root, template) {
           !line.includes('packages/cli/') &&
           !line.includes('multi-agent-setup') &&
           !line.includes('frontend-kit-cli-') &&
+          !line.includes('create-frontend-kit-preview-') &&
           line !== '# monorepo generated outputs'
       )
       .map(line => line.replace(/^\/apps\/mobile\//, '/'))

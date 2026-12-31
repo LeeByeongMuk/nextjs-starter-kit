@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 
 function available(name, env) {
   const suffixes =
@@ -20,7 +20,7 @@ function available(name, env) {
     );
 }
 
-function xcodeReady(env) {
+function xcodeStatus(env) {
   if (process.platform !== 'darwin') return false;
   const directory =
     env.DEVELOPER_DIR ||
@@ -28,14 +28,31 @@ function xcodeReady(env) {
       encoding: 'utf8',
       timeout: 2500,
     }).stdout?.trim();
-  if (!directory) return false;
-  return existsSync(
-    join(
-      directory,
-      directory.endsWith('.app') ? 'Contents/Developer' : '',
-      'usr/bin/xcodebuild'
-    )
+  if (!directory || !isAbsolute(directory)) return false;
+  const developer = /\.app\/*$/.test(directory)
+    ? join(directory, 'Contents/Developer')
+    : directory;
+  const binary = join(developer, 'usr/bin/xcodebuild');
+  if (!existsSync(binary)) return false;
+  const sdk = join(
+    developer,
+    'Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk'
   );
+  if (!existsSync(sdk)) return 'sdk';
+  const result = spawnSync(binary, ['-checkFirstLaunchStatus'], {
+    stdio: 'ignore',
+    timeout: 4000,
+  });
+  return result.status === 0 ? true : 'setup';
+}
+
+function xcodeHint(status, tools) {
+  if (status === 'sdk') return '선택한 Xcode에 iOS SDK가 있는지 확인';
+  if (status === 'setup')
+    return '초기 설정 상태를 확인할 수 없습니다. 선택한 Xcode 앱에서 필요한 구성 요소 확인';
+  return tools.xcodeInstalled?.()
+    ? '설치됨 · Xcode 설정의 Command Line Tools 선택 또는 DEVELOPER_DIR 확인'
+    : 'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인';
 }
 
 export function npmCommand(args, cwd, env = process.env) {
@@ -66,7 +83,7 @@ function host() {
     node: process.versions.node,
     npm: npmVersion(env),
     has: name => available(name, env),
-    xcode: () => xcodeReady(env),
+    xcode: () => xcodeStatus(env),
     xcodeInstalled: () =>
       process.platform === 'darwin' &&
       existsSync(
@@ -101,13 +118,8 @@ export function diagnostics({ template, options }, tools = host()) {
   const has = name => delivery.includes(name);
   const local = eas.includes('local') || has('fastlane');
   if (platforms.includes('ios') && (local || has('xcode'))) {
-    check(
-      'Xcode',
-      tools.xcode(),
-      tools.xcodeInstalled?.()
-        ? '설치됨 · Xcode 설정의 Command Line Tools 선택 또는 DEVELOPER_DIR 확인'
-        : 'macOS에서 Xcode를 설치하고 Command Line Tools 경로 확인'
-    );
+    const status = tools.xcode();
+    check('Xcode', status === true, xcodeHint(status, tools));
     tool(
       'pod',
       'CocoaPods',
