@@ -6,7 +6,6 @@ import { DraftFormSchema } from '../model/form';
 import { posts } from './types';
 
 const settings = z.object({
-  NODE_ENV: z.literal('development'),
   KIT_DRAFT_MODEL: z.enum(['gemma3:4b', 'qwen2.5:7b']),
   KIT_DRAFT_PORT: z
     .string()
@@ -133,14 +132,20 @@ async function generate(
   return Response.json(draft, { headers });
 }
 
+// 빌드가 NODE_ENV를 상수로 바꾸므로 프로덕션 번들은 실행 환경과 관계없이 꺼진다.
+function readSettings() {
+  if (process.env.NODE_ENV !== 'development') return;
+  return settings.safeParse(process.env).data;
+}
+
 /** 개발 서버가 명시적으로 선택한 모델만 화면에 표시한다. */
 export function draftModel() {
-  return settings.safeParse(process.env).data?.KIT_DRAFT_MODEL;
+  return readSettings()?.KIT_DRAFT_MODEL;
 }
 
 /** 원문 번호만 받아 서버에 내장한 예시 한 건으로 초안을 요청한다. */
 export async function requestLocalDraft(request: Request) {
-  const config = settings.safeParse(process.env).data;
+  const config = readSettings();
   if (!config) return unavailable(404);
   const expected = new URL(`http://127.0.0.1:${config.KIT_DRAFT_PORT}`);
   const site = request.headers.get('sec-fetch-site');

@@ -54,6 +54,7 @@ beforeEach(() => {
 
 it.each([
   { NODE_ENV: 'production' },
+  { KIT_DRAFT_MODEL: undefined },
   { KIT_DRAFT_MODEL: '' },
   { KIT_DRAFT_MODEL: 'unlisted:cloud' },
   { KIT_DRAFT_MODEL: 'gemma3:4b-cloud' },
@@ -72,8 +73,11 @@ it.each([
   { origin: 'https://example.org' },
   { origin: 'null' },
   { origin: 'http://127.0.0.1:3101' },
+  { origin: 'http://localhost:3100' },
   { host: 'example.org:3100' },
+  { host: 'localhost:3100' },
   { 'sec-fetch-site': 'cross-site' },
+  { 'sec-fetch-site': 'same-site' },
 ])('지정한 루프백 화면 밖의 요청을 막는다 %#', async headers => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   expect((await post('0', headers)).status).toBe(403);

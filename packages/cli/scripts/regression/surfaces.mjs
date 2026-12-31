@@ -22,6 +22,8 @@ async function assistant(page) {
     data: '0',
   });
   expect(draft.status()).toBe(404);
+  expect(draft.headers()['cache-control']).toBe('no-store');
+  expect(await draft.text()).toBe('');
   await button(page, '초안 작성').press('Enter');
   await button(page, '작성 중단').press('Enter');
   await button(page, '오류 재현').click();
