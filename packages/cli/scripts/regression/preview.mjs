@@ -17,7 +17,7 @@ async function availablePort() {
   return port;
 }
 
-async function ready(url, stopped) {
+export async function waitForPreview(url, stopped) {
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline && !stopped()) {
     let response;
@@ -27,7 +27,11 @@ async function ready(url, stopped) {
         redirect: 'error',
       });
     } catch (error) {
-      if (error.cause?.code !== 'ECONNREFUSED' && error.name !== 'TimeoutError')
+      // Vite나 Next가 수신을 시작하는 동안 루프백 연결이 재설정될 수 있다.
+      if (
+        !['ECONNREFUSED', 'ECONNRESET'].includes(error.cause?.code) &&
+        error.name !== 'TimeoutError'
+      )
         throw error;
       await delay(100);
       continue;
@@ -69,7 +73,7 @@ export async function preview(
   const closed = new Promise(resolve => child.once('close', resolve));
   try {
     await once(child, 'spawn');
-    await ready(
+    await waitForPreview(
       url,
       () => child.exitCode !== null || child.signalCode !== null
     );
