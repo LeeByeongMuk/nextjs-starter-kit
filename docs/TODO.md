@@ -13,7 +13,7 @@
 
 ## 라이브러리 호환 문제가 해결됐을 때
 
-- [ ] [SDK의 Zod 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결된 버전을 검토한다. 의존성 감사와 자동 바인딩·카탈로그 함수 검증을 거쳐 `scripts/a2ui-zod.cjs` 호환 처리를 제거할 수 있는지 판단한다. Vite, Webpack, Turbopack에서 검색·이벤트·결과 표 갱신을 다시 확인한다.
+- [ ] A2UI SDK가 [보안 공지의 영향 범위를 벗어난 Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)를 공식 지원하면 [현재 고정 버전](../.agents/rules/infra/library-decisions.md#버전-채택-정책)을 재검토한다. 의존성 감사와 자동 바인딩·카탈로그 함수 검증을 거쳐 `scripts/a2ui-zod.cjs` 호환 처리를 제거할 수 있는지 판단한다. [독립 앱 검사](../README.md#검증)로 Vite, Webpack, Turbopack에서 검색·이벤트·결과 표 갱신을 다시 확인한다.
 - [ ] [Base UI의 WebKit 초점 이동 문제](https://github.com/mui/base-ui/issues/5237)가 해결되면 대화상자에 붙인 이름을 별도로 지정할 필요가 있는지 검토한다. `npm run test:generated -- --profile tailwind/base --browser webkit`으로 일반·확인 대화상자를 검사하고 VoiceOver에서 이동 방향과 초점 복귀를 확인한다.
 
 ## 외부 연동을 선택한 뒤 확인할 항목

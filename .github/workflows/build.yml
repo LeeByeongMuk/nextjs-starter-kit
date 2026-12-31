@@ -256,6 +256,8 @@ jobs:
           npm run --silent test:generated >> "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
           npm run --silent test:generated -- --surfaces --profile tailwind/mui --profile tailwind/antd >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          npm run --silent test:generated -- --bundler webpack --surfaces --profile scss/none >> "$GITHUB_STEP_SUMMARY"
 
   check:
     needs: [changes, quality, generated]

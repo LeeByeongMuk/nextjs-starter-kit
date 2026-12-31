@@ -300,7 +300,7 @@ npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example
 
 이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
-A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
+A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. 현재 [SDK와 Zod 조합](.agents/rules/infra/library-decisions.md#버전-채택-정책)에서는 자동 바인딩이나 `formatNumber` 같은 카탈로그 함수를 사용하지 마세요. [SDK 이슈](https://github.com/a2ui-project/a2ui/issues/4941)는 닫혔지만 `@a2ui/web_core` 0.19.1이 요구하는 Zod 3은 [보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있습니다.
 
 ### AG-UI로 공지 초안 검토
 
@@ -569,11 +569,14 @@ npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
 npm run test:generated -- --starter
 npm run test:generated
 npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
+npm run test:generated -- --bundler webpack --surfaces --profile scss/none
 npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-`--starter`는 `--template next`만 지정해 생성한 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 외부 서비스, API, 인증·게시판 경로에 요청하면 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
+`--starter`는 선택 기능 없이 생성한 Next.js 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 외부 서비스, API, 인증·게시판 경로에 요청하면 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
+
+`--bundler webpack` 또는 `--bundler turbopack`을 지정하면 Next.js 앱만 검사합니다. 위 Webpack 명령은 같은 선택 기능을 켠 Tailwind·기본 UI와 SCSS·자체 컨트롤 구성을 비교합니다. `--starter`에도 번들러를 지정할 수 있습니다.
 
 옵션 없이 실행하면 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
 

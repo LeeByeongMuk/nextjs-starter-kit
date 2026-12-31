@@ -10,7 +10,13 @@ import { npmCommand } from '../../src/environment.mjs';
 import { assembleTemplate } from '../assembleTemplate.mjs';
 import { verifyInteractions, verifyStarterHome } from './interactions.mjs';
 import { preview, restrictRequests } from './preview.mjs';
-import { regressionOptions, report, usage } from './profiles.mjs';
+import {
+  appName,
+  createArgs,
+  regressionOptions,
+  report,
+  usage,
+} from './profiles.mjs';
 import { measureInitial } from './size.mjs';
 import { verifyGeneratedSurfaces } from './surfaces.mjs';
 
@@ -21,26 +27,8 @@ const screens = [
   [390, 'dark'],
 ];
 
-function prepare(
-  directory,
-  { template, style, ui, notices, surfaces, starter },
-  snapshot
-) {
-  const extras =
-    template === 'admin'
-      ? ['--builder', '--mcp']
-      : ['--board', '--assistant', '--openui', '--live'];
-  const command = ['create', directory, '--template', template];
-  if (!starter)
-    command.push(
-      '--style',
-      style,
-      '--ui',
-      ui,
-      '--a2ui',
-      ...(surfaces ? extras : notices ? ['--notices'] : [])
-    );
-  createProject(parseCreateArgs(command), snapshot);
+function prepare(directory, project, snapshot) {
+  createProject(parseCreateArgs(createArgs(directory, project)), snapshot);
   for (const action of [
     ['ci', '--prefer-offline', '--no-fund'],
     ['audit'],
@@ -117,7 +105,7 @@ async function run({ projects, browsers, json }) {
       snapshots.set(template, assembleTemplate(template));
     const work = mkdtempSync(join(tmpdir(), 'kit-browser-'));
     const directory = join(work, 'preview-app');
-    const label = project.starter ? 'Starter' : `${template} ${style}/${ui}`;
+    const label = `${appName(project)} ${project.starter ? 'Starter' : style + '/' + ui}`;
     try {
       process.stderr.write(`\n${label} 앱 설치와 빌드\n`);
       prepare(directory, project, snapshots.get(template));
