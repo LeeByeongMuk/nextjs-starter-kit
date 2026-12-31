@@ -83,15 +83,34 @@ export async function preview(
       ? ['start', '--hostname', host]
       : ['preview', '--host', host, '--strictPort'];
   if (api) args.push('--mode', 'api');
-  const child = spawn(
-    process.execPath,
+  return runServer(
+    directory,
     [join(root, bin[tool]), ...args, '--port', port],
-    {
-      cwd: directory,
-      stdio: ['ignore', 'ignore', 'inherit'],
-      env: { ...process.env, ...env },
-    }
+    env,
+    url,
+    inspect
   );
+}
+
+/** 브라우저 검사 중에만 Playground의 모의 API를 루프백에서 실행한다. */
+export async function withMockApi(directory, inspect) {
+  const port = String(await availablePort());
+  const origin = `http://${host}:${port}`;
+  return runServer(
+    directory,
+    ['--import', 'tsx', 'src/shared/api/mocks/server.ts'],
+    { APP_API_HOST: host, APP_API_PORT: port },
+    origin + '/api/users',
+    () => inspect(origin)
+  );
+}
+
+async function runServer(directory, args, env, url, inspect) {
+  const child = spawn(process.execPath, args, {
+    cwd: directory,
+    stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, ...env },
+  });
   const closed = new Promise(resolve => child.once('close', resolve));
   try {
     await once(child, 'spawn');

@@ -5,10 +5,45 @@ import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 
 import { verifyStarterHome } from './interactions.mjs';
-import { preview, restrictRequests } from './preview.mjs';
+import { preview, restrictRequests, withMockApi } from './preview.mjs';
 
 const apps = join(import.meta.dirname, '../../../../apps');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+async function signOut(page) {
+  const { origin } = new URL(page.url());
+  const list = origin + '/post?type=faq#post-list-heading';
+  const category = page.getByRole('combobox', { name: '분류' });
+  const create = page.getByRole('link', { name: '글쓰기', exact: true });
+  await page.getByLabel('이메일', { exact: true }).fill('browser@example.test');
+  await page
+    .getByLabel('비밀번호', { exact: true })
+    .fill('Aa7!' + randomUUID().slice(0, 10));
+  await button(page, '로그인').click();
+  await expect(page).toHaveURL(origin + '/post');
+  await page.goto(list);
+  await expect(category).toHaveValue('faq');
+  await expect(create).toBeVisible();
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    button(page, '로그아웃').click(),
+  ]);
+  await expect(page).toHaveURL(list);
+  await expect(category).toHaveValue('faq');
+  await expect(
+    page.getByRole('link', { name: '로그인', exact: true })
+  ).toBeVisible();
+  await expect(create).toHaveCount(0);
+
+  const session = await page.request.get(origin + '/api/auth/session', {
+    maxRedirects: 0,
+  });
+  expect(session.status()).toBe(200);
+  expect((await session.json()) === null, '로그아웃 후 세션 종료').toBe(true);
+  await page.goto(origin + '/account');
+  await expect(page).toHaveURL(origin + '/signin?callbackUrl=%2Faccount');
+  await expect(button(page, '로그인')).toBeEnabled();
+}
 
 async function assistant(page) {
   const title = '일요일 점검 안내';
@@ -232,17 +267,25 @@ export async function verifyGeneratedSurfaces(browser, url, template) {
 if (import.meta.main) {
   const browser = await chromium.launch();
   try {
-    await preview(
-      join(apps, 'playground'),
-      'next',
-      async url => {
-        await inspect(browser, url, assistant);
-        await inspect(browser, new URL('/openui', url).href, openui);
-      },
-      {
-        path: '/assistant',
-        env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
-      }
+    const playground = join(apps, 'playground');
+    await withMockApi(playground, api =>
+      preview(
+        playground,
+        'next',
+        async url => {
+          await inspect(browser, new URL('/signin', url).href, signOut);
+          await inspect(browser, url, assistant);
+          await inspect(browser, new URL('/openui', url).href, openui);
+        },
+        {
+          path: '/assistant',
+          env: {
+            AUTH_SECRET: randomUUID(),
+            AUTH_TRUST_HOST: 'true',
+            APP_API_URL: api,
+          },
+        }
+      )
     );
     await preview(
       join(apps, 'starter'),
@@ -267,6 +310,6 @@ if (import.meta.main) {
     await browser.close();
   }
   process.stdout.write(
-    'Starter 이름 미리보기, 초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
+    'Starter 이름 미리보기, 로그인과 로그아웃, 초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
   );
 }

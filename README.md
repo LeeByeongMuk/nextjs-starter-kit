@@ -558,7 +558,7 @@ npm run test:surfaces
 npm run test:mcp -w @frontend-kit/admin
 ```
 
-`npm run test:surfaces`는 빌드한 Playground에서 초안 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구를 확인합니다. Starter에서는 서비스 이름 검증과 초기화, 공지 필터와 수신 중단·재연결을 검사합니다.
+`npm run test:surfaces`는 임시 모의 API를 띄워 빌드한 Playground에서 로그인과 로그아웃을 확인합니다. 로그아웃 후 게시판 주소와 분류가 유지되고 계정 화면에 들어갈 때 다시 로그인을 요구하는지 검사합니다. 공지 초안의 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구도 확인합니다. Starter에서는 서비스 이름 검증과 초기화, 공지 필터와 수신 중단·재연결을 검사합니다.
 
 `npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과와 공지 홈의 표시 순서를 대조합니다. 열린 알림 화면에도 변경이 반영되는지 확인합니다. 기기별 화면과 제스처는 별도로 확인하세요.
 
