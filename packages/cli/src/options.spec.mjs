@@ -19,7 +19,8 @@ const host = {
   npm: '11.20.0',
   has: () => true,
   xcode: () => false,
-  sdk: () => false,
+  jdk: () => true,
+  sdk: () => 'SDK 설치 확인',
 };
 let directory;
 beforeEach(() => {
@@ -120,6 +121,22 @@ function answers(texts, choices, multi = []) {
     },
   };
 }
+
+test('Android 환경 경고가 있어도 대화형 생성 설정을 확인할 수 있다', async () => {
+  const ui = answers(
+    ['my-app', directory],
+    ['mobile', 'custom', 'stylesheet', 'kit', 'no', 'create'],
+    [['android'], ['gradle']]
+  );
+  const tools = { ...host, jdk: () => 'JAVA_HOME 확인' };
+  const project = await wizard(ui, parseCreateArgs, p => diagnostics(p, tools));
+  const lines = diagnostics(project, tools);
+  expect(lines).toContain('! JDK · JAVA_HOME 확인');
+  expect(lines).toContain('! Android SDK · SDK 설치 확인');
+  expect(ui.lines).toContain('\n필요한 개발 도구\n' + lines.join('\n'));
+  expect(project.options.install).toBe(false);
+  expect(existsSync(project.target)).toBe(false);
+});
 
 test('모바일 직접 설정이 명령행과 같은 결과를 낸다', async () => {
   const ui = answers(

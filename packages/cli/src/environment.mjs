@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 
+import { jdkStatus, sdkStatus } from './androidEnvironment.mjs';
+
 function available(name, env) {
   const suffixes =
     process.platform === 'win32' ? ['.exe', '.cmd', '.bat'] : [''];
@@ -89,10 +91,8 @@ function host() {
       existsSync(
         '/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild'
       ),
-    sdk: () =>
-      [env.ANDROID_HOME, env.ANDROID_SDK_ROOT].some(
-        directory => directory && existsSync(join(directory, 'platforms'))
-      ),
+    jdk: target => jdkStatus(env, target),
+    sdk: () => sdkStatus(env),
   };
 }
 
@@ -112,10 +112,14 @@ export function diagnostics(project, tools) {
 // 실행 파일 하나로 판단할 수 없는 플랫폼 요구 사항의 고정 보고서 ID.
 const platformIds = new Map([
   ['Xcode', 'xcode'],
+  ['JDK', 'javac'],
   ['Android SDK', 'android-sdk'],
 ]);
 
-export function environmentChecks({ template, options }, tools = host()) {
+export function environmentChecks(
+  { target, template, options },
+  tools = host()
+) {
   const checks = [];
   const check = (label, ok, hint, id = platformIds.get(label)) => {
     if (!id) throw new Error('환경 점검 항목의 식별자가 필요합니다.');
@@ -165,12 +169,10 @@ export function environmentChecks({ template, options }, tools = host()) {
       );
   }
   if (platforms.includes('android') && (local || has('gradle'))) {
-    tool('javac', 'JDK', 'Android 빌드용 JDK 설치 후 JAVA_HOME 확인');
-    check(
-      'Android SDK',
-      tools.sdk(),
-      'Android Studio에서 SDK와 NDK 설치 후 ANDROID_HOME 확인'
-    );
+    const jdk = tools.jdk(target);
+    const sdk = tools.sdk();
+    check('JDK', jdk === true, jdk);
+    check('Android SDK', sdk === true, sdk);
   }
   if (has('fastlane')) {
     tool('ruby', 'Ruby', 'Ruby 설치 후 ruby --version 확인');
