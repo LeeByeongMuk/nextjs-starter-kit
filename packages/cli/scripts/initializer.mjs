@@ -16,6 +16,7 @@ import { assembleBundle, readTemplateFile } from './assembleTemplate.mjs';
 const cli = dirname(import.meta.dirname);
 const files = [
   'add',
+  'androidEnvironment',
   'bin',
   'createProject',
   'doctor',

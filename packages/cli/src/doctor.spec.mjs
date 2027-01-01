@@ -22,6 +22,7 @@ const tools = {
   node: '26.13.1',
   npm: '11.20.0',
   has: () => true,
+  jdk: () => true,
   sdk: () => true,
   xcode: () => true,
 };
@@ -468,12 +469,16 @@ test('개발 도구의 표시 이름과 실행 파일이 다른 경우에도 플
     '--delivery',
     'xcode,gradle'
   );
-  const { checks } = doctor(project, {
+  const { checks, lines, ok } = doctor(project, {
     ...tools,
     xcode: () => false,
-    sdk: () => false,
-    has: command => !['javac', 'pod'].includes(command),
+    jdk: () => 'javac -version 시간 초과',
+    sdk: () => 'Build-Tools 설치 확인',
+    has: command => command !== 'pod',
   });
+  expect(ok).toBe(false);
+  expect(lines).toContain('! JDK · javac -version 시간 초과');
+  expect(lines).toContain('! Android SDK · Build-Tools 설치 확인');
   expect(
     checks
       .filter(check => check.status === 'fail')
@@ -482,15 +487,80 @@ test('개발 도구의 표시 이름과 실행 파일이 다른 경우에도 플
   ).toEqual(['env.android-sdk', 'env.javac', 'env.pod', 'env.xcode']);
 });
 
+test.each([
+  ['gradle', []],
+  ['fastlane', []],
+  ['eas', ['--eas', 'local']],
+  ['eas', ['--eas', 'local,cloud']],
+  ['gradle,eas', ['--eas', 'cloud']],
+  ['fastlane,eas', ['--eas', 'cloud']],
+])(
+  'Android 로컬 빌드에서는 JDK와 SDK를 한 번씩 검사한다 (%s %j)',
+  (delivery, flags) => {
+    const project = mobile(
+      '--platforms',
+      'android',
+      '--delivery',
+      delivery,
+      ...flags
+    );
+    const jdk = import.meta.jest.fn(() => true);
+    const sdk = import.meta.jest.fn(() => true);
+    const { ok, checks } = doctor(project, { ...tools, jdk, sdk });
+    expect(ok).toBe(true);
+    expect(jdk).toHaveBeenCalledTimes(1);
+    expect(jdk).toHaveBeenCalledWith(target);
+    expect(sdk).toHaveBeenCalledTimes(1);
+    expect(checks).toEqual(
+      expect.arrayContaining([
+        { id: 'env.javac', label: 'JDK', status: 'pass' },
+        { id: 'env.android-sdk', label: 'Android SDK', status: 'pass' },
+      ])
+    );
+  }
+);
+
+test.each([
+  ['웹', next],
+  ['모바일 기본값', () => mobile()],
+  [
+    'iOS',
+    () =>
+      mobile(
+        '--platforms',
+        'ios',
+        '--delivery',
+        'fastlane,eas',
+        '--eas',
+        'local'
+      ),
+  ],
+  ['Xcode 단독', () => mobile('--delivery', 'xcode')],
+  ['EAS Cloud', () => mobile('--delivery', 'eas')],
+])('%s에서는 Android 진단을 호출하지 않는다', (_, create) => {
+  const android = import.meta.jest.fn();
+  const { ok, checks } = doctor(create(), {
+    ...tools,
+    jdk: android,
+    sdk: android,
+  });
+  expect(ok).toBe(true);
+  expect(android).not.toHaveBeenCalled();
+  expect(checks.map(item => item.id)).not.toContain('env.javac');
+  expect(checks.map(item => item.id)).not.toContain('env.android-sdk');
+});
+
 test('Android에서 EAS Cloud만 선택하면 로컬 네이티브 도구를 요구하지 않는다', () => {
   const project = mobile('--platforms', 'android', '--delivery', 'eas');
   const cloud = {
     ...tools,
     has: command => ['git', 'eas'].includes(command),
-    sdk: () => false,
     xcode: () => false,
   };
   expect(doctor(project, cloud).ok).toBe(true);
+  expect(errors(project, { ...cloud, has: name => name === 'git' })).toContain(
+    'EAS CLI'
+  );
   change('package.json', pkg => {
     pkg.scripts.build = 'expo export --platform ios';
   });

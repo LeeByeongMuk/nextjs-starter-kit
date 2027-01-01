@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { assembleTemplate } from '../scripts/assembleTemplate.mjs';
 import { additions } from './add.mjs';
@@ -479,6 +479,96 @@ test('doctor --json은 성공과 실패 모두 한 줄을 출력하고 앱과 �
     });
   }
 }, 30000);
+
+if (process.platform !== 'win32')
+  test('Android 미리보기와 doctor의 판정은 같고 JSON 변경 계획은 도구를 실행하지 않는다', () => {
+    const flags = ['--platforms', 'android', '--delivery', 'gradle'];
+    create('mobile', ...flags);
+    const before = files();
+    const draft = join(directory, 'preview');
+    const preview = [
+      'create',
+      draft,
+      '--template',
+      'mobile',
+      ...flags,
+      '--dry-run',
+    ];
+    const bin = join(directory, 'jdk/bin');
+    const sdk = join(directory, 'sdk');
+    const env = {
+      ...process.env,
+      npm_config_user_agent: 'npm/11.20.0',
+      JAVA_HOME: dirname(bin),
+      PATH: [bin, process.env.PATH].join(delimiter),
+      ANDROID_HOME: sdk,
+      ANDROID_SDK_ROOT: '',
+    };
+    const invoke = (code, ...args) => {
+      const result = spawnSync(process.execPath, ['src/bin.mjs', ...args], {
+        env,
+        encoding: 'utf8',
+      });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(code);
+      for (const value of [bin, sdk, 'private-output'])
+        expect(result.stdout).not.toContain(value);
+      return result.stdout;
+    };
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(join(sdk, 'platforms'), { recursive: true });
+    const version =
+      '#!/bin/sh\necho private-output >&2\necho "$*" >> "$0.log"\n';
+    writeFileSync(join(bin, 'java'), version, { mode: 0o755 });
+    writeFileSync(join(bin, 'javac'), version + 'exit 17\n', { mode: 0o755 });
+    const plan = JSON.parse(invoke(0, ...preview, '--json'));
+    expect(plan).toEqual({
+      version: 1,
+      command: 'create',
+      ok: true,
+      template: 'mobile',
+      files: expect.arrayContaining([
+        { path: 'scripts/android.mjs', action: 'create' },
+      ]),
+      requiresInstall: true,
+    });
+    expect(existsSync(join(bin, 'java.log'))).toBe(false);
+    expect(existsSync(join(bin, 'javac.log'))).toBe(false);
+
+    const report = JSON.parse(invoke(1, 'doctor', target, '--json'));
+    expect(report).toMatchObject({ version: 1, ok: false, template: 'mobile' });
+    const failures = report.checks.filter(item => item.status === 'fail');
+    expect(failures).toMatchObject([
+      { id: 'env.javac', hint: expect.stringContaining('javac -version') },
+      {
+        id: 'env.android-sdk',
+        hint: expect.stringMatching(/Platform.*Build-Tools.*NDK/),
+      },
+    ]);
+    const warnings = failures.map(item => `! ${item.label} · ${item.hint}`);
+    for (const output of [invoke(0, ...preview), invoke(1, 'doctor', target)])
+      expect(output.split('\n').filter(line => line.startsWith('! '))).toEqual(
+        warnings
+      );
+
+    writeFileSync(join(bin, 'javac'), version);
+    for (const file of [
+      'platforms/android-36/android.jar',
+      'build-tools/36/aapt2',
+      'ndk/28/ndk-build',
+    ]) {
+      mkdirSync(dirname(join(sdk, file)), { recursive: true });
+      writeFileSync(join(sdk, file), version, { mode: 0o755 });
+    }
+    const ready = JSON.parse(invoke(0, 'doctor', target, '--json'));
+    expect(ready.ok).toBe(true);
+    expect(invoke(0, ...preview)).toContain('✓ JDK\n✓ Android SDK');
+    expect(
+      readdirSync(sdk, { recursive: true }).some(file => file.endsWith('.log'))
+    ).toBe(false);
+    expect(existsSync(draft)).toBe(false);
+    expectUnchanged(before);
+  }, 30000);
 
 async function plan(command, ...args) {
   const result = await run(command, target, ...args, '--dry-run', '--json');

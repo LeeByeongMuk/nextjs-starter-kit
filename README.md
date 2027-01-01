@@ -262,6 +262,13 @@ npm run --silent kit -- doctor ../events --json
 - `project.files`, `project.dependencies`, `project.scripts`가 실패하면 `items`에 복구할 상대 경로, 패키지 또는 명령 이름이 나옵니다. `project.modules`가 `info`이면 아직 의존성을 설치하지 않은 상태입니다.
 - 인자 오류(`doctor.usage`)나 생성 기록 오류(`project.metadata`)는 `template`이 `null`입니다. 앱 경로·이름·모바일 식별자·스크립트 본문은 보고서에 포함하지 않습니다.
 
+Android용 Gradle, Fastlane, EAS Local 중 하나라도 선택하면 다음 두 항목을 확인합니다. EAS Cloud를 함께 선택해도 검사합니다. EAS Cloud만 사용하면 EAS CLI는 확인하고 로컬 JDK와 Android SDK 검사는 건너뜁니다.
+
+- `env.javac`가 실패하면 `PATH`의 `java`와 `javac`가 같은 JDK의 `bin` 폴더를 가리키는지 확인하세요. `JAVA_HOME`은 생략할 수 있지만, 설정했다면 두 도구가 `JAVA_HOME/bin`의 도구와 일치해야 합니다. 프로젝트 내부 도구와 macOS의 설치 안내용 실행 파일은 호출하지 않습니다. `java -version`과 `javac -version`이 각각 2.5초 안에 정상 종료해야 합니다.
+- `env.android-sdk`가 실패하면 Android Studio의 SDK Manager에서 경고에 나온 구성 요소를 확인하세요. SDK Platform의 `android.jar`, Build-Tools의 `aapt2`, NDK의 `ndk-build`가 필요합니다. Windows에서는 `aapt2.exe`와 `ndk-build.cmd`를 확인하세요. `ANDROID_HOME`이 비어 있을 때만 `ANDROID_SDK_ROOT`를 사용합니다. 둘 다 지정했다면 같은 SDK 폴더를 가리켜야 합니다.
+
+대화형 생성과 `create --dry-run`에서도 같은 경고를 보여 줍니다. 경고가 있어도 생성을 진행할 수 있습니다. 이 진단은 기기 연결, `adb`, Gradle과 SDK의 버전 호환성이나 실제 네이티브 빌드 성공 여부를 확인하지 않습니다.
+
 파일 변경 계획은 `create`, `add`, `adopt`에 `--dry-run --json`을 붙여 확인하세요. 예를 들어 새 앱의 파일과 기존 앱에 기능을 추가할 때의 변경 범위를 따로 확인할 수 있습니다.
 
 ```sh
