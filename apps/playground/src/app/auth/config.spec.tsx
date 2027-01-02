@@ -5,7 +5,7 @@ import { server } from '@shared/api/mocks/testServer';
 import { SESSION_MAX_AGE, TOKEN_KEY } from '@shared/config/auth';
 import { fetchApi } from '@shared/lib/api';
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
-import { getHandlerURI } from '@shared/lib/url';
+import { documentNavigation, getHandlerURI } from '@shared/lib/url';
 import Header from '@shared/ui/layout/Header';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
@@ -369,39 +369,80 @@ describe('API 토큰 쿠키 생명주기', () => {
     expect(cookieStore.has(TOKEN_KEY)).toBe(false);
   });
 
-  test('헤더에서 로그아웃 중 연속 클릭을 막고 실패한 뒤 다시 시도할 수 있다', async () => {
-    (useSession as jest.Mock).mockReturnValue({ status: 'authenticated' });
-    const request = Promise.withResolvers<void>();
-    const logout = (signOut as jest.Mock)
-      .mockReset()
-      .mockReturnValueOnce(request.promise);
-    render(<Header />);
-    render(<Toaster />);
-    const button = screen.getByRole('button', { name: '로그아웃' });
-    fireEvent.click(button);
-    fireEvent.click(button);
-    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
-    expect(button).toBeDisabled();
-    request.reject(new Error('offline'));
-    await waitFor(() =>
-      expect(screen.getByText(/로그아웃을 완료하지 못했습니다/)).toBeVisible()
-    );
-    expect(button).toBeEnabled();
-    fireEvent.click(button);
-    await waitFor(() => expect(logout).toHaveBeenCalledTimes(2));
-  });
+  describe('헤더 로그아웃', () => {
+    const logout = jest.mocked(signOut);
+    const renderHeader = () => {
+      render(<Header />);
+      render(<Toaster />);
+      return screen.getByRole('button', { name: '로그아웃' });
+    };
 
-  test('헤더 로그아웃은 Auth.js 이벤트 없이도 API 토큰을 먼저 삭제한다', async () => {
-    await signIn();
-    (useSession as jest.Mock).mockReturnValue({ status: 'authenticated' });
-    (signOut as jest.Mock).mockReset().mockImplementation(async () => {
-      expect(cookieStore.has(TOKEN_KEY)).toBe(false);
+    beforeEach(() => {
+      (useSession as jest.Mock).mockReturnValue({ status: 'authenticated' });
+      logout.mockReset().mockResolvedValue({ url: 'https://example.invalid/' });
+      jest.spyOn(documentNavigation, 'reload').mockImplementation(() => {});
+      jest.spyOn(documentNavigation, 'assign').mockImplementation(() => {});
     });
-    render(<Header />);
 
-    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    test('요청 중에는 중복 클릭을 막고 실패한 뒤 다시 시도할 수 있다', async () => {
+      const request = Promise.withResolvers<{ url: string }>();
+      logout.mockReturnValueOnce(request.promise);
+      const button = renderHeader();
+      fireEvent.click(button);
+      fireEvent.click(button);
+      await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
+      expect(button).toBeDisabled();
+      expect(documentNavigation.reload).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(signOut).toHaveBeenCalled());
-    expect(cookieStore.delete).toHaveBeenCalledWith(TOKEN_KEY);
+      request.reject(new Error('offline'));
+      await waitFor(() =>
+        expect(screen.getByText(/로그아웃을 완료하지 못했습니다/)).toBeVisible()
+      );
+      expect(button).toBeEnabled();
+      expect(documentNavigation.reload).not.toHaveBeenCalled();
+
+      fireEvent.click(button);
+      await waitFor(() =>
+        expect(documentNavigation.reload).toHaveBeenCalledTimes(1)
+      );
+      expect(logout).toHaveBeenCalledTimes(2);
+      expect(button).toBeDisabled();
+    });
+
+    test('API 토큰 삭제에 실패하면 세션 종료와 화면 이동을 중단한다', async () => {
+      jest.mocked(cookies).mockRejectedValueOnce(new Error('offline'));
+      const button = renderHeader();
+
+      fireEvent.click(button);
+
+      await waitFor(() =>
+        expect(screen.getByText(/로그아웃을 완료하지 못했습니다/)).toBeVisible()
+      );
+      expect(button).toBeEnabled();
+      expect(logout).not.toHaveBeenCalled();
+      expect(documentNavigation.reload).not.toHaveBeenCalled();
+      expect(documentNavigation.assign).not.toHaveBeenCalled();
+    });
+
+    test('두 API 토큰을 먼저 지우고 응답 주소와 무관하게 현재 문서를 다시 연다', async () => {
+      await signIn();
+      cookieStore.set(oldTokenKey, 'legacy-token');
+      const button = renderHeader();
+      let hasTokenAtSignOut: boolean | undefined;
+      logout.mockImplementationOnce(async () => {
+        hasTokenAtSignOut =
+          cookieStore.has(TOKEN_KEY) || cookieStore.has(oldTokenKey);
+        return { url: 'https://example.invalid/' };
+      });
+
+      fireEvent.click(button);
+
+      await waitFor(() =>
+        expect(documentNavigation.reload).toHaveBeenCalledTimes(1)
+      );
+      expect(hasTokenAtSignOut).toBe(false);
+      expect(logout).toHaveBeenCalledWith({ redirect: false, redirectTo: '/' });
+      expect(documentNavigation.assign).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,6 +4,7 @@ import { signInCredentials } from '@entities/auth';
 import { toast } from '@frontend-kit/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { documentNavigation } from '@shared/lib/url';
+import { useSession } from 'next-auth/react';
 import { type FormEvent, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -18,6 +19,8 @@ const requestError = '로그인 요청을 완료하지 못했습니다. 다시 �
 
 /** 로그인 입력과 같은 출처의 복귀 경로를 관리한다. */
 export function useSignInForm() {
+  const { status } = useSession();
+  const isCheckingSession = status === 'loading';
   const submitting = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
   const methods = useForm<SignInFormInput>({
@@ -27,7 +30,7 @@ export function useSignInForm() {
 
   const handleSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting.current) return;
+    if (isCheckingSession || submitting.current) return;
 
     submitting.current = true;
     toast.dismiss();
@@ -60,5 +63,5 @@ export function useSignInForm() {
     if (failureMessage) toast.error(failureMessage);
   };
 
-  return { handleSignIn, isBusy, methods };
+  return { handleSignIn, isBusy, isCheckingSession, methods };
 }

@@ -300,7 +300,7 @@ npm run create -- ../field-two --preset ../ios-team.json --bundle-id com.example
 
 이 예제는 [A2UI](https://a2ui.org/)의 React 렌더러로 검색 카드와 결과 표를 표시합니다. 브라우저 안에서 예시 게시글 다섯 건을 검색하며 외부 모델이나 API 키는 필요하지 않습니다. 입력과 메시지 형식은 [검색 화면의 모델](apps/playground/src/views/a2ui/model/messages.ts)에서, 표시할 컴포넌트는 [카탈로그](apps/playground/src/views/a2ui/ui/catalog.tsx)에서 확인하세요.
 
-A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. [SDK 호환 문제](https://github.com/a2ui-project/a2ui/issues/4941)가 해결될 때까지 자동 바인딩이나 `formatNumber` 같은 SDK 카탈로그 함수는 사용하지 마세요.
+A2UI를 사용하는 독립 Admin과 Webpack 앱은 `scripts/a2ui-zod.cjs`를 빌드에 연결합니다. SDK의 두 모듈에서 [Zod 4에서 제거된 `ZodEffects`](https://zod.dev/v4/changelog#drops-zodeffects)를 참조할 때 생성자가 있는지 먼저 확인합니다. 예제의 표는 검증한 검색 결과를 직접 구독합니다. 현재 [SDK와 Zod 조합](.agents/rules/infra/library-decisions.md#버전-채택-정책)에서는 자동 바인딩이나 `formatNumber` 같은 카탈로그 함수를 사용하지 마세요. [SDK 이슈](https://github.com/a2ui-project/a2ui/issues/4941)는 닫혔지만 `@a2ui/web_core` 0.19.1이 요구하는 Zod 3은 [보안 공지](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)의 영향 범위에 있습니다.
 
 ### AG-UI로 공지 초안 검토
 
@@ -432,6 +432,8 @@ npm run dev:playground
 
 기본 접속 주소는 `http://localhost:3000`입니다. 앱 포트를 바꿀 때는 `npm run dev:playground -- --port 3100`처럼 지정하고 `AUTH_URL`에도 같은 포트를 사용하세요. mock 포트를 바꿀 때는 `APP_API_PORT`와 `APP_API_URL`의 포트를 함께 바꾸세요. `npm run mock`은 셸 환경 변수, Playground의 `.env.development.local`, `.env.local`, `.env.development`, `.env` 순서로 포트를 확인합니다. 빌드한 Playground는 `npm run start:playground`로 실행합니다.
 
+운영 빌드에서는 API 토큰 쿠키에 `Secure`를 설정합니다. [일부 WebKit 환경](https://bugs.webkit.org/show_bug.cgi?id=232088)에서는 `http://localhost`나 `http://127.0.0.1`에서 이 쿠키를 저장하지 않아 로그인 후 다시 로그인 화면으로 돌아올 수 있습니다. 로컬에서 로그인 흐름을 확인할 때는 [Playground 데모](#playground-데모)를 사용하세요. 운영 빌드의 인증은 HTTPS에서 확인하세요.
+
 [Playground 사이트 설정](apps/playground/src/shared/config/site.ts)의 `SITE_NAME`을 바꾸면 헤더, 푸터, 브라우저 탭에 함께 반영됩니다. `SITE_DESCRIPTION`은 기본 페이지 설명입니다. 각 화면의 탭 제목은 해당 `page.tsx`의 `metadata.title`에서 정합니다.
 
 Docker는 선택 사항입니다. `apps/playground/.env`를 준비하고 로컬 데모와 mock/dev 프로세스를 종료한 뒤 아래 명령으로 Playground와 Mock API를 실행합니다. Compose는 컨테이너 내부 API 주소를 설정합니다. `.env`의 `APP_PORT`를 변경하면 `AUTH_URL`도 브라우저 접속 주소에 맞춰야 합니다.
@@ -439,6 +441,8 @@ Docker는 선택 사항입니다. `apps/playground/.env`를 준비하고 로컬 
 ```bash
 docker compose --env-file apps/playground/.env up --build
 ```
+
+브라우저에서 [Docker로 실행한 게시판](http://localhost:3000/post)을 여세요. `APP_PORT`를 변경했다면 주소의 포트도 바꾸세요. Mock API가 정상인데 게시글 목록이 계속 로딩 중이면 주소에 `localhost`를 사용했는지 확인하세요. 데모에서 쓰는 `127.0.0.1`로 접속하면 개발 서버가 일부 요청을 차단할 수 있습니다.
 
 의존성을 갱신한 뒤에는 `docker compose --env-file apps/playground/.env up --build --renew-anon-volumes`로 컨테이너의 `node_modules` 볼륨도 새로 만듭니다.
 
@@ -461,6 +465,8 @@ docker compose --env-file apps/playground/.env up --build
 웹은 React와 React DOM 19.3.1을 사용합니다. 모바일은 [Expo SDK 58의 호환 버전](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json)인 React 19.3.0과 React Native 0.88.2를 사용합니다. 앱마다 하나의 React를 사용하도록 모노레포 설치와 앱별 테스트 설정을 맞췄습니다.
 
 각 앱의 `src/`에서 FSD 레이어는 `app → views → widgets → features → entities → shared` 순서로 의존합니다. 슬라이스 외부에서는 루트 `index.ts`의 Public API를 사용합니다. 패키지 공개 API는 `package.json`의 `exports`를 기준으로 합니다. [아키텍처 규칙](.agents/rules/architecture/fsd-architecture.md), [라이브러리 유지·전환 결정](.agents/rules/infra/library-decisions.md), [최신화 범위와 검증 기록](docs/workflows/starter-modernization/brief.md)을 참고하세요.
+
+Starter와 Playground를 분리한 이유와 독립 앱을 검증한 방법은 [Frontend Kit 1차 전환 계획과 검증 기록](docs/workflows/frontend-kit-migration/brief.md)에서 확인하세요.
 
 TypeScript 7·ESLint 10의 일괄 도입은 호환성과 마이그레이션 비용 때문에 보류합니다. Playground의 NextAuth는 v5 beta를 유지하며, 안정판 확인 없이 `@latest`를 설치하지 않습니다.
 
@@ -554,7 +560,9 @@ npm run test:surfaces
 npm run test:mcp -w @frontend-kit/admin
 ```
 
-`npm run test:surfaces`는 빌드한 Playground에서 초안 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구를 확인합니다. Starter에서는 공지 필터와 수신 중단·재연결을 검사합니다.
+`npm run test:surfaces`는 임시 모의 API를 띄워 빌드한 Playground에서 로그인과 로그아웃을 확인합니다. 첫 세션 확인 중에는 입력만 받고, 직접 제출하면 한 번의 로그인으로 원래 요청한 계정 화면에 돌아가는지 검사합니다. 게시판에서 로그아웃하면 주소와 분류가 유지되고 계정 화면에 들어갈 때 다시 로그인을 요구해야 합니다.
+
+같은 명령으로 공지 초안의 승인과 보관, OpenUI·A2UI의 본문 표시, 입력 크기와 오류 복구도 확인합니다. Starter에서는 서비스 이름 검증과 초기화, 공지 필터와 수신 중단·재연결을 검사합니다.
 
 `npm run test:notices`는 일회용 비밀번호로 임시 서버를 실행합니다. Chromium에서 관리자와 조회 전용 사용자, 비로그인 방문자의 화면을 확인하고 웹과 모바일 조회 코드로 초안·게시·수정·삭제 결과와 공지 홈의 표시 순서를 대조합니다. 열린 알림 화면에도 변경이 반영되는지 확인합니다. 기기별 화면과 제스처는 별도로 확인하세요.
 
@@ -562,15 +570,25 @@ npm run test:mcp -w @frontend-kit/admin
 
 ```sh
 npm exec -w @frontend-kit/cli -- playwright install --only-shell chromium
+npm run test:generated -- --starter
 npm run test:generated
 npm run test:generated -- --template next --profile tailwind/antd --profile scss/none
+npm run test:generated -- --bundler webpack --surfaces --profile scss/none
 npm run test:generated -- --all --notices
 npm run --silent test:generated -- --all --json > generated-results.json
 ```
 
-기본 검사는 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+생성 앱을 검사할 때는 브라우저에서 다른 출처로 직접 보내는 HTTP 요청을 차단하고 실패로 처리합니다. [Playwright의 요청 라우팅](https://playwright.dev/docs/api/class-page#page-route)을 사용하므로 HTTP 캐시는 꺼집니다.
 
-크기는 1280px의 새 브라우저 화면에서 `/a2ui`의 로드 완료와 검색창 표시까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
+`--starter`는 선택 기능 없이 생성한 Next.js 앱에서 서비스 이름 입력 오류, 미리보기, 초기화 취소·확인과 키보드 초점을 검사합니다. 첫 화면이 같은 출처의 API, 인증·게시판 경로에 요청해도 실패합니다. `--browser`와 `--json`을 함께 쓸 수 있습니다.
+
+`--bundler webpack` 또는 `--bundler turbopack`을 지정하면 Next.js 앱만 검사합니다. 위 Webpack 명령은 같은 선택 기능을 켠 Tailwind·기본 UI와 SCSS·자체 컨트롤 구성을 비교합니다. `--starter`에도 번들러를 지정할 수 있습니다.
+
+옵션 없이 실행하면 Tailwind와 기본 UI로 만든 Next 및 Admin을 각각 Material UI와 CSS Modules 방식의 앱과 비교합니다. `--all`은 지원하는 웹 조합 20개를 확인합니다. `--notices`를 함께 지정하면 Next에 공지 화면을 포함해 `/a2ui`를 검사합니다. `--surfaces`는 선택 기능을 모두 넣어 독립 앱의 공지 홈, 편집·게시·복원, 초안 승인, OpenUI 비교, 알림 수신을 확인합니다. 공지 등록과 앱 간 조회는 `npm run test:notices`로 확인하세요. 다른 브라우저까지 설치했다면 `--browser chromium --browser firefox --browser webkit`을 함께 지정할 수 있습니다. 1280px·320px 밝은 화면과 390px 어두운 화면에서 검색, 입력 오류 복구, 본문 색상과 명도 대비, 강제 색상, 키보드 초점과 가로 넘침을 확인합니다.
+
+크기는 1280px의 새 브라우저 화면에서 페이지 로드가 끝나고 입력란이 보일 때까지 요청한 같은 출처의 JS·CSS 파일을 기준으로 합니다. `--starter`는 `/`의 서비스 이름 입력란을, 다른 검사는 `/a2ui`의 검색창을 기다립니다. 같은 URL은 한 번만 세고, 원본과 파일별 gzip 압축 결과를 합산합니다.
+
+다른 화면의 파일이 섞이지 않도록 측정 중에만 [Next.js 라우터의 미리 가져오기](https://nextjs.org/docs/app/guides/prefetching)를 보류하고 측정이 끝나면 재개합니다. 인라인 코드, 헤더로 구분할 수 있는 미리 가져오기와 후속 조작에서 불러오는 파일은 제외하므로 실제 전송량과 다를 수 있습니다.
 
 Jest는 branches·functions·lines·statements 각각 **60%** 커버리지를 요구합니다. FSD 경계 규칙을 포함한 ESLint 검사는 CI를 차단합니다. 빌드한 앱은 `npm start`(Starter), `npm run start:admin`(Admin), `npm run start:playground`(Playground)로 실행합니다.
 

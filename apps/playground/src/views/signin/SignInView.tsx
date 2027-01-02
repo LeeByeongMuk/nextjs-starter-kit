@@ -8,7 +8,7 @@ import { FormProvider } from 'react-hook-form';
 
 /** 인증 폼과 관련 화면으로의 이동을 제공한다. */
 export default function SignInView() {
-  const { handleSignIn, isBusy, methods } = useSignInForm();
+  const { handleSignIn, isBusy, isCheckingSession, methods } = useSignInForm();
 
   return (
     <FormProvider {...methods}>
@@ -16,7 +16,11 @@ export default function SignInView() {
         <AuthHeader headText="로그인" />
 
         <div>
-          <SignInForm handleSignIn={handleSignIn} isBusy={isBusy} />
+          <SignInForm
+            handleSignIn={handleSignIn}
+            isBusy={isBusy}
+            isCheckingSession={isCheckingSession}
+          />
         </div>
         <p className="mt-8 text-sm text-muted">
           아직 계정이 없나요?{' '}

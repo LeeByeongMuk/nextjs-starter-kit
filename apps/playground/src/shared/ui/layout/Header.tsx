@@ -3,6 +3,7 @@
 import { toast } from '@frontend-kit/ui';
 import { SITE_NAME } from '@shared/config/site';
 import { deleteAccessToken } from '@shared/lib/deleteAccessToken';
+import { documentNavigation } from '@shared/lib/url';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
@@ -29,10 +30,10 @@ export default function Header() {
     toast.dismiss();
     try {
       await deleteAccessToken();
-      await signOut();
+      await signOut({ redirect: false, redirectTo: '/' });
+      documentNavigation.reload();
     } catch {
       toast.error('로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.');
-    } finally {
       signingOut.current = false;
       setIsSigningOut(false);
     }

@@ -133,7 +133,6 @@ async function checkButtonNames(page) {
 }
 
 async function checkPreview(page) {
-  await page.getByRole('link', { name: '홈', exact: true }).click();
   const field = page.getByRole('textbox', { name: '서비스 이름' });
   const title = page.getByRole('heading', { level: 1 });
   const reset = page.getByRole('button', { name: '초기화', exact: true });
@@ -141,7 +140,6 @@ async function checkPreview(page) {
     name: '이름을 초기화할까요?',
   });
   const cancel = dialog.getByRole('button', { name: '취소' });
-  await expect(field).toHaveValue('새 프로젝트');
   await field.fill('이름 미리보기 테스트');
   await page.getByRole('button', { name: '미리보기 적용' }).click();
   await expect(title).toHaveText('이름 미리보기 테스트');
@@ -161,6 +159,23 @@ async function checkPreview(page) {
   await expect(dialog).toBeHidden();
   await expect(field).toHaveValue('새 프로젝트');
   await expect(title).toHaveText('새 프로젝트');
+}
+
+/** API 없이 이름을 검증하고 적용·취소·초기화한 뒤 첫 화면을 확인한다. */
+export async function verifyStarterHome(page) {
+  const field = page.getByRole('textbox', { name: '서비스 이름' });
+  await expect(field).toHaveValue('새 프로젝트');
+  await checkPalette(page);
+  await checkWidth(page);
+  await field.fill(' ');
+  await field.press('Enter');
+  const message = '서비스 이름을 입력해 주세요.';
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(message);
+  await expect(field).toHaveAccessibleDescription(message);
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await checkPreview(page);
+  await expect(field).toHaveAttribute('aria-invalid', 'false');
+  await checkWidth(page);
 }
 
 async function checkMember(page) {
@@ -194,7 +209,12 @@ async function checkMember(page) {
 /** 생성 앱에서 검색, 키보드 이동, 입력 취소와 초점 복귀를 검증한다. */
 export async function verifyInteractions(page, template) {
   await checkSearch(page, template);
-  if (template === 'next') await checkPreview(page);
-  else await checkMember(page);
+  if (template === 'next') {
+    await page.getByRole('link', { name: '홈', exact: true }).click();
+    await expect(
+      page.getByRole('textbox', { name: '서비스 이름' })
+    ).toHaveValue('새 프로젝트');
+    await checkPreview(page);
+  } else await checkMember(page);
   await checkWidth(page);
 }

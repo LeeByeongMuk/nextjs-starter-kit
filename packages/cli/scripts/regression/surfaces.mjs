@@ -4,10 +4,79 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 
-import { preview } from './preview.mjs';
+import { verifyStarterHome } from './interactions.mjs';
+import { preview, restrictRequests, withMockApi } from './preview.mjs';
 
 const apps = join(import.meta.dirname, '../../../../apps');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+async function signIn(page, account) {
+  const { origin } = new URL(account);
+  const session = origin + '/api/auth/session';
+  const pending = Promise.withResolvers();
+  const submit = button(page, '로그인');
+  const password = page.getByLabel('비밀번호', { exact: true });
+  let submissions = 0;
+  page.on('request', request => {
+    if (request.url() === origin + '/api/auth/callback/credentials')
+      submissions++;
+  });
+  await page.route(
+    session,
+    async route => {
+      await pending.promise;
+      await route.fallback();
+    },
+    { times: 1 }
+  );
+  try {
+    await Promise.all([page.waitForRequest(session), page.goto(account)]);
+    await expect(page).toHaveURL(origin + '/signin?callbackUrl=%2Faccount');
+    await expect(submit).toBeDisabled();
+    await page
+      .getByLabel('이메일', { exact: true })
+      .fill('browser@example.test');
+    await password.fill('Aa7!' + randomUUID().slice(0, 10));
+    await password.press('Enter');
+  } finally {
+    pending.resolve();
+  }
+  await expect(submit).toBeEnabled();
+  expect(submissions).toBe(0);
+  await submit.click();
+  await expect(page).toHaveURL(account);
+  await expect(page.getByRole('heading', { name: '내 계정' })).toBeVisible();
+  expect(submissions).toBe(1);
+}
+
+async function signOut(page) {
+  const { origin } = new URL(page.url());
+  const list = origin + '/post?type=faq#post-list-heading';
+  const category = page.getByRole('combobox', { name: '분류' });
+  const create = page.getByRole('link', { name: '글쓰기', exact: true });
+  await page.goto(list);
+  await expect(category).toHaveValue('faq');
+  await expect(create).toBeVisible();
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    button(page, '로그아웃').click(),
+  ]);
+  await expect(page).toHaveURL(list);
+  await expect(category).toHaveValue('faq');
+  await expect(
+    page.getByRole('link', { name: '로그인', exact: true })
+  ).toBeVisible();
+  await expect(create).toHaveCount(0);
+
+  const session = await page.request.get(origin + '/api/auth/session', {
+    maxRedirects: 0,
+  });
+  expect(session.status()).toBe(200);
+  expect((await session.json()) === null, '로그아웃 후 세션 종료').toBe(true);
+  await page.goto(origin + '/account');
+  await expect(page).toHaveURL(origin + '/signin?callbackUrl=%2Faccount');
+  await expect(button(page, '로그인')).toBeEnabled();
+}
 
 async function assistant(page) {
   const title = '일요일 점검 안내';
@@ -162,7 +231,7 @@ async function live(page) {
   await expect(feed.getByRole('listitem')).toHaveCount(2, { timeout: 3500 });
 }
 
-async function inspect(browser, url, run) {
+async function inspect(browser, url, run, options) {
   const page = await browser.newPage({
     viewport: { width: 360, height: 820 },
     colorScheme: 'dark',
@@ -170,19 +239,10 @@ async function inspect(browser, url, run) {
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.name));
-  await page.route('**/*', route => {
-    const { origin, protocol } = new URL(route.request().url());
-    if (
-      protocol === 'data:' ||
-      protocol === 'blob:' ||
-      origin === new URL(url).origin
-    )
-      return route.continue();
-    errors.push('외부 네트워크 요청');
-    return route.abort();
-  });
   try {
-    await page.goto(url);
+    await restrictRequests(page, url, errors, options);
+    if (options?.open) await options.open(page, url);
+    else await page.goto(url);
     await run(page);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth)
@@ -241,22 +301,33 @@ export async function verifyGeneratedSurfaces(browser, url, template) {
 if (import.meta.main) {
   const browser = await chromium.launch();
   try {
-    await preview(
-      join(apps, 'playground'),
-      'next',
-      async url => {
-        await inspect(browser, url, assistant);
-        await inspect(browser, new URL('/openui', url).href, openui);
-      },
-      {
-        path: '/assistant',
-        env: { AUTH_SECRET: randomUUID(), AUTH_TRUST_HOST: 'true' },
-      }
+    const playground = join(apps, 'playground');
+    await withMockApi(playground, api =>
+      preview(
+        playground,
+        'next',
+        async url => {
+          await inspect(browser, new URL('/account', url).href, signOut, {
+            open: signIn,
+          });
+          await inspect(browser, url, assistant);
+          await inspect(browser, new URL('/openui', url).href, openui);
+        },
+        {
+          path: '/assistant',
+          env: {
+            AUTH_SECRET: randomUUID(),
+            AUTH_TRUST_HOST: 'true',
+            APP_API_URL: api,
+          },
+        }
+      )
     );
     await preview(
       join(apps, 'starter'),
       'next',
       async url => {
+        await inspect(browser, url, verifyStarterHome, { starter: true });
         await inspect(browser, url, async page => {
           await page.getByRole('link', { name: '공지 알림' }).click();
           await live(page);
@@ -275,6 +346,6 @@ if (import.meta.main) {
     await browser.close();
   }
   process.stdout.write(
-    '초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
+    'Starter 이름 미리보기, 로그인과 로그아웃, 초안 승인과 탭별 저장, OpenUI·A2UI 비교, 공지 수신과 설정 검증을 통과했습니다.\n'
   );
 }

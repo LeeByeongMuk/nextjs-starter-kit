@@ -2,14 +2,40 @@ import { gzipSync } from 'node:zlib';
 
 const timeout = 30_000;
 
-function isPrefetch(headers) {
+function isRouterPrefetch(headers) {
   return (
     'next-router-prefetch' in headers ||
-    'next-router-segment-prefetch' in headers ||
+    'next-router-segment-prefetch' in headers
+  );
+}
+
+function isPrefetch(headers) {
+  return (
+    isRouterPrefetch(headers) ||
     ['purpose', 'sec-purpose', 'x-purpose', 'x-moz'].some(name =>
       /\bprefetch\b/i.test(headers[name])
     )
   );
+}
+
+// 라우터가 뒤이어 요청하는 다른 화면의 JS·CSS에는 미리 가져오기 헤더가 없다.
+async function holdRouterPrefetch(page, origin) {
+  const pattern = origin + '/**';
+  const ready = Promise.withResolvers();
+  const hold = async route => {
+    const request = route.request();
+    if (
+      request.resourceType() === 'fetch' &&
+      isRouterPrefetch(request.headers())
+    )
+      await ready.promise;
+    return route.fallback();
+  };
+  await page.route(pattern, hold);
+  return async () => {
+    ready.resolve();
+    await page.unroute(pattern, hold);
+  };
 }
 
 function checkResponse(response, path) {
@@ -54,15 +80,16 @@ function totals(bundles) {
   return result;
 }
 
-/** 새 페이지에서 A2UI 검색창이 보일 때까지 요청한 파일의 원본과 gzip 크기를 합산한다. */
-export async function measureInitial(page, url) {
+/** 첫 화면의 입력란이 보일 때까지 요청한 파일의 원본과 gzip 크기를 합산한다. */
+export async function measureInitial(page, url, input = '#post-keyword') {
   const target = new URL(url);
+  const resume = await holdRouterPrefetch(page, target.origin);
   const pending = [];
   const { promise: failure, reject } = Promise.withResolvers();
   const wait = task => Promise.race([failure, task]);
   const collect = request => {
     const bundle = readBundle(request, target.origin);
-    // 스크립트 오류로 검색창이 렌더링되지 않아도 원래 요청 오류를 보고한다.
+    // 스크립트 오류로 입력란이 렌더링되지 않아도 원래 요청 오류를 보고한다.
     bundle.catch(reject);
     pending.push(bundle);
   };
@@ -78,14 +105,13 @@ export async function measureInitial(page, url) {
         page.goto(target.href, { waitUntil: 'load', timeout })
       );
       checkResponse(document, target.pathname);
-      await wait(
-        page.locator('#post-keyword').waitFor({ state: 'visible', timeout })
-      );
+      await wait(page.locator(input).waitFor({ state: 'visible', timeout }));
     } finally {
       page.off('request', collect);
     }
     return totals(await wait(Promise.all(pending)));
   } finally {
     clearTimeout(timer);
+    await resume();
   }
 }
